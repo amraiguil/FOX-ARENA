@@ -1,4 +1,7 @@
 node_modules/
+.pnpm/
+.pnpm-cache/
+.vercel/
 *.log
 .env
 .env.*
