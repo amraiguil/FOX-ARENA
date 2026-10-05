@@ -12,6 +12,6 @@ require.extensions['.ts']=(module,filename)=>{
   });
   module._compile(outputText,filename);
 };
-const files=fs.readdirSync(__dirname).filter(filename=>filename.endsWith('.test.ts')).sort();
+const files=fs.readdirSync(__dirname).filter(filename=>/\.test\.(ts|cjs)$/.test(filename)).sort();
 if(!files.length){console.error('No .test.ts files were found.');process.exit(1);}
 for(const filename of files)require(path.join(__dirname,filename));
