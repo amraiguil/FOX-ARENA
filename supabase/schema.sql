@@ -10,6 +10,7 @@ create table if not exists public.media (
   created_at timestamptz not null default now()
 );
 alter table public.media add column if not exists status text not null default 'published' check (status in ('published','draft','archived'));
+alter table public.media add column if not exists pages text[] not null default '{}' check (cardinality(pages)<=16 and (type='manga' or cardinality(pages)=0));
 alter table public.media enable row level security;
 -- Read the live role so revoked access does not survive in a stale session claim.
 create or replace function public.is_fox_admin() returns boolean

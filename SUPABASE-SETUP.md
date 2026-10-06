@@ -10,7 +10,7 @@ Open https://supabase.com/dashboard, sign in and create a project named `fox-are
 
 In the project's **SQL Editor**, create a query, paste `supabase/schema.sql`, and run it. This creates the content library, site settings, admin policies and private media bucket. It can be run again if you already used the earlier schema.
 
-In **Storage → media**, choose a file size limit appropriate for your videos. Keep the bucket private. Use MP4/WebM for episodes, and PDF/JPG/PNG/WebP for manga. Cover artwork must be JPG/PNG/WebP.
+In **Storage → media**, choose a file size limit appropriate for your videos. Keep the bucket private. Use MP4/WebM for episodes, and either one PDF or up to 16 JPG/PNG/WebP images per manga chapter. Cover artwork must be JPG/PNG/WebP. Existing projects should run the updated schema again to add the ordered chapter-page column and its 16-image limit.
 
 ## 3. Connect Vercel
 

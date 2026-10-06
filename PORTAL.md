@@ -8,7 +8,7 @@ Anime and manga assets open in an accessible dialog with native video controls, 
 
 ## Accounts and uploads
 
-Localhost supports browser-only preview accounts and small uploads up to 2 MB. This is a development preview, not a shared account database.
+Localhost supports browser-only preview accounts and uploads stored in IndexedDB. Release metadata remains in localStorage, and older saved uploads still work. Available space depends on your browser's storage quota. This is a development preview, not a shared account database.
 
 For shared accounts and uploads, copy the variables in .env.example into the Vercel project settings, apply supabase/schema.sql to your Supabase project, and rebuild. Configure allowed storage file types and size limits for your episodes. The media bucket is private; api/media.js checks release visibility and issues signed links that expire after one hour. Published files are delivered through this endpoint. Existing public storage URLs are supported after migrating the bucket to private. Already issued links remain valid until they expire.
 
@@ -30,7 +30,13 @@ Without a configured backend, Google/X buttons show a setup message. They never 
 
 The admin dashboard includes real release counts, content search/filtering, editing, file replacement, drafts, publishing, unpublishing, archiving/restoring, member pagination and role/access controls, and homepage/announcement/world-visibility settings. Archived content remains available for restoration; it is not permanently deleted. Paused destinations show an opening-soon page, including direct game URLs. These controls govern the portal; the game engine and fighter balance remain configured in source code.
 
-Member actions require the Vercel server function and service role key. Static local serving previews the content and settings flows, but does not run Vercel server functions. Use Vercel development or a deployment to test shared member/media integration. Local preview uploads are limited to 2 MB; browser storage may impose a smaller aggregate quota.
+Member actions require the Vercel server function and service role key. Static local serving previews the content and settings flows, but does not run Vercel server functions. Use Vercel development or a deployment to test shared member/media integration.
+
+## Manga chapters with multiple pages
+
+Choose Manga in New release, then select up to 16 JPG/PNG/WebP images. Add files in batches, check their thumbnails, and move or remove pages to set the reading order. A chapter may instead contain one PDF; PDFs cannot be mixed with page images. Editing retains existing pages and lets you add, remove or rearrange them. Saved chapters open as one scrolling reader in both the public library and the admin preview.
+
+The database stores page URLs in an ordered `media.pages` array, capped at 16 by both the application and SQL schema. Existing single-image/PDF releases remain compatible. Apply the updated supabase/schema.sql before deploying this version against an existing live database. Each cloud page is served through the same visibility-checked media endpoint, using a validated page index. Local chapter files survive page refresh through IndexedDB.
 
 Rebuild after configuring environment variables. A deployment without Supabase configuration shows the catalogs and game, while real account creation is unavailable.
 

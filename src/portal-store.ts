@@ -1,6 +1,14 @@
+import { saveLocalFile, loadLocalFile } from './local-media';
 export type Kind = 'anime' | 'manga';
 export type Status = 'published' | 'draft' | 'archived';
-export type Media = { id:string; type:Kind; title:string; description:string; cover:string; asset:string; number:number; status:Status; created_at?:string };
+export type Media = { id:string; type:Kind; title:string; description:string; cover:string; asset:string; pages?:string[]; number:number; status:Status; created_at?:string };
+export const MAX_CHAPTER_PAGES=16;
+export const CHAPTER_IMAGE_TYPES=['image/jpeg','image/png','image/webp'];
+export type ChapterSource=File|string;
+export function validateChapterFiles(files:File[],existing=0){
+ if(existing+files.length>MAX_CHAPTER_PAGES)throw new Error('A manga chapter can contain a maximum of 16 images. Remove a page before adding more.');
+ if(files.some(file=>!CHAPTER_IMAGE_TYPES.includes(file.type)||!file.size))throw new Error('Chapter pages must be JPG, PNG or WebP images.');
+}
 export type User = { id:string; email:string; name:string; access_token?:string; refresh_token?:string; expires_at?:number; admin:boolean };
 export type Member = { id:string; email:string; name:string; role:string; created_at:string; last_sign_in_at?:string; banned_until?:string; provider:string };
 export type Settings = { headline:string; tagline:string; announcement:string; anime_enabled:boolean; manga_enabled:boolean; game_enabled:boolean };
@@ -16,10 +24,11 @@ const base64url = (bytes:Uint8Array) => btoa(String.fromCharCode(...bytes)).repl
 export const validateMedia = (input:Omit<Media,'id'>) => {
  if(!['anime','manga'].includes(input.type)||!['published','draft','archived'].includes(input.status))throw new Error('Choose a valid world and release status.');
  if(!input.title.trim()||input.title.length>120||input.description.length>1500||!Number.isSafeInteger(input.number)||input.number<1)throw new Error('Check the title, description and chapter number.');
+ if(input.pages!==undefined&&(!Array.isArray(input.pages)||input.pages.length>MAX_CHAPTER_PAGES||input.pages.some(page=>typeof page!=='string'||!page)||input.type!=='manga'&&input.pages.length))throw new Error('A manga chapter can contain a maximum of 16 images.');
 };
 
 export class ContentStore {
- private url:string; private key:string; private refreshing:Promise<User|null>|null=null;
+ private url:string; private key:string; private refreshing:Promise<User|null>|null=null;private localURLs=new Map<string,string>();
  constructor(url='',key=''){this.url=url.replace(/\/$/,'');this.key=key;}
  get cloud(){return !!(this.url&&this.key)}
  get preview(){return ['localhost','127.0.0.1'].includes(location.hostname)&&!this.cloud}
@@ -74,21 +83,36 @@ export class ContentStore {
   return this.json(await fetch(`${this.url}/rest/v1/${path}`,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})}));
  }
  private localMedia(){return readJSON<Media[]|null>('fox-media-v2',null)??[...readJSON<Media[]>('fox-media',[]).map(m=>({...m,status:'published' as Status})),...seed];}
- async list(kind:Kind):Promise<Media[]>{if(!this.cloud)return this.localMedia().filter(x=>x.type===kind&&x.status==='published');return this.request(`media?type=eq.${kind}&status=eq.published&select=*&order=created_at.desc`,'GET',undefined,false);}
- async all():Promise<Media[]>{this.requireAdmin();return this.cloud?this.request('media?select=*&order=created_at.desc'):this.localMedia();}
+ private async resolveLocal(items:Media[]){
+  const files=[...new Set(items.flatMap(item=>[item.cover,item.asset,...(item.pages||[])]))].filter(uri=>uri.startsWith('local://media/')&&!this.localURLs.has(uri));
+  await Promise.all(files.map(async uri=>{const blob=await loadLocalFile(uri);if(blob)this.localURLs.set(uri,URL.createObjectURL(blob));}));return items;
+ }
+ async list(kind:Kind):Promise<Media[]>{if(!this.cloud)return this.resolveLocal(this.localMedia().filter(x=>x.type===kind&&x.status==='published'));return this.request(`media?type=eq.${kind}&status=eq.published&select=*&order=created_at.desc`,'GET',undefined,false);}
+ async all():Promise<Media[]>{this.requireAdmin();return this.cloud?this.request('media?select=*&order=created_at.desc'):this.resolveLocal(this.localMedia());}
  private requireAdmin(){if(!this.canAdmin)throw new Error('An administrator account is required.');}
  private async upload(file:File|null,kind:Kind,label:string){
   if(!file)return '';
-  if(!this.cloud){return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Could not read the file.'));reader.readAsDataURL(file);});}
+  if(!this.cloud){
+   if(typeof indexedDB!=='undefined'){const uri=await saveLocalFile(file);this.localURLs.set(uri,URL.createObjectURL(file));return uri;}
+   return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Could not read the file.'));reader.readAsDataURL(file);});
+  }
   const path=`${kind}/${crypto.randomUUID()}-${label}-${file.name.replace(/[^a-z0-9._-]/gi,'-')}`;
   await this.json(await fetch(`${this.url}/storage/v1/object/media/${path}`,{method:'POST',headers:{apikey:this.key,Authorization:`Bearer ${await this.token()}`,'Content-Type':file.type||'application/octet-stream'},body:file}));return `storage://media/${path}`;
  }
- async save(input:Omit<Media,'id'>,cover:File|null,asset:File|null,id?:string){
+ async save(input:Omit<Media,'id'>,cover:File|null,asset:File|null,id?:string,chapter?:ChapterSource[]){
   this.requireAdmin();validateMedia(input);
+  if(chapter!==undefined){
+   if(input.type!=='manga')throw new Error('Multiple chapter images are only available for manga.');
+   validateChapterFiles(chapter.filter((page):page is File=>page instanceof File),chapter.filter(page=>typeof page==='string').length);
+   if(chapter.some(page=>typeof page==='string'&&page!==input.asset&&!input.pages?.includes(page)))throw new Error('One of the chapter pages is no longer available.');
+   if(chapter.length&&asset)throw new Error('Choose chapter images or one PDF, rather than mixing both.');
+  }
   if(cover&&!['image/jpeg','image/png','image/webp'].includes(cover.type))throw new Error('Use a JPG, PNG or WebP cover.');
   if(asset&&!(input.type==='anime'?/^video\//.test(asset.type):['application/pdf','image/jpeg','image/png','image/webp'].includes(asset.type)))throw new Error(input.type==='anime'?'Choose a video file for an anime episode.':'Choose a PDF, JPG, PNG or WebP for a manga chapter.');
-  if(this.preview&&(cover?.size||0)+(asset?.size||0)>2_000_000)throw new Error('Local previews support uploads up to 2 MB.');
-  const record={...input,title:input.title.trim(),cover:await this.upload(cover,input.type,'cover')||input.cover,asset:await this.upload(asset,input.type,'release')||input.asset};
+  const files=[cover,asset,...(chapter?.filter((page):page is File=>page instanceof File)||[])];
+  if(this.preview&&typeof indexedDB==='undefined'&&files.reduce((total,file)=>total+(file?.size||0),0)>2_000_000)throw new Error('This browser needs file storage enabled for larger chapters.');
+  const pages=chapter===undefined?(asset?[]:input.pages||[]):await Promise.all(chapter.map((page,i)=>typeof page==='string'?page:this.upload(page,input.type,`page-${String(i+1).padStart(2,'0')}`)));
+  const record={...input,title:input.title.trim(),pages,cover:await this.upload(cover,input.type,'cover')||input.cover,asset:chapter!==undefined?(pages[0]||''):await this.upload(asset,input.type,'release')||input.asset};
   if(this.cloud){await this.request(id?`media?id=eq.${encodeURIComponent(id)}`:'media',id?'PATCH':'POST',record);return;}
   const items=this.localMedia(),existing=items.findIndex(m=>m.id===id);if(id&&existing<0)throw new Error('This release no longer exists.');
   if(existing>=0)items[existing]={...items[existing],...record};else items.unshift({...record,id:crypto.randomUUID(),created_at:new Date().toISOString()});localStorage.setItem('fox-media-v2',JSON.stringify(items));
@@ -98,7 +122,11 @@ export class ContentStore {
  async saveSettings(settings:Settings){this.requireAdmin();if(!settings.headline.trim()||settings.headline.length>80||settings.tagline.length>200||settings.announcement.length>180)throw new Error('Check the length of your site text.');if(this.cloud)await this.request('site_settings?id=eq.1','PATCH',{value:settings});else localStorage.setItem('fox-settings',JSON.stringify(settings));}
  async members(page=1):Promise<{users:Member[];hasMore:boolean;owner:boolean}>{this.requireAdmin();if(!this.cloud){const u=this.user()!;return {users:[{id:u.id||'preview-owner',email:u.email,name:u.name||'Preview owner',role:'admin',created_at:new Date().toISOString(),provider:'preview'}],hasMore:false,owner:true};}return this.adminRequest(`?page=${page}`);}
  async changeMember(id:string,action:string){this.requireAdmin();if(!this.cloud)throw new Error('Member management requires live accounts.');return this.adminRequest('',{id,action});}
- mediaURL(item:Media,part:'asset'|'cover'){const file=item[part];return this.cloud&&(/storage:\/\/media\//.test(file)||file.startsWith(this.url+'/storage/'))?`/api/media?id=${encodeURIComponent(item.id)}&part=${part}`:file;}
- async previewURL(item:Media){if(!this.cloud||!this.mediaURL(item,'asset').startsWith('/api/media'))return item.asset;const data=await this.json(await fetch(this.mediaURL(item,'asset')+'&preview=1',{headers:{Authorization:`Bearer ${await this.token()}`}}));return data.url;}
+ mediaURL(item:Media,part:'asset'|'cover'|'page',page=0){
+  const file=part==='page'?item.pages?.[page]||'':item[part];
+  if(file.startsWith('local://media/'))return this.localURLs.get(file)||'';
+  return this.cloud&&(file.startsWith('storage://media/')||file.startsWith(this.url+'/storage/'))?`/api/media?id=${encodeURIComponent(item.id)}&part=${part}${part==='page'?`&page=${page}`:''}`:file;
+ }
+ async previewURL(item:Media,part:'asset'|'cover'|'page'='asset',page=0){const url=this.mediaURL(item,part,page);if(!this.cloud||!url.startsWith('/api/media'))return url;const data=await this.json(await fetch(url+'&preview=1',{headers:{Authorization:`Bearer ${await this.token()}`}}));return data.url;}
  private async adminRequest(query:string,body?:unknown){return this.json(await fetch(`/api/admin${query}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${await this.token()}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}));}
 }

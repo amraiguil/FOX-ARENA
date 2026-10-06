@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ContentStore, validateMedia } from '../src/portal-store';
+import { ContentStore, validateMedia, validateChapterFiles } from '../src/portal-store';
 const fakeStorage=()=>{const data=new Map<string,string>();return {getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v);},removeItem:(k:string)=>{data.delete(k);}};};
 function setup(hostname='127.0.0.1'){
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:fakeStorage()});
@@ -25,3 +25,34 @@ test('session restoration removes forged or rejected sessions',async()=>{setup('
 test('concurrent admin requests refresh an expired token once',async()=>{setup('fox.example');localStorage.setItem('fox-user',JSON.stringify({id:'123',email:'test@example.com',admin:true,access_token:'expired',refresh_token:'refresh',expires_at:0}));const store=new ContentStore('https://project.supabase.co','public');const original=globalThis.fetch;let refreshes=0;globalThis.fetch=async(url,init)=>{if(String(url).includes('grant_type=refresh_token')){refreshes++;return response(session('admin'));}assert.equal((init?.headers as any).Authorization,'Bearer access');return response([]);};try{await Promise.all([store.all(),store.all()]);assert.equal(refreshes,1);}finally{globalThis.fetch=original;}});
 test('public catalog queries published releases without a private token',async()=>{setup('fox.example');const store=new ContentStore('https://project.supabase.co','public');const original=globalThis.fetch;globalThis.fetch=async(url,init)=>{assert.match(String(url),/status=eq.published/);assert.equal((init?.headers as any).Authorization,undefined);return response([]);};try{await store.list('anime');}finally{globalThis.fetch=original;}});
 test('private media is routed through the visibility-checked delivery function',()=>{setup('fox.example');const store=new ContentStore('https://project.supabase.co','public');assert.equal(store.mediaURL({...input,id:'123',asset:'storage://media/manga/book.pdf'},'asset'),'/api/media?id=123&part=asset');});
+
+test('chapter selection accepts 16 images and rejects a seventeenth including retained pages',()=>{
+ const images=Array.from({length:16},(_,i)=>new File([`page ${i}`],`page-${i}.png`,{type:'image/png'}));
+ assert.doesNotThrow(()=>validateChapterFiles(images));
+ assert.throws(()=>validateChapterFiles([...images,images[0]]),/maximum of 16/);
+ assert.throws(()=>validateChapterFiles([images[0]],16),/maximum of 16/);
+ assert.throws(()=>validateChapterFiles([new File(['pdf'],'chapter.pdf',{type:'application/pdf'})]),/JPG, PNG or WebP/);
+ assert.throws(()=>validateMedia({...input,pages:Array(17).fill('page.png')}),/maximum of 16/);
+ assert.throws(()=>validateMedia({...input,type:'anime',pages:['page.png']}),/manga/);
+});
+test('cloud image chapters preserve upload order and save all 16 URLs on one release',async()=>{
+ setup('fox.example');localStorage.setItem('fox-user',JSON.stringify({id:'123',email:'owner@example.com',admin:true,access_token:'access',expires_at:Date.now()+3600000}));
+ const store=new ContentStore('https://project.supabase.co','public'),original=globalThis.fetch;let record:any;const uploads:string[]=[];
+ globalThis.fetch=async(url,init)=>{if(String(url).includes('/storage/')){uploads.push(String(url));assert.equal((init?.headers as any).Authorization,'Bearer access');await new Promise(resolve=>setTimeout(resolve,Math.random()*5));return response({});}record=JSON.parse(String(init?.body));return response([record]);};
+ try{const files=Array.from({length:16},(_,i)=>new File([`page ${i}`],`page-${i+1}.png`,{type:'image/png'}));await store.save(input,null,null,undefined,files);assert.equal(uploads.length,16);assert.equal(record.pages.length,16);record.pages.forEach((url:string,i:number)=>assert.ok(url.endsWith(`-page-${i+1}.png`)));assert.equal(record.asset,record.pages[0]);}
+ finally{globalThis.fetch=original;}
+});
+test('rejected chapters never begin an upload or change the release',async()=>{
+ setup('fox.example');localStorage.setItem('fox-user',JSON.stringify({id:'123',email:'owner@example.com',admin:true,access_token:'access',expires_at:Date.now()+3600000}));
+ const store=new ContentStore('https://project.supabase.co','public'),original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return response({});};
+ try{const image=new File(['page'],'page.png',{type:'image/png'});await assert.rejects(store.save(input,null,null,undefined,Array(17).fill(image)),/maximum of 16/);await assert.rejects(store.save(input,null,new File(['pdf'],'chapter.pdf',{type:'application/pdf'}),undefined,[image]),/mixing/);assert.equal(calls,0);}
+ finally{globalThis.fetch=original;}
+});
+test('editing image chapters retains, reorders and removes pages without re-uploading them',async()=>{
+ setup();const store=new ContentStore();await store.auth('login','owner@example.com','password');
+ localStorage.setItem('fox-media-v2',JSON.stringify([{...input,id:'chapter',status:'published',pages:['data:image/png;base64,A','data:image/png;base64,B','data:image/png;base64,C'],asset:'data:image/png;base64,A'}]));
+ const item=(await store.all())[0];await store.save(item,null,null,item.id,[item.pages![2],item.pages![0]]);
+ const updated=(await store.list('manga'))[0];assert.deepEqual(updated.pages,['data:image/png;base64,C','data:image/png;base64,A']);assert.equal(updated.asset,updated.pages![0]);
+ await store.save(updated,null,null,updated.id,[]);assert.deepEqual((await store.all())[0].pages,[]);assert.equal((await store.all())[0].asset,'');
+});
+test('each chapter page uses an indexed delivery URL',()=>{setup('fox.example');const store=new ContentStore('https://project.supabase.co','public');const item={...input,id:'123',pages:['storage://media/manga/one.png','storage://media/manga/two.png']};assert.equal(store.mediaURL(item,'page',1),'/api/media?id=123&part=page&page=1');});

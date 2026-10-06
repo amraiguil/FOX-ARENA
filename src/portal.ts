@@ -2,6 +2,7 @@ import { PortalScene } from './portal-scene';
 import { ContentStore, defaults, type Media, type Kind, type Settings } from './portal-store';
 import { authPage, esc, type AuthMode } from './portal-auth';
 import { AdminDashboard } from './portal-admin';
+import { openMediaViewer } from './media-viewer';
 const worlds=[
  {route:'game',label:'GAME',verb:'PLAY',title:'Make your\nnext move.',copy:'Six fighters. Two arenas. One place at the top. Step into the city and find your fighting spirit.',action:'ENTER THE ARENA',meta:'6 FIGHTERS / 2 ARENAS',color:'#c1ff63'},
  {route:'anime',label:'ANIME',verb:'WATCH',title:'Beyond the\nfinal frame.',copy:'Discover the worlds behind the battles. New faces, unexpected stories, and a universe in motion.',action:'EXPLORE ANIME',meta:'STORIES IN MOTION',color:'#c2a8ff'},
@@ -9,7 +10,7 @@ const worlds=[
 ];
 
 export class Portal{
- private store=new ContentStore(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY);private settings:Settings={...defaults};private route='home';private scene:PortalScene|null=null;private observer:IntersectionObserver|null=null;private request=0;private libraryItems:Media[]=[];
+ private store=new ContentStore(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY);private settings:Settings={...defaults};private route='home';private scene:PortalScene|null=null;private observer:IntersectionObserver|null=null;private request=0;private libraryItems:Media[]=[];private dashboard:AdminDashboard|null=null;
  constructor(private root:HTMLElement){}
  async start(){
   window.addEventListener('popstate',()=>this.navigate(location.pathname.slice(1)||'home',false));
@@ -28,11 +29,12 @@ export class Portal{
  private shell(body:string){const user=this.store.user();return `<a class="skip-link" href="#hub-content">Skip to content</a><nav class="hub-nav" aria-label="Main navigation">${this.link('home','<img src="/branding/fox-logo.jpg" alt=""/><b>FOX<span>UNIVERSE</span></b>','hub-brand')}<div class="hub-world-nav">${worlds.map((w,i)=>this.link(w.route,`<small>0${i+1}</small>${w.label}`,this.route===w.route?'active':'')).join('')}</div><div class="hub-account">${user?`${this.store.canAdmin?this.link('admin','STUDIO'):''}<button data-action="logout">LOG OUT</button>`:`${this.link('login','LOG IN')}${this.link('signup','JOIN FOX <span>↗</span>','hub-signup')}`}</div></nav><div id="hub-content">${body}</div><footer class="hub-footer"><div>${this.link('home','FOX<span>UNIVERSE</span>','footer-brand')}<p>Three worlds. One fighting spirit.</p></div><div>${worlds.map(w=>this.link(w.route,w.label)).join('')}</div><small>© 2026 FOX UNIVERSE</small><button data-action="top" aria-label="Back to top">↑</button></footer>`;}
  private navigate(route:string,push=true){if(route==='game'&&this.settings.game_enabled){location.assign('/game');return;}this.route=['home','game','anime','manga','login','signup','admin','forgot-password','reset-password'].includes(route)?route:'home';if(push)history.pushState({},'',this.route==='home'?'/':`/${this.route}`);window.scrollTo({top:0,behavior:'instant'});void this.render();}
  private async render(){
+  this.dashboard?.dispose();this.dashboard=null;
   const request=++this.request;this.scene?.dispose();this.scene=null;this.observer?.disconnect();document.body.dataset.page=this.route;
   let content='';if(this.route==='home')content=this.home();else if(['game','anime','manga'].includes(this.route)&&!this.settings[`${this.route as 'game'|'anime'|'manga'}_enabled`])content=`<section class="empty-page"><p class="story-kicker">FOX ${esc(this.route.toUpperCase())}</p><h1>A new chapter<br/>is <em>coming.</em></h1><p>This world is getting ready for its next release.</p>${this.link('home','EXPLORE FOX ↗','hub-button')}</section>`;
   else if(this.route==='anime'||this.route==='manga')content=await this.library(this.route).catch(()=>'<section class="empty-page"><h1>The library is taking a breather.</h1><p>Please try again soon.</p></section>');else if(this.route==='admin')content=this.admin();else content=authPage(this.route as AuthMode,this.store);
   if(request!==this.request)return;this.root.innerHTML=this.shell(content);
-  const workspace=this.root.querySelector<HTMLElement>('#admin-workspace');if(workspace)void new AdminDashboard(workspace,this.store,this.settings,settings=>{this.settings=settings;}).start();
+  const workspace=this.root.querySelector<HTMLElement>('#admin-workspace');if(workspace){this.dashboard=new AdminDashboard(workspace,this.store,this.settings,settings=>{this.settings=settings;});void this.dashboard.start();}
   const canvas=this.root.querySelector<HTMLCanvasElement>('#portal-canvas');if(canvas){try{this.scene=new PortalScene(canvas);}catch{canvas.remove();this.root.classList.add('scene-fallback');}}
   this.observer=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('revealed');this.observer?.unobserve(e.target);}});},{threshold:.12});this.root.querySelectorAll('.reveal').forEach(e=>this.observer!.observe(e));this.scroll();
  }
@@ -49,7 +51,7 @@ export class Portal{
   const smooth=matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
   if(target.dataset.jump){const journey=this.root.querySelector<HTMLElement>('.world-journey');if(journey)window.scrollTo({top:journey.offsetTop+(journey.offsetHeight-innerHeight)*Number(target.dataset.jump)/2,behavior:smooth});}
   switch(target.dataset.action){case'logout':void this.store.logout().then(()=>this.navigate('home'));break;case'top':window.scrollTo({top:0,behavior:smooth});break;case'explore':this.root.querySelector('#world-journey')?.scrollIntoView({behavior:smooth});break;case'catalog':this.root.querySelector('#catalog')?.scrollIntoView({behavior:smooth});break;case'password':{const input=this.root.querySelector<HTMLInputElement>('input[name=password]')!;input.type=input.type==='password'?'text':'password';target.textContent=input.type==='password'?'SHOW':'HIDE';target.setAttribute('aria-pressed',String(input.type==='text'));target.setAttribute('aria-label',input.type==='password'?'Show password':'Hide password');break;}case'close-media':this.root.querySelector('dialog')?.remove();break;}
-  if(target.dataset.open){const item=this.libraryItems[Number(target.dataset.open)];if(!item?.asset)return;const dialog=document.createElement('dialog');dialog.className='media-dialog';const url=esc(this.store.mediaURL(item,'asset'));dialog.innerHTML=`<header><h2>${esc(item.title)}</h2><button data-action="close-media" aria-label="Close viewer">×</button></header>${item.type==='anime'?`<video controls autoplay src="${url}"></video>`:/\.pdf(?:\?|$)|^data:application\/pdf/.test(item.asset)?`<iframe title="${esc(item.title)}" src="${url}"></iframe>`:`<img src="${url}" alt="${esc(item.title)}"/>`}`;this.root.append(dialog);dialog.addEventListener('cancel',()=>dialog.remove());dialog.showModal();}
+  if(target.dataset.open){const item=this.libraryItems[Number(target.dataset.open)];if(item)void openMediaViewer(this.root,this.store,item);}
  }
  private async social(button:HTMLElement,provider:'google'|'x'){
   const message=this.root.querySelector<HTMLElement>('.oauth-message')!;button.setAttribute('disabled','');message.textContent='Connecting…';
