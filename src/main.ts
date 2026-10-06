@@ -3,6 +3,7 @@ import './style.css';
 import './portal.css';
 import './account.css';
 import './chapter.css';
+import './brand.css';
 import { Portal } from './portal';
 import { ContentStore } from './portal-store';
 
