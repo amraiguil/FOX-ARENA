@@ -31,7 +31,7 @@ grant select on public.media to anon, authenticated;
 grant insert, update on public.media to authenticated;
 
 create table if not exists public.site_settings (id integer primary key check(id=1), value jsonb not null);
-insert into public.site_settings (id,value) values(1,'{"headline":"A world worth entering.","tagline":"Play the arena. Watch the stories. Read the chapters.","announcement":"","game_enabled":true,"anime_enabled":true,"manga_enabled":true}') on conflict(id) do nothing;
+insert into public.site_settings (id,value) values(1,'{"headline":"ONE SPIRIT. THREE WORLDS.","tagline":"A place to play. A story to follow. A world waiting on the other side.","announcement":"","game_enabled":true,"anime_enabled":true,"manga_enabled":true}') on conflict(id) do nothing;
 alter table public.site_settings enable row level security;
 drop policy if exists "Read site settings" on public.site_settings;
 drop policy if exists "Admins edit settings" on public.site_settings;

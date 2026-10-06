@@ -12,7 +12,7 @@ export function validateChapterFiles(files:File[],existing=0){
 export type User = { id:string; email:string; name:string; access_token?:string; refresh_token?:string; expires_at?:number; admin:boolean };
 export type Member = { id:string; email:string; name:string; role:string; created_at:string; last_sign_in_at?:string; banned_until?:string; provider:string };
 export type Settings = { headline:string; tagline:string; announcement:string; anime_enabled:boolean; manga_enabled:boolean; game_enabled:boolean };
-export const defaults:Settings = {headline:'A world worth entering.',tagline:'Play the arena. Watch the stories. Read the chapters.',announcement:'',anime_enabled:true,manga_enabled:true,game_enabled:true};
+export const defaults:Settings = {headline:'ONE SPIRIT. THREE WORLDS.',tagline:'A place to play. A story to follow. A world waiting on the other side.',announcement:'',anime_enabled:true,manga_enabled:true,game_enabled:true};
 const seed:Media[] = [
  {id:'a1',type:'anime',title:'Foxfire Chronicles',description:'A neon city, an ancient mask, and one fighter chosen by the fox spirit.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
  {id:'a2',type:'anime',title:'Vibe District',description:'Seven friends defend their block with rhythm, courage, and impossible combos.',cover:'/stages/vibe/original.png',asset:'',number:1,status:'published'},
