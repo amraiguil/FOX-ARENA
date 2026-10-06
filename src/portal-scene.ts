@@ -23,7 +23,6 @@ export class PortalScene {
    const node=new T.Mesh(new T.IcosahedronGeometry(.055,0),new T.MeshBasicMaterial({color:colors[i]}));node.position.set(1.8,0,0);orbit.add(node);
    const line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:colors[i],transparent:true,opacity:.28}));this.scene.add(line);this.links.push(line);
   }
-  this.book(this.worlds[2]);this.screen(this.worlds[1]);
   const points=new Float32Array(180*3);for(let i=0;i<points.length;i+=3){points[i]=(Math.random()-.5)*19;points[i+1]=(Math.random()-.5)*12;points[i+2]=-Math.random()*7-2;}
   this.starfield=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(points,3)),new T.PointsMaterial({color:0x17200e,size:.018,transparent:true,opacity:.2,depthWrite:false}));this.scene.add(this.starfield);
   window.addEventListener('resize',this.resize);window.addEventListener('pointermove',this.move,{passive:true});this.resize();
