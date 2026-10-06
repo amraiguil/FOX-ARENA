@@ -4,6 +4,7 @@ import './portal.css';
 import './account.css';
 import './chapter.css';
 import './electric.css';
+import './world.css';
 import { Portal } from './portal';
 import { ContentStore } from './portal-store';
 
