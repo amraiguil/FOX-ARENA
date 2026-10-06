@@ -60,6 +60,8 @@ export class Portal{
    </div>
    <div class="arena-sticker electric-enter" style="--delay:360ms"><small>MEET YOUR NEXT MAIN</small><b>${fighters.length}</b><span>FIGHTERS / 2 ARENAS</span></div>
    <div class="hero-fighter-label"><span class="live-dot"></span><div><small>01 / THE NEON PHANTOM</small><b>FOX</b></div><span class="hero-live-label">LIVE 3D</span></div>
+   <div class="hero-roster" aria-label="Meet the six new fighters alongside FOX"><small>FOX &amp; THE NEW GUARD</small><div>${fighters.slice(6).map((f,i)=>`<button data-fighter="${i+6}" aria-label="Meet ${f.name}">${f.name}<span aria-hidden="true">↗</span></button>`).join('')}</div></div>
+   <div class="hero-cast-fallback" aria-hidden="true">${fighters.slice(6).map(f=>`<img src="/characters/${f.id}/portrait-v1.png" alt=""/>`).join('')}</div>
    <img class="hero-fallback" src="/characters/fox/portrait-v1.png" alt="" aria-hidden="true"/>
   </section>
   <div class="world-strip" aria-label="Explore the FOX universe">${worlds.map((w,i)=>`<button data-jump="${i}"><small>0${i+1} / ${w.verb}</small><b>${w.label}</b><span>${w.meta}</span><i aria-hidden="true">↗</i></button>`).join('')}</div>
@@ -82,7 +84,7 @@ export class Portal{
  private admin(){const user=this.store.user();if(!this.store.canAdmin||!user)return `<section class="empty-page"><p class="story-kicker">FOX CONTROL ROOM</p><h1>A world<br/>to <em>create.</em></h1><p>Log in with your administrator account to manage the universe.</p>${this.link('login','ADMIN LOG IN <span>↗</span>','hub-button')}</section>`;return '<div id="admin-workspace"></div>';}
  private click(event:Event){
   const target=(event.target as HTMLElement).closest<HTMLElement>('[data-route],[data-action],[data-jump],[data-open],[data-provider],[data-fighter]');if(!target)return;
-  if(target.dataset.fighter!==undefined){this.selectFighter(Number(target.dataset.fighter));return;}
+  if(target.dataset.fighter!==undefined){this.selectFighter(Number(target.dataset.fighter));if(target.closest('.hero-roster'))this.root.querySelector('.fighter-gallery')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}
   if(target.dataset.route){if(event instanceof MouseEvent&&(event.metaKey||event.ctrlKey||event.button!==0))return;event.preventDefault();this.navigate(target.dataset.route);}
   if(target.dataset.provider){void this.social(target,target.dataset.provider as 'google'|'x');return;}
   const smooth=matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';

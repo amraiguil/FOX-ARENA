@@ -115,10 +115,10 @@ export class GameApp {
   if(this.input.consumeDebug())this.debug=!this.debug;
   if(this.input.consumeReset()&&this.mode==='training'&&this.state.current==='fighting'){this.battle?.reset();this.queuedInputs=[];this.input.flush();}
   if(this.state.simulates&&this.battle&&!document.hidden){this.accumulator+=elapsed;
-   while(this.accumulator>=1/60){const p1=this.queuedInputs.shift()||this.input.sample(0);const p2=this.input.sample(1);this.battle.step([p1,p2]);this.accumulator-=1/60;const events=this.battle.drainEvents();if(events.length){this.renderer.onEvents(events);this.audio.onEvents(events);this.hud?.events(events);}if(this.battle.phase==='matchEnd'){this.show('results');break;}}
+   while(this.accumulator>=1/60){const p1=this.queuedInputs.shift()||this.input.sample(0);const p2=this.input.sample(1);this.renderer.capture(this.battle);this.battle.step([p1,p2]);this.accumulator-=1/60;const events=this.battle.drainEvents();if(events.length){this.renderer.onEvents(events);this.audio.onEvents(events);this.hud?.events(events);}if(this.battle.phase==='matchEnd'){this.show('results');break;}}
    if(time-this.lastHUD>50&&this.hud){this.hud.update(this.battle,this.settings,this.fps,this.debug);this.lastHUD=time;}
   }else this.accumulator=0;
   const visibleBattle=this.battle&&['fighting','paused','results'].includes(this.state.current)?this.battle:null;
-  this.renderer.render(visibleBattle,this.state.current==='paused'?0:Math.min(elapsed,.05),this.settings.graphics,this.debug&&!!visibleBattle);
+  this.renderer.render(visibleBattle,this.state.current==='paused'?0:Math.min(elapsed,.05),this.settings.graphics,this.debug&&!!visibleBattle,this.state.simulates?this.accumulator*60:1);
  };
 }

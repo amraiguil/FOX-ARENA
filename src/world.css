@@ -1,6 +1,18 @@
 /* FOX World: illustrated stage, compact chrome, collectible fighter fan.
    The electric lime remains the page surface; the hero is an original game environment. */
 body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
+/* The seven-character hero shares one WebGL stage with the scroll journey. */
+#portal .hero-roster{position:absolute;right:6%;bottom:38px;width:44%;max-width:560px;pointer-events:auto;color:#f5ffe6}
+#portal .hero-roster>small{display:block;font:700 9px/1.4 var(--body);letter-spacing:2px;color:#c8d9bd;margin-bottom:12px}
+#portal .hero-roster>div{display:flex;flex-wrap:wrap;gap:6px}
+#portal .hero-roster button{display:flex;gap:8px;align-items:center;min-height:36px;padding:8px 11px;border:1px solid #e8ffd53b;border-radius:3px;background:#102317bb;backdrop-filter:blur(8px);color:#f4ffe4;font:700 9px/1 var(--body);letter-spacing:.5px;cursor:pointer;transition:background .18s,color .18s,transform .18s}
+#portal .hero-roster button:hover,#portal .hero-roster button:focus-visible{background:#ccff00;color:#17200e;transform:translateY(-2px)}
+#portal .hero-roster button:focus-visible{outline:2px solid white;outline-offset:3px}
+#portal .hero-roster button span{color:#ccff00}
+#portal .hero-roster button:hover span,#portal .hero-roster button:focus-visible span{color:inherit}
+#portal .hero-cast-fallback{display:none;position:absolute;right:7%;top:18%;width:43%;grid-template-columns:repeat(3,1fr);pointer-events:none}
+#portal .hero-cast-fallback img{width:100%;height:170px;object-fit:contain}
+#portal.scene-fallback .hero-cast-fallback{display:grid}
 #portal .hub-nav{height:64px;padding:0 4%;grid-template-columns:auto 1fr auto;gap:36px;background:#ccff00f5;backdrop-filter:blur(12px)}
 #portal .hub-brand img{width:32px;height:32px;border-radius:5px}
 #portal .hub-brand b{font:800 24px/1 var(--display);letter-spacing:-1px}
@@ -159,3 +171,19 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 /* Keep the game dossier and arena action beside the expanded, scrolling roster. */
 body.game-mode .selection .fighter-detail{position:sticky;top:24px}
 @media(max-width:750px){body.game-mode .selection .fighter-detail{position:static}}
+#portal .hero-fighter-label{bottom:125px}
+@media(max-width:1024px) and (min-width:761px){#portal .hero-roster{right:4%;width:44%}#portal .hero-roster button{padding:8px;font-size:8px;gap:5px}#portal .hero-fighter-label{bottom:150px}}
+@media(max-width:760px){
+ #portal .hero-fighter-label{bottom:auto;top:396px}
+ #portal .hero-roster{position:relative;right:auto;bottom:auto;width:100%;max-width:none;margin-top:28px}
+ #portal .hero-roster>small{font-size:8px;margin-bottom:10px}
+ #portal .hero-roster>div{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+ #portal .hero-roster button{justify-content:space-between;font-size:9px;min-height:40px;padding:10px 12px}
+ #portal .hero-cast-fallback{top:125px;right:4%;width:92%;gap:35px 0}
+ #portal .hero-cast-fallback img{height:95px}
+ #portal .arena-sticker{top:90px;right:5%;width:68px;height:79px;padding:7px 4px;box-shadow:3px 5px 0 #081b1933}
+ #portal .arena-sticker b{font-size:42px;letter-spacing:-3px}
+ #portal .arena-sticker small{font-size:5px;line-height:9px}
+ #portal .arena-sticker>span{font-size:5px}
+}
+@media(prefers-reduced-motion:reduce){#portal .hero-roster button{transition:none;transform:none}}

@@ -20,6 +20,7 @@ export class AudioManager {
   private step = 0;
   private lastAnnouncement = '';
   private lastAnnouncementAt = 0;
+  private voiceGeneration=0;private duck=1;
   private active = new Set<AudioScheduledSourceNode>();
 
   constructor() {
@@ -65,7 +66,7 @@ export class AudioManager {
     if (!this.context || !this.master) return;
     const time = this.context.currentTime;
     this.master.gain.setTargetAtTime(this.hidden ? 0 : this.volumes.master,time,0.025);
-    this.buses.music?.gain.setTargetAtTime(this.paused ? 0 : this.volumes.music,time,0.06);
+    this.buses.music?.gain.setTargetAtTime(this.paused ? 0 : this.volumes.music*this.duck,time,0.06);
     this.buses.effects?.gain.setTargetAtTime(this.volumes.effects,time,0.02);
     this.buses.voice?.gain.setTargetAtTime(this.volumes.voice,time,0.02);
   }
@@ -102,7 +103,13 @@ export class AudioManager {
     const gain = context.createGain();
     gain.gain.setValueAtTime(0,time); gain.gain.linearRampToValueAtTime(Math.max(0,volume),time+Math.min(0.008,duration/5));
     gain.gain.exponentialRampToValueAtTime(0.0001,time+duration);
-    source.connect(gain);
+    // The new bass uses a muted resonant filter instead of a bright lead synth.
+    let filter:BiquadFilterNode|null=null;
+    if(bus==='music'&&type==='sawtooth'){
+      filter=context.createBiquadFilter();filter.type='lowpass';filter.Q.value=1.2;
+      filter.frequency.setValueAtTime(620,time);filter.frequency.exponentialRampToValueAtTime(110,time+duration);
+      source.connect(filter);filter.connect(gain);source.addEventListener('ended',()=>filter?.disconnect());
+    }else source.connect(gain);
     if (typeof context.createStereoPanner === 'function') {
       const panner = context.createStereoPanner(); panner.pan.value = Math.max(-1,Math.min(1,pan));
       gain.connect(panner); panner.connect(output);
@@ -128,7 +135,7 @@ export class AudioManager {
     const context=this.context;
     if (!context || context.state !== 'running' || this.disposed) return;
     if (this.paused || this.hidden || this.volumes.music === 0 || this.volumes.master === 0) { this.nextStepTime=context.currentTime+0.08; return; }
-    const tempo=this.scene==='fight' ? 132 : 96;
+    const tempo=this.scene==='fight' ? 112 : 72;
     const interval=60/tempo/4;
     if (this.nextStepTime < context.currentTime-0.15) this.nextStepTime=context.currentTime+0.025;
     while (this.nextStepTime < context.currentTime+0.12) {
@@ -139,34 +146,35 @@ export class AudioManager {
   }
   private musicStep(step:number,delay:number,interval:number):void {
     const fight=this.scene==='fight';
-    // D minor, Bb major, F major, C major. An original 8-bar arcade arrangement.
-    const roots=[38,34,41,36]; const root=roots[Math.floor(step/32)%roots.length];
+    // Industrial / dark electronic: E pedal, sub pulses and metallic percussion.
+    // Sparse Phrygian tension replaces the major chord lifts and ascending lead.
+    const root=28;
     const within=step%16; const bar=Math.floor(step/16);
-    if (within===0) {
-      for (const [offset,pan] of [[12,-0.35],[19,0.35],[fight ? 24 : 15,0]] as const) this.tone(midi(root+offset),interval*13,0.037,'triangle','music',delay,undefined,pan);
+    if (step%32===0) {
+      this.tone(midi(root+12),interval*30,.047,'triangle','music',delay,undefined,-.25);
+      this.tone(midi(root+19),interval*27,.019,'sine','music',delay,undefined,.25);
     }
-    if (within%4===0 || (fight && [6,14].includes(within))) {
-      this.tone(125,0.22,fight?0.32:0.19,'sine','music',delay,42);
-      this.noise(0.035,0.09,2300,'lowpass',delay,'music');
+    if ((fight?[0,6,8,14]:[0,8]).includes(within)) {
+      this.tone(105,.27,fight?.34:.17,'sine','music',delay,35);
+      this.noise(.024,.045,1300,'lowpass',delay,'music');
     }
-    if (within===4 || within===12) {
-      this.noise(0.14,fight?0.18:0.085,2600,'highpass',delay,'music');
-      this.tone(175,0.12,0.1,'triangle','music',delay,70);
+    if (within===12 || (fight&&within===4)) {
+      this.noise(.115,fight?.15:.06,1900,'bandpass',delay,'music');
+      this.tone(145,.11,.08,'triangle','music',delay,76);
     }
-    if (within%2===0 || fight) this.noise(within%4===2?0.07:0.032,within%2===0?0.055:0.023,7100,'highpass',delay,'music');
-    if (within%2===0) {
-      const pattern=[0,0,7,0,12,0,7,10];
-      this.tone(midi(root+pattern[within/2]),interval*1.65,fight?0.13:0.095,'triangle','music',delay);
-      if (fight) this.tone(midi(root+pattern[within/2]+12),interval*0.6,0.035,'sawtooth','music',delay);
+    if (fight&&within%2===0) this.noise(within===10?.08:.035,.036,4800,'highpass',delay,'music');
+    const pulse=fight?[0,3,6,8,10,14]:[0,6,10];
+    if (pulse.includes(within)) {
+      const note=root+(within===14&&bar%2?1:0);
+      this.tone(midi(note),interval*(within===0?2.5:1.3),fight?.18:.10,'sawtooth','music',delay);
+      this.tone(midi(note),interval*1.7,fight?.10:.055,'sine','music',delay);
     }
-    const melody=fight ? [24,null,27,31,null,29,27,null,24,null,22,19,null,22,27,null] : [24,null,null,19,null,null,22,null,27,null,null,24,null,null,19,null];
-    const note=melody[(within+(bar%2)*4)%melody.length];
-    if (note!==null) {
-      const frequency=midi(root+note);
-      this.tone(frequency,interval*1.5,0.066,'sine','music',delay,undefined,within%4<2?-0.3:0.3);
-      this.tone(frequency,interval*1.15,0.015,'triangle','music',delay+interval*1.5,undefined,within%4<2?0.4:-0.4);
+    if (fight&&[3,11,15].includes(within)&&bar%2===1) {
+      for(const ratio of [1,1.47,2.09])this.tone(midi(root+30)*ratio,.065,.016,'sine','music',delay,undefined,within<8?-.4:.4);
+      this.noise(.06,.038,3500,'bandpass',delay,'music',1200);
     }
-    if (fight && step%32===31) this.noise(0.3,0.06,800,'bandpass',delay,'music',5000);
+    if (step%64===48) this.tone(midi(root+25),interval*8,.022,'sine','music',delay,undefined,.35);
+    if (fight&&step%32===31) this.noise(.22,.055,2100,'bandpass',delay,'music',480);
   }
 
   ui(kind:'move'|'confirm'|'back'='move'):void {
@@ -207,7 +215,7 @@ export class AudioManager {
         case 'ko':
           this.tone(88,0.65,0.4,'sine','effects',0,25);
           this.noise(0.48,0.4,2400,'lowpass',0,'effects',220);
-          for (let index=0;index<3;index++) this.tone(midi(62+index*7),0.6,0.1,'triangle','effects',index*0.09);
+          this.tone(110,.55,.14,'triangle','effects',.09,41);
           this.announce(event.text || 'K. O.');break;
         case 'round':
           this.ui('confirm');
@@ -227,17 +235,21 @@ export class AudioManager {
     this.lastAnnouncement=normalized;this.lastAnnouncementAt=Date.now();
     try {
       if (typeof speechSynthesis==='undefined' || typeof SpeechSynthesisUtterance==='undefined') return;
-      speechSynthesis.cancel();
+      this.cancelSpeech();const generation=this.voiceGeneration;
       const utterance=new SpeechSynthesisUtterance(normalized);
-      utterance.lang='en-US';utterance.rate=0.94;utterance.pitch=0.72;
+      // A restrained female arena caller replaces the previous low male pep voice.
+      utterance.lang='en-US';utterance.rate=1.02;utterance.pitch=.94;
       utterance.volume=this.volumes.master*this.volumes.voice;
       const voices=speechSynthesis.getVoices();
-      const voice=voices.find(item=>item.lang==='en-US' && /David|Daniel|Alex|Mark|Guy/i.test(item.name)) || voices.find(item=>item.lang.startsWith('en'));
+      const voice=voices.find(item=>item.lang.startsWith('en')&&/Zira|Samantha|Victoria|Susan|Karen|Hazel|Jenny|Aria|Google US English/i.test(item.name))||voices.find(item=>item.lang.startsWith('en')&&!/David|Daniel|Alex|Mark|Guy/i.test(item.name))||voices.find(item=>item.lang.startsWith('en'));
       if(voice)utterance.voice=voice;
+      utterance.onstart=()=>{if(generation===this.voiceGeneration){this.duck=.4;this.applyVolumes();}};
+      const finish=()=>{if(generation===this.voiceGeneration){this.duck=1;this.applyVolumes();}};
+      utterance.onend=finish;utterance.onerror=finish;
       speechSynthesis.speak(utterance);
     } catch { /* OS voices are optional. */ }
   }
-  private cancelSpeech():void { try { if (typeof speechSynthesis!=='undefined') speechSynthesis.cancel(); } catch { /* Optional API. */ } }
+  private cancelSpeech():void {this.voiceGeneration++;this.duck=1;this.applyVolumes();try { if (typeof speechSynthesis!=='undefined') speechSynthesis.cancel(); } catch { /* Optional API. */ } }
   dispose():void {
     if(this.disposed)return;this.disposed=true;
     if(this.timer!==null)clearInterval(this.timer);

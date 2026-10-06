@@ -8,7 +8,7 @@ export class PortalScene {
  private worlds:T.Group[]=[];private links:T.Line[]=[];private rings:T.Mesh[]=[];private starfield:T.Points;
  private bases:T.Mesh[]=[];private orbits:T.Mesh[]=[];private visible=true;
  private frame=0;private active=0;private target=0;private hero=true;private pointer=new T.Vector2();private clock=new T.Clock();private reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- private disposed=false;private models:T.Object3D[]=[];
+ private disposed=false;private models:T.Object3D[]=[];private cast=new T.Group();private castMembers:T.Group[]=[];
  constructor(private canvas:HTMLCanvasElement){
   this.renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
   this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;
@@ -27,12 +27,27 @@ export class PortalScene {
   const points=new Float32Array(180*3);for(let i=0;i<points.length;i+=3){points[i]=(Math.random()-.5)*19;points[i+1]=(Math.random()-.5)*12;points[i+2]=-Math.random()*7-2;}
   this.starfield=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(points,3)),new T.PointsMaterial({color:0x17200e,size:.018,transparent:true,opacity:.2,depthWrite:false}));this.scene.add(this.starfield);
   window.addEventListener('resize',this.resize);window.addEventListener('pointermove',this.move,{passive:true});this.resize();
-  void this.model('fox',this.worlds[0],2.62);this.frame=requestAnimationFrame(this.render);
+  this.worlds[0].add(this.cast);
+  void this.loadCast();this.frame=requestAnimationFrame(this.render);
+ }
+ private async loadCast(){
+  await this.model('fox',this.worlds[0],2.62);
+  // Two decodes at a time keep the seven real meshes within a modest load budget.
+  const ids=['mira','pip','orin','bastion','nyx','null'];
+  const places=[[-1.65,-.12,-.5],[1.65,-.12,-.5],[-1.15,.75,-1.6],[1.15,.75,-1.6],[-.62,1.45,-2.7],[.62,1.45,-2.7]];
+  for(let start=0;start<ids.length;start+=2){
+   if(this.disposed)return;
+   await Promise.all(ids.slice(start,start+2).map(async(id,offset)=>{
+    const index=start+offset,group=new T.Group();group.userData.home=places[index];group.userData.id=id;group.scale.setScalar(.64);this.cast.add(group);this.castMembers.push(group);
+    await this.model(id,group,2.62);
+   }));
+  }
+  if(!this.disposed)this.canvas.dataset.castReady=String(this.castMembers.filter(g=>g.children.length).length);
  }
  private async model(id:string,group:T.Group,height:number){
-  try{const gltf=await new GLTFLoader().loadAsync(`/characters/${id}/model.glb`);if(this.disposed)return;const texture=await new T.TextureLoader().loadAsync(`/characters/${id}/basecolor.jpg`);texture.colorSpace=T.SRGBColorSpace;texture.flipY=false;
-   const model=gltf.scene;model.traverse(o=>{if((o as T.Mesh).isMesh)(o as T.Mesh).material=new T.MeshStandardMaterial({map:texture,metalness:.3,roughness:.57});});const box=new T.Box3().setFromObject(model);const factor=height/(box.max.y-box.min.y);const center=box.getCenter(new T.Vector3());model.scale.setScalar(factor);model.position.set(-center.x*factor,-1.35-box.min.y*factor,-center.z*factor);group.add(model);this.models.push(model);this.canvas.dataset.ready='true';
-  }catch{this.canvas.dataset.ready='fallback';this.worlds[0].add(new T.Mesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:colors[0],wireframe:true})));}
+  try{const gltf=await new GLTFLoader().loadAsync(`/characters/${id}/model.glb`);if(this.disposed){this.release(gltf.scene);return;}const texture=await new T.TextureLoader().loadAsync(`/characters/${id}/basecolor.jpg`);if(this.disposed){texture.dispose();this.release(gltf.scene);return;}texture.colorSpace=T.SRGBColorSpace;texture.flipY=false;
+   const model=gltf.scene;model.traverse(o=>{if((o as T.Mesh).isMesh){const mesh=o as T.Mesh;for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])mat.dispose();mesh.material=new T.MeshStandardMaterial({map:texture,metalness:['fox','nyx','null','bastion'].includes(id)?.3:.06,roughness:.65});}});const box=new T.Box3().setFromObject(model);const factor=height/(box.max.y-box.min.y);const center=box.getCenter(new T.Vector3());model.scale.setScalar(factor);model.position.set(-center.x*factor,-1.35-box.min.y*factor,-center.z*factor);group.add(model);this.models.push(model);if(id==='fox')this.canvas.dataset.ready='true';
+  }catch{if(!this.disposed&&id==='fox'){this.canvas.dataset.ready='fallback';this.worlds[0].add(new T.Mesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:colors[0],wireframe:true})));}}
  }
  private screen(group:T.Group){
   const frame=new T.Mesh(new T.BoxGeometry(2.6,1.65,.13),new T.MeshStandardMaterial({color:0x211930,metalness:.8,roughness:.25}));frame.position.y=.2;group.add(frame);
@@ -55,18 +70,21 @@ export class PortalScene {
  private render=()=>{
   if(this.disposed)return;this.frame=requestAnimationFrame(this.render);if(document.hidden||!this.visible)return;
   const dt=Math.min(this.clock.getDelta(),.05),time=this.clock.elapsedTime;this.active=this.reduced?Math.round(this.target):T.MathUtils.lerp(this.active,this.target,1-Math.exp(-dt*6));
-  const small=innerWidth<=760;const heroSize=Math.min(1.26,this.camera.aspect*.9);const focusX=small?0:this.hero?this.camera.aspect*1.8:Math.min(2.1,this.camera.aspect*1.8);
+  const small=innerWidth<=760;const heroSize=Math.min(1.12,this.camera.aspect*.9);const focusX=small?0:this.hero?this.camera.aspect*1.55:Math.min(2.1,this.camera.aspect*1.8);
   // Match the illustrated arena on desktop and the artwork above the copy on phones.
   const mobileHeroY=(.5-(64+190)/innerHeight)*7.15+.55;
   const focusY=small?(this.hero?mobileHeroY:-.75):this.hero?-1.45+1.31*heroSize:.15;
   this.starfield.visible=!this.hero;
+  this.cast.visible=this.hero;
+  this.castMembers.forEach((member,i)=>{const [x,y,z]=member.userData.home as number[];member.position.set(x*(small?.76:1),y*(small?.8:1),z);member.rotation.y=(x<0?.18:-.18)+(!this.reduced?Math.sin(time*.5+i)*.07+this.pointer.x*.08:0);if(!this.reduced)member.position.y+=Math.sin(time*.85+i*1.3)*.025;});
   this.worlds.forEach((group,i)=>{const influence=Math.max(0,1-Math.abs(this.active-i)),angle=i*Math.PI*2/3-.4;const satellite=new T.Vector3(focusX+Math.cos(angle)*(small?1.35:2.45),small?focusY+Math.sin(angle)*.7:Math.sin(angle)*1.75+.3,-1.7);const focus=new T.Vector3(focusX,focusY,0);group.position.copy(satellite.lerp(focus,influence));
    group.visible=!this.hero||i===0;this.bases[i].visible=!this.hero;this.rings[i].visible=!this.hero;this.orbits[i].visible=!this.hero;
-   const size=(small?(this.hero?.78:.63):this.hero?heroSize:Math.min(1,this.camera.aspect*.8))*(.32+influence*.68);group.scale.setScalar(size);group.rotation.y=(i===0?-.12:i===1?-.2:.24)+(!this.reduced?Math.sin(time*.35+i)*.07+this.pointer.x*.13:0);if(!this.reduced)group.position.y+=Math.sin(time*.8+i)*.04;
+   const size=(small?(this.hero?.70:.63):this.hero?heroSize:Math.min(1,this.camera.aspect*.8))*(.32+influence*.68);group.scale.setScalar(size);group.rotation.y=(i===0?-.12:i===1?-.2:.24)+(!this.reduced?Math.sin(time*.35+i)*.07+this.pointer.x*.13:0);if(!this.reduced)group.position.y+=Math.sin(time*.8+i)*.04;
    const line=this.links[i];const array=line.geometry.attributes.position as T.BufferAttribute;array.setXYZ(0,focusX,focusY,-.2);array.setXYZ(1,group.position.x,group.position.y,group.position.z);array.needsUpdate=true;line.visible=!this.hero&&influence<.95;
    this.rings[i].rotation.z=this.reduced?0:time*.06;
   });
   this.starfield.rotation.z=this.reduced?0:time*.003;this.renderer.render(this.scene,this.camera);
  };
- dispose(){this.disposed=true;cancelAnimationFrame(this.frame);window.removeEventListener('resize',this.resize);window.removeEventListener('pointermove',this.move);this.scene.traverse(o=>{const mesh=o as T.Mesh;if(mesh.geometry)mesh.geometry.dispose();if(mesh.material){for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material])mat.dispose();}});this.renderer.dispose();}
+ private release(root:T.Object3D){root.traverse(o=>{const mesh=o as T.Mesh;if(mesh.geometry)mesh.geometry.dispose();if(mesh.material){for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material]){const standard=mat as T.MeshStandardMaterial;standard.map?.dispose();mat.dispose();}}});}
+ dispose(){this.disposed=true;cancelAnimationFrame(this.frame);window.removeEventListener('resize',this.resize);window.removeEventListener('pointermove',this.move);this.release(this.scene);this.renderer.dispose();}
 }

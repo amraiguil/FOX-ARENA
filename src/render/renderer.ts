@@ -7,12 +7,16 @@ import type { BattleView, CharacterDef, CombatEvent, Fighter, GraphicsOptions, B
 import { hurtbox, pushbox, attackBox } from '../engine/collision';
 import { AssetManager, type ModelAsset } from './assets';
 import { AnimationController } from './animation';
+import { FighterPresentation } from './presentation';
 import { Effects } from './effects';
 import { Stage } from './arena-stage';
 
 interface Actor {id:string;root:T.Group;model:T.Group;animation:AnimationController;shadow:T.Mesh;materials:T.MeshStandardMaterial[];}
 const look=new T.Vector3();const destination=new T.Vector3();
 export class Renderer {
+  private presentation=new FighterPresentation();
+  private hitstopFrozen=false;
+  private presentedView:BattleView|null=null;
   private webgl:T.WebGLRenderer;private scene=new T.Scene();private camera=new T.PerspectiveCamera(38,1,.1,150);private stage:Stage;private assets=new AssetManager();
   private templates=new Map<string,ModelAsset>();private characters:CharacterDef[]=[];private actors:Actor[]=[];private effects:Effects;private time=0;private cinematic=0;private cinematicX=0;private shake=0;private currentStage='robinhood';
   private composer:EffectComposer;private bloom:UnrealBloomPass;private pixelRatio=0;private lastWidth=0;private lastHeight=0;private portraits=new Map<string,string>();
@@ -55,18 +59,24 @@ export class Renderer {
       this.actors[i]={id:defs[i].id,root,model:instance.group,animation:new AnimationController(instance.rig,instance.group,instance.mixer,instance.clips),shadow,materials};
     }
   }
-  render(view:BattleView|null,dt:number,options:GraphicsOptions,debug:boolean){
+  capture(view:BattleView){this.presentation.capture(view);}
+  render(view:BattleView|null,dt:number,options:GraphicsOptions,debug:boolean,alpha=1){
     dt=Math.min(dt,.05);this.time+=dt;this.resize(options.scale*(options.antialias?1.15:1));this.webgl.shadowMap.enabled=options.shadows;this.stage.shadows(options.shadows);this.bloom.enabled=options.bloom;this.effects.quality=options.effects;
     if(view){this.setActors(view.fighters[0].character,view.fighters[1].character);this.setStage(view.options.stage);}
     else if(this.characters.length>=2)this.setActors(this.characters[0],this.characters[1]);
+    // Display the contact reaction once, then hold that pose throughout hitstop.
+    const hitstop=!!view?.hitstop,poseDt=hitstop&&this.hitstopFrozen?0:dt;this.hitstopFrozen=hitstop;
     for(let i=0;i<this.actors.length;i++){
-      const actor=this.actors[i],fighter=view?.fighters[i]??null;
-      actor.root.position.set(fighter?.x??(i?5.3:2.7),fighter?.y??0,view?0:(i?-2:.4));actor.root.rotation.y=fighter?(fighter.character.modelForward??0)+fighter.facing*1.16:(i?-.46:-.25);actor.root.scale.setScalar(view?1:(i?1.13:1.3));
-      actor.animation.update(fighter,view?.hitstop?0:dt,this.time+i*1.7);
+      const actor=this.actors[i],fighter=view?this.presentation.sample(view,i,alpha):null;
+      if(dt>0||this.presentedView!==view)actor.root.position.set(fighter?.x??(i?5.3:2.7),fighter?.y??0,view?0:(i?-2:.4));
+      const facing=fighter?(fighter.character.modelForward??0)+fighter.facing*1.16:(i?-.46:-.25);
+      actor.root.rotation.y=T.MathUtils.lerp(actor.root.rotation.y,facing,1-Math.exp(-poseDt*24));actor.root.scale.setScalar(view?1:(i?1.13:1.3));
+      actor.animation.update(fighter,poseDt,this.time+i*1.7);
       actor.shadow.position.x=actor.root.position.x;actor.shadow.position.z=actor.root.position.z;actor.shadow.scale.setScalar((view?1:1.3)/(1+(fighter?.y??0)*.15));(actor.shadow.material as T.MeshBasicMaterial).opacity=.58/(1+(fighter?.y??0)*.3);
       const flash=fighter&&['hitstun','air_hitstun'].includes(fighter.state)&&fighter.stateFrame<6;
       for(const material of actor.materials){material.emissive.setHex(flash?0xff8b55:0x000000);material.emissiveIntensity=flash?.7:0;}
     }
+    this.presentedView=view;
     this.updateCamera(view,dt,options);this.stage.resize(this.camera.aspect);this.stage.update(this.time,options.motion,dt,view?.phase==='fight');this.effects.update(dt,view?.projectiles??[],this.time);this.updateBoxes(view,debug);
     // Native canvas MSAA handles the direct path. Bloom uses single-sample RGBA8 buffers.
     this.webgl.setRenderTarget(null);this.webgl.setScissorTest(false);
