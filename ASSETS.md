@@ -1,6 +1,6 @@
 # The Fox Arena artwork
 
-The supplied character meshes and textures are preserved. The fox was optimized to 60,000 triangles for the browser; the voxel character retains its source triangle count. Original FBX sources are retained in `source-assets/`. All six arrived without a skeleton or animation clips; visible fighter motion uses procedural articulation.
+The supplied character meshes and textures are preserved. The fox was optimized to 60,000 triangles for the browser; the voxel character retains its source triangle count. Original sources for the first six are retained in `source-assets/`. All twelve arrived without a skeleton or animation clips; visible fighter motion uses procedural articulation.
 
 ## Supplied backgrounds and logo
 
@@ -25,3 +25,5 @@ Arena metadata is in `src/data/stages.ts`; loading, floor materials and spectato
 ## Additional supplied fighters
 
 Zombie, cow, owl and red FBX meshes were converted to textured GLBs of approximately 60,000 triangles each using UV-aware simplification. Their original textures are retained in public/characters. Original FBX files remain in the local source-assets folder; the portable ZIP includes the optimized assets and source code instead of these large archival FBXs.
+
+Mira, Nyx, Orin, Bastion, Null and Pip were converted directly from the six supplied ZIPs. Each source had one static mesh, no skeleton and no animation clips, with approximately 1.9 million triangles. UV-aware simplification reduces each to approximately 60,000 triangles and 1.9–2.3 MB per GLB. The supplied 2048px base-color textures are resized to 1024px JPEGs for browser use. Their transparent homepage portraits are rendered from these actual optimized meshes, with no generated replacement characters. Source FBXs and original texture files remain in the local workspace at `work/new-roster/source/`; only browser assets ship in the game. Separate procedural joint proportions are used for Mira, Orin, Bastion and Pip; coats, feathers, shells and accessories remain part of their supplied surfaces.

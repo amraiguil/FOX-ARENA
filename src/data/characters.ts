@@ -1,4 +1,5 @@
 import type { Button, CharacterDef, Move } from '../types';
+import { NEW_FIGHTERS } from './new-fighters';
 
 // All frame data is in 60 Hz simulation ticks; movement values are metres/second.
 const ATTACKS: Button[] = ['LP', 'MP', 'HP', 'LK', 'MK', 'HK'];
@@ -105,7 +106,7 @@ const animations: Record<string, string> = {
 
 export const CHARACTERS: CharacterDef[] = [
   {
-    id: 'fox', name: 'KITSUNE', title: 'THE NEON PHANTOM', archetype: 'RUSH / TECHNICAL',
+    id: 'fox', name: 'FOX', title: 'THE NEON PHANTOM', archetype: 'RUSH / TECHNICAL',
     description: 'Speed, flowing chains and plasma pressure. A nimble fighter who turns one opening into an aerial pursuit.',
     color: '#63f5ff', accent: '#bba3ff', health: 1000, walkSpeed: 4.1, dashSpeed: 10.8,
     jumpVelocity: 9.2, gravity: 23.5, weight: .95, scale: 1, meterMax: 300,
@@ -141,4 +142,5 @@ CHARACTERS.push(
   variant('cow','BULLWARK','THE VOXEL COW',1,'#c29cff',1200,3.0,1.04),
   variant('owl','STRIX','THE WINGED OWL',0,'#d9f58a',950,4.3,.96),
   variant('red','REDLINE','THE CRIMSON SPARK',0,'#ff624b',1025,3.9,1.02),
+  ...NEW_FIGHTERS,
 );

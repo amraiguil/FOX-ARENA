@@ -39,7 +39,7 @@ export class GameApp {
   this.accumulator=0;
   switch(next){
    case'menu':this.root.innerHTML=screens.mainMenu();break;
-   case'select':this.root.innerHTML=screens.fighterSelect(CHARACTERS,this.picks,this.selectionSlot,this.mode,this.portraits);break;
+   case'select':this.root.innerHTML=screens.fighterSelect(CHARACTERS,this.picks,this.selectionSlot,this.mode,this.portraits);this.root.querySelector('.fighter-card.selected')?.scrollIntoView({block:'nearest',behavior:'instant'});break;
    case'stage':this.root.innerHTML=screens.stageSelect(this.stage,this.mode,this.settings);break;
    case'fighting':if(this.battle){this.hud=new HUD(this.root,this.battle);this.hud.update(this.battle,this.settings,this.fps,this.debug);}break;
    case'paused':if(this.battle)this.root.innerHTML=screens.pauseMenu(this.battle);break;

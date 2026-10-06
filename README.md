@@ -1,6 +1,6 @@
 # THE FOX ARENA
 
-A local browser fighting game built with TypeScript, Three.js, Web Audio and the Gamepad API. Six supplied 3D characters fight on a 2.5D plane, with six-button combat, buffered motion commands, combos, launchers, meter, CPU opponents and a training lab.
+A local browser fighting game built with TypeScript, Three.js, Web Audio and the Gamepad API. Twelve supplied 3D characters fight on a 2.5D plane, with six-button combat, buffered motion commands, combos, launchers, meter, CPU opponents and a training lab.
 
 ## Start playing
 
@@ -23,7 +23,7 @@ Use a current desktop Chrome, Edge or Firefox with hardware acceleration and Web
 - **Enter the Arena:** choose a fighter, an opponent and an arena for a CPU match. Four difficulty levels.
 - **Local Versus:** two players on the same computer, with keyboard/keyboard, keyboard/controller, or controller/controller controls.
 - **Training Lab:** guard and dummy settings, infinite health/meter, counter-hit practice, move trials, input history, damage and frame information, and collision overlays.
-- **Arcade Circuit:** a five-bout CPU progression against every other fighter, with a champion finish and credits.
+- **Arcade Circuit:** an eleven-bout CPU progression against every other fighter, with a champion finish and credits.
 
 Pause a match to view its move list, adjust controls/settings, restart, change characters or return to the main menu. Matches default to first to two rounds, with a 99-second round timer. There is no online/network multiplayer.
 
@@ -81,7 +81,7 @@ These motions are assigned per fighter; they are not universal attacks. Settings
 
 ## Supplied assets and credits
 
-**KITSUNE** uses the supplied `futuristic+fox+3d+model.zip`. **MONOLITH** uses `blocky+voxel+character+3d+model.zip`. The project retains these supplied models and texture appearance; it does not substitute unrelated character models. Browser-ready GLBs in `public/characters/` are converted from the supplied source assets. Model and texture rights remain with their original owners; no additional redistribution license for those assets is asserted here.
+**FOX** uses the supplied `futuristic+fox+3d+model.zip`. **MONOLITH** uses `blocky+voxel+character+3d+model.zip`. The project retains these supplied models and texture appearance; it does not substitute unrelated character models. Browser-ready GLBs in `public/characters/` are converted from the supplied source assets. Model and texture rights remain with their original owners; no additional redistribution license for those assets is asserted here.
 
 **Both supplied characters are static, unrigged meshes with no authored animation clips.** Their visible combat motion is procedural articulation and deformation driven by combat state and timing. This is not a set of artist-authored skeletal attack animations. The renderer can load authored skinned models and mapped animation clips when those assets are added.
 
@@ -148,6 +148,8 @@ The included characters use TypeScript configuration records; there is no automa
 
 ## Expanded roster and rendering fix
 
-Kitsune (fox), Monolith (original voxel), Zombie, Bullwark (cow), Strix (winged owl), and Redline (red character) are playable in every mode. The four additions use independent move data based on the rush or armor move families, with individual health, speed and damage tuning. All supplied models were static: animation is procedural, and the owl wings follow the torso.
+FOX, Monolith (original voxel), Zombie, Bullwark (cow), Strix (winged owl), and Redline (red character) are playable in every mode. The four voxel/owl additions use independent move data based on the rush or armor move families, with individual health, speed and damage tuning. All supplied models were static: animation is procedural, and the owl wings follow the torso.
+
+Mira, Nyx, Orin, Bastion, Null and Pip join this roster with distinct named normals, throws, command attacks, four directional special assists and three super levels each. Bastion also has a back-charge attack. Their frame data, hitboxes, armor, movement, projectile speed/durability and bounce behavior vary by fighter. See [NEW-FIGHTERS.md](NEW-FIGHTERS.md) for their command reference. All twelve are in the homepage gallery, game selection, movebook, training and arcade circuit. Public identities are shared through `src/data/roster.ts`; gameplay data for the new six is in `src/data/new-fighters.ts`.
 
 Rendering compatibility: the game defaults to direct rendering with bloom off, and migrates older saved graphics settings once to that default. Optional bloom uses single-sample RGBA8 targets with depth testing disabled on fullscreen materials; floating-point multisample buffers are no longer used. Native canvas antialiasing and optional extra resolution smooth the fighters.

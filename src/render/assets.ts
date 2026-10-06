@@ -44,7 +44,8 @@ export class AssetManager {
         const meshes:T.Mesh[]=[];source.traverse(o=>{if((o as T.Mesh).isMesh)meshes.push(o as T.Mesh);});
         for(const mesh of meshes){
           const geometry=mesh.geometry.clone();geometry.applyMatrix4(mesh.matrixWorld);geometry.translate(-center.x,-bounds.min.y,-center.z);geometry.scale(1/height,1/height,1/height);
-          const material=new T.MeshStandardMaterial({map:texture,roughness:def.id==='fox'?.66:.83,metalness:def.id==='fox'?.2:.04});
+          const armored=['fox','nyx','bastion','null'].includes(def.id);
+          const material=new T.MeshStandardMaterial({map:texture,roughness:armored?.66:.83,metalness:armored?.2:.04});
           const skinned=rigSurface(geometry,material,def.id);skinned.scale.setScalar(2.75*(def.scale||1));group.add(skinned);
         }
       }
@@ -62,7 +63,13 @@ export class AssetManager {
 
 function rigSurface(geometry:T.BufferGeometry,material:T.Material,profile:string):T.SkinnedMesh {
   const voxel=['voxel','zombie','cow','red'].includes(profile);
-  const joints=profile==='red'?{hip:.18,chest:.29,head:.38,shoulder:.32,elbow:.24,hand:.17,knee:.09,armX:.235,hipX:.09}:voxel?{hip:.24,chest:.37,head:.47,shoulder:.4,elbow:.31,hand:.22,knee:.12,armX:.255,hipX:.09}:{hip:.44,chest:.66,head:.79,shoulder:.69,elbow:.54,hand:.4,knee:.23,armX:.19,hipX:.09};
+  const suppliedProfiles:Record<string,{hip:number;chest:number;head:number;shoulder:number;elbow:number;hand:number;knee:number;armX:number;hipX:number}>={
+   mira:{hip:.42,chest:.59,head:.72,shoulder:.62,elbow:.49,hand:.38,knee:.22,armX:.17,hipX:.09},
+   orin:{hip:.35,chest:.60,head:.78,shoulder:.68,elbow:.51,hand:.40,knee:.18,armX:.23,hipX:.11},
+   bastion:{hip:.35,chest:.57,head:.76,shoulder:.67,elbow:.51,hand:.36,knee:.18,armX:.26,hipX:.12},
+   pip:{hip:.40,chest:.61,head:.80,shoulder:.64,elbow:.52,hand:.39,knee:.21,armX:.19,hipX:.10},
+  };
+  const joints=suppliedProfiles[profile]??(profile==='red'?{hip:.18,chest:.29,head:.38,shoulder:.32,elbow:.24,hand:.17,knee:.09,armX:.235,hipX:.09}:voxel?{hip:.24,chest:.37,head:.47,shoulder:.4,elbow:.31,hand:.22,knee:.12,armX:.255,hipX:.09}:{hip:.44,chest:.66,head:.79,shoulder:.69,elbow:.54,hand:.4,knee:.23,armX:.19,hipX:.09});
   const bones:T.Bone[]=[];
   const bone=(name:string,x:number,y:number,z:number,parent?:T.Bone)=>{const b=new T.Bone();b.name=name;b.position.set(x,y,z);if(parent)parent.add(b);bones.push(b);return b;};
   const root=bone('root',0,0,0),hips=bone('hips',0,joints.hip,0,root),chest=bone('chest',0,joints.chest-joints.hip,0,hips),head=bone('head',0,joints.head-joints.chest,0,chest);

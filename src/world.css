@@ -36,7 +36,7 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 .hero-edition>span:last-child{margin-right:200px}
 .arena-sticker{position:absolute;right:6%;top:146px;width:144px;height:164px;padding:17px 14px;background:var(--electric);color:var(--ink);transform:rotate(5deg);box-shadow:8px 12px 0 #081b1933;text-align:center;animation-name:sticker-arrival;pointer-events:none}
 .arena-sticker small{font:800 8px/15px var(--body);letter-spacing:.5px;display:block}
-.arena-sticker b{font:800 88px/1 var(--display);letter-spacing:-6px;display:block;margin:1px 0 5px}
+.arena-sticker b{font:800 76px/1 var(--display);letter-spacing:-6px;display:block;margin:7px 0 11px}
 .arena-sticker>span{font:700 8px/16px Consolas,monospace;letter-spacing:.5px}
 @keyframes sticker-arrival{from{opacity:0;transform:translateY(10px) rotate(5deg)}to{opacity:1;transform:translateY(0) rotate(5deg)}}
 .hero-fighter-label{position:absolute;right:6%;bottom:48px;display:flex;align-items:center;gap:12px;color:#e3efd7}
@@ -67,20 +67,20 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 .fighter-stage{position:relative;max-width:1280px;margin:20px auto 0;height:550px}
 .fighter-fan{position:relative;height:100%;perspective:1400px}
 #portal .fighter-card{position:absolute;left:50%;top:70px;width:290px;height:390px;border:1px solid #17200e77;border-radius:8px;background:var(--fighter-color);padding:18px;overflow:hidden;color:var(--ink);text-align:left;box-shadow:0 16px 28px #26360d26;transform-origin:50% 85%;transition:transform .75s var(--motion),opacity .5s,box-shadow .5s;transform:translateX(calc(-50% + var(--x,0px))) translateY(var(--lift,0px)) rotate(var(--angle,0deg)) scale(var(--scale,1));z-index:var(--layer,5)}
-.fighter-card small{position:absolute;top:16px;left:17px;font:600 8px/16px Consolas,monospace;letter-spacing:1px;z-index:1}
-.fighter-card img{position:absolute;left:0;bottom:32px;width:100%;height:90%;object-fit:contain;transition:transform .75s var(--motion);pointer-events:none}
-.fighter-card>span{position:absolute;bottom:16px;left:17px;font:800 21px/24px var(--display);letter-spacing:-.7px;z-index:1}
+#portal .fighter-card small{position:absolute;top:16px;left:17px;font:600 8px/16px Consolas,monospace;letter-spacing:1px;z-index:1}
+#portal .fighter-card img{position:absolute;left:0;bottom:32px;width:100%;height:90%;object-fit:contain;transition:transform .75s var(--motion);pointer-events:none}
+#portal .fighter-card>span{position:absolute;bottom:16px;left:17px;font:800 21px/24px var(--display);letter-spacing:-.7px;z-index:1}
 .fighter-card[data-position='0']{--x:0px;--lift:-10px;--angle:0deg;--scale:1.12;--layer:5;box-shadow:0 20px 35px #26360d30}
 .fighter-card[data-position='-1']{--x:-205px;--lift:30px;--angle:-10deg;--scale:.95;--layer:4}
 .fighter-card[data-position='1']{--x:205px;--lift:30px;--angle:10deg;--scale:.95;--layer:4}
 .fighter-card[data-position='-2']{--x:-365px;--lift:68px;--angle:-18deg;--scale:.8;--layer:3}
 .fighter-card[data-position='2']{--x:365px;--lift:68px;--angle:18deg;--scale:.8;--layer:3}
-.fighter-card[data-position='3']{--x:0px;--lift:110px;--scale:.7;--layer:0;opacity:0;visibility:hidden;pointer-events:none}
+.fighter-card[data-position='hidden']{--x:0px;--lift:110px;--scale:.7;--layer:0;opacity:0;visibility:hidden;pointer-events:none}
 .fighter-card[data-position='0'] img{transform:scale(1.03)}
 #portal .fighter-arrow{position:absolute;z-index:7;top:46%;height:44px;width:44px;border:1px solid var(--ink);border-radius:50%;background:var(--electric);font:500 21px/1 var(--body);color:var(--ink);transition:background .2s,color .2s}
 .fighter-prev{left:0}.fighter-next{right:0}
 #portal .fighter-arrow:hover{background:var(--ink);color:var(--electric)}
-.fighter-thumbs{display:flex;justify-content:center;gap:10px;position:relative;z-index:6;padding:6px 0 0}
+.fighter-thumbs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;position:relative;z-index:6;padding:6px 0 0;max-width:720px;margin:auto}
 #portal .fighter-thumbs button{width:46px;height:54px;border:1px solid #17200e55;background:var(--fighter-color);border-radius:3px;overflow:hidden;transition:transform .3s,border-color .3s}
 .fighter-thumbs img{width:100%;height:100%;object-fit:contain}
 #portal .fighter-thumbs button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px;transform:translateY(-3px)}
@@ -139,11 +139,11 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
  .fighter-gallery{padding:60px 6%}.fighter-gallery h2{font-size:32px;letter-spacing:-1.5px}.fighter-gallery header>p:last-child{font-size:12px}
  .fighter-stage{height:365px;margin-top:20px;margin-left:-6vw;margin-right:-6vw}
  #portal .fighter-card{width:195px;height:268px;top:42px;border-radius:5px;padding:12px}
- .fighter-card small{font-size:6px;left:12px;top:12px;letter-spacing:.5px}.fighter-card>span{font-size:15px;left:12px;bottom:13px}.fighter-card img{bottom:27px}
+ #portal .fighter-card small{font-size:6px;left:12px;top:12px;letter-spacing:.5px}#portal .fighter-card>span{font-size:15px;left:12px;bottom:13px}#portal .fighter-card img{bottom:27px}
  .fighter-card[data-position='0']{--scale:1.08;--lift:0px}.fighter-card[data-position='-1']{--x:-135px;--lift:25px;--scale:.85;--angle:-12deg}.fighter-card[data-position='1']{--x:135px;--lift:25px;--scale:.85;--angle:12deg}
  .fighter-card[data-position='-2']{--x:-220px;--lift:60px;--scale:.65}.fighter-card[data-position='2']{--x:220px;--lift:60px;--scale:.65}
  #portal .fighter-arrow{height:36px;width:36px;top:44%;font-size:18px}.fighter-prev{left:12px}.fighter-next{right:12px}
- .fighter-thumbs{gap:9px}#portal .fighter-thumbs button{width:38px;height:46px}
+ .fighter-thumbs{gap:9px;max-width:285px}#portal .fighter-thumbs button{width:38px;height:46px}
  .fighter-caption{grid-template-columns:1fr;margin-top:30px;padding-top:25px;gap:22px}.fighter-caption h3{font-size:27px}.fighter-caption p:not(.story-kicker){font-size:12px;line-height:22px;min-height:44px}
  .fighter-caption>div:last-child{display:flex;justify-content:space-between;align-items:center;gap:12px}#fighter-style{font-size:8px;text-align:left;max-width:70px}
  #portal .fighter-caption .hub-button{font-size:8px!important;padding:12px 14px;gap:15px}
@@ -156,3 +156,6 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 }
 @media(max-width:359px){#portal .hub-nav{gap:6px;padding:0 4%}#portal .hub-brand img{width:24px;height:24px}#portal .hub-brand b{font-size:18px}#portal .hub-world-nav a{padding:0 7px;font-size:7px}#portal .hub-signup{padding:7px;font-size:7px}.fighter-thumbs{gap:7px}#portal .fighter-thumbs button{width:34px;height:42px}.world-strip b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.scene-backdrop>img{transform:none}#portal .electric-copy{transform:none}#portal .fighter-card{transition:none}.electric-enter{opacity:1}.arena-sticker{transform:rotate(5deg)}}
+/* Keep the game dossier and arena action beside the expanded, scrolling roster. */
+body.game-mode .selection .fighter-detail{position:sticky;top:24px}
+@media(max-width:750px){body.game-mode .selection .fighter-detail{position:static}}

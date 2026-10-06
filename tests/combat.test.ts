@@ -393,7 +393,7 @@ test('Monolith Hammerfall ground-bounces once and Avalanche Drive wall-bounces o
   assert.ok(wall.fighters[1].x < 8); assert.equal(wall.fighters[1].y, 0);
 });
 
-test('Kitsune Orbit Fang delivers its advertised ground bounce', () => {
+test('FOX Orbit Fang delivers its advertised ground bounce', () => {
   const b = battle(); close(b); executeMotion(b, '41236', 'HK');
   assert.equal(b.fighters[0].move?.id, 'orbit');
   tick(b, 180);
@@ -401,7 +401,7 @@ test('Kitsune Orbit Fang delivers its advertised ground bounce', () => {
 });
 
 test('expanded roster fighters load independent move data and land a normal hit', () => {
-  assert.equal(CHARACTERS.length,6);
+  assert.equal(CHARACTERS.length,12);
   for(const character of CHARACTERS.slice(2)){
     const b=new Battle([character,CHARACTERS[0]],defaults());
     tick(b,145);close(b);const hp=b.fighters[1].health;
@@ -410,4 +410,48 @@ test('expanded roster fighters load independent move data and land a normal hit'
     assert.notEqual(character.moves,CHARACTERS[character.id==='cow'||character.id==='zombie'?1:0].moves);
     assert.equal(character.moves.filter(m=>m.kind==='super').length,3);
   }
+});
+
+test('new fighters select their own signature specials with motions and assist shortcuts',()=>{
+ for(const character of CHARACTERS.slice(6)){
+  const ids=new Set<string>();
+  for(const move of character.moves.filter(m=>m.kind==='special'||m.kind==='super'||m.kind==='command')){
+   assert.ok(!ids.has(move.id));ids.add(move.id);
+   const b=new Battle([character,CHARACTERS[0]],defaults());tick(b,145);close(b);b.fighters[0].meter=300;
+   if(move.command==='[4]6'){tick(b,45,input(-1));tick(b,1,input(1,0,move.button));}
+   else executeMotion(b,move.command!,move.button);
+   assert.equal(b.fighters[0].move?.id,move.id,`${character.name}: ${move.input}`);
+  }
+  for(const [x,y,shortcut] of [[0,0,'neutral'],[1,0,'forward'],[-1,0,'back'],[0,-1,'down']] as const){
+   const b=new Battle([character,CHARACTERS[0]],defaults());tick(b,145);close(b);tick(b,1,input(x,y,'SPECIAL'));
+   assert.equal(b.fighters[0].move?.id,character.moves.find(m=>m.kind==='special'&&m.shortcut===shortcut)?.id,`${character.name}: ${shortcut} assist`);
+   const hp=b.fighters[1].health;tick(b,150);
+   assert.ok(b.fighters[1].health<hp,`${character.name} ${shortcut} special must connect`);
+  }
+ }
+});
+
+test('new fighter supers connect and consume exactly one, two or three stocks',()=>{
+ for(const character of CHARACTERS.slice(6))for(const [x,y,cost] of [[0,0,100],[-1,0,200],[0,-1,300]]){
+  const b=new Battle([character,CHARACTERS[0]],defaults());tick(b,145);close(b);b.fighters[0].meter=300;
+  tick(b,1,input(x,y,'SUPER'));assert.equal(b.fighters[0].move?.meterCost,cost,character.name);assert.equal(b.fighters[0].meter,300-cost);
+  tick(b,180);assert.ok(b.fighters[1].health<CHARACTERS[0].health,`${character.name} level ${cost/100} must deal damage`);
+ }
+});
+
+test('new fighters keep distinct combat behaviors and private move data',()=>{
+ const get=(id:string)=>CHARACTERS.find(c=>c.id===id)!;
+ assert.equal(get('fox').name,'FOX');
+ assert.ok(get('mira').moves.find(m=>m.id==='mira-triage')!.advance!<0);
+ assert.equal(get('nyx').moves.find(m=>m.id==='nyx-sweep')!.level,'low');
+ assert.equal(get('nyx').moves.find(m=>m.id==='nyx-wing')!.level,'overhead');
+ assert.equal(get('orin').moves.find(m=>m.id==='orin-anvil')!.groundBounce,true);
+ assert.equal(get('bastion').moves.find(m=>m.id==='bastion-shell')!.armor,2);
+ assert.equal(get('null').moves.find(m=>m.id==='null-lunge')!.wallBounce,true);
+ assert.ok(get('pip').moves.find(m=>m.id==='pip-seed')!.projectile!.gravity!>0);
+ for(const character of CHARACTERS.slice(6)){
+  assert.equal(character.moves.filter(m=>m.kind==='super').length,3);
+  assert.equal(character.moves.filter(m=>m.kind==='special').map(m=>m.name).some(name=>CHARACTERS[0].moves.some(m=>m.name===name)),false);
+  for(const other of CHARACTERS.filter(c=>c!==character))assert.notEqual(character.moves[0],other.moves[0]);
+ }
 });

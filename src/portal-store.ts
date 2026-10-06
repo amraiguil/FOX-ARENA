@@ -16,7 +16,7 @@ export const defaults:Settings = {headline:'ONE SPIRIT. THREE WORLDS.',tagline:'
 const seed:Media[] = [
  {id:'a1',type:'anime',title:'Foxfire Chronicles',description:'A neon city, an ancient mask, and one fighter chosen by the fox spirit.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
  {id:'a2',type:'anime',title:'Vibe District',description:'Seven friends defend their block with rhythm, courage, and impossible combos.',cover:'/stages/vibe/original.png',asset:'',number:1,status:'published'},
- {id:'m1',type:'manga',title:'Arena Zero',description:'The origin of Kitsune and the first underground championship.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
+ {id:'m1',type:'manga',title:'Arena Zero',description:'The origin of FOX and the first underground championship.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
  {id:'m2',type:'manga',title:'Robinhood Nights',description:'A moonlit tournament hides a conspiracy beneath the city.',cover:'/stages/robinhood/background.png',asset:'',number:1,status:'published'},
 ];
 const readJSON = <T>(key:string,fallback:T):T => {try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
