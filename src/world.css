@@ -13,13 +13,15 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 #portal .hero-cast-fallback{display:none;position:absolute;right:7%;top:18%;width:43%;grid-template-columns:repeat(3,1fr);pointer-events:none}
 #portal .hero-cast-fallback img{width:100%;height:170px;object-fit:contain}
 #portal.scene-fallback .hero-cast-fallback{display:grid}
-#portal .hub-nav{height:64px;padding:0 4%;grid-template-columns:auto 1fr auto;gap:36px;background:#ccff00f5;backdrop-filter:blur(12px)}
+#portal .hub-nav{height:64px;padding:0 4%;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;background:#ccff00f5;backdrop-filter:blur(12px)}
 #portal .hub-brand img{width:32px;height:32px;border-radius:5px}
 #portal .hub-brand b{font:800 24px/1 var(--display);letter-spacing:-1px}
-#portal .hub-world-nav{justify-self:start;gap:0;padding:0;border:0;border-radius:0;background:none;height:64px}
-#portal .hub-world-nav a{height:64px;padding:0 22px;border-radius:0;border-bottom:3px solid transparent;font:700 10px/18px var(--body);letter-spacing:1px}
-#portal .hub-world-nav small{display:inline;font:500 9px/1 Consolas,monospace;color:#536524}
-#portal .hub-world-nav a.active,#portal .hub-world-nav a:hover{background:#17200e0a;color:var(--ink)!important;border-bottom-color:var(--ink)}
+#portal .hub-world-nav{justify-self:center;gap:5px;padding:4px;border:1px solid #17200e;border-radius:8px;background:#17200e;height:48px}
+#portal .hub-world-nav a{height:38px;min-height:38px;min-width:114px;justify-content:center;gap:9px;padding:0 16px;border:1px solid transparent;border-radius:5px;font:800 12px/18px var(--body);letter-spacing:.8px;color:#f5ffe6;transition:background .18s,color .18s,border-color .18s}
+#portal .hub-world-nav small{display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid #d6ecb64d;border-radius:3px;font:600 9px/1 Consolas,monospace;color:#c8e6aa}
+#portal .hub-world-nav a.active,#portal .hub-world-nav a:hover,#portal .hub-world-nav a:focus-visible{background:#ccff00;color:#17200e!important;border-color:#ccff00}
+#portal .hub-world-nav a:is(.active,:hover,:focus-visible) small{color:#17200e;border-color:#17200e40}
+#portal .hub-world-nav a:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #portal .hub-account{font-size:10px;gap:22px}
 #portal .hub-signup{background:transparent;color:var(--ink)!important;border-radius:3px;padding:8px 16px;min-height:36px}
 #portal .hub-signup:hover{background:var(--ink);color:var(--electric)!important}
@@ -123,10 +125,10 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 @media(min-width:1700px){#portal .electric-copy{max-width:640px}#portal .electric-hero h1{font-size:92px}}
 @media(max-width:1100px) and (min-width:761px){#portal .hub-nav{gap:20px}#portal .hub-world-nav a{padding:0 14px}#portal .electric-copy{width:48%}.arena-sticker{right:4%;width:120px;height:145px;top:120px}.arena-sticker b{font-size:74px}.hero-edition>span:last-child{margin-right:140px}.fighter-card[data-position='-2']{--x:-300px}.fighter-card[data-position='2']{--x:300px}.fighter-card[data-position='-1']{--x:-175px}.fighter-card[data-position='1']{--x:175px}}
 @media(max-width:760px){
- #portal .hub-nav{height:64px;grid-template-columns:auto 1fr auto;gap:14px;padding:0 5%}
+ #portal .hub-nav{height:64px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;padding:0 5%}
  #portal .hub-brand{gap:6px}#portal .hub-brand img{width:28px;height:28px}#portal .hub-brand b{font-size:22px}
- #portal .hub-world-nav{position:static;height:64px;border:0;background:none;justify-self:center;gap:0;padding:0}
- #portal .hub-world-nav a{padding:0 9px;font-size:8px;min-height:0;letter-spacing:.4px;height:64px}#portal .hub-world-nav small{display:none}
+ #portal .hub-world-nav{position:static;height:44px;border:1px solid #17200e;background:#17200e;justify-self:center;gap:3px;padding:3px}
+ #portal .hub-world-nav a{padding:0 9px;font-size:10px;min-width:0;min-height:36px;letter-spacing:.4px;height:36px;gap:0}#portal .hub-world-nav small{display:none}
  #portal .hub-account{gap:10px;font-size:8px}#portal .hub-account button{font-size:8px!important}
  #portal .hub-account a[data-route=login]{display:none}#portal .hub-signup{padding:7px 9px;font-size:8px;min-height:32px;gap:5px}#portal .hub-signup span{display:none}
  .scene-backdrop{height:450px}.scene-backdrop>img{object-position:76% center;animation:none}.scene-backdrop>div{background:linear-gradient(0deg,#0d251b,transparent 38%)}
@@ -166,7 +168,7 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
  #portal .auth-refined{padding-top:100px}#portal .library-intro{top:120px}#portal .library-backdrop{top:445px}#portal .library-hero{min-height:890px}
  #portal .control-room{padding-top:64px}#portal .control-sidebar{top:0;height:auto}
 }
-@media(max-width:359px){#portal .hub-nav{gap:6px;padding:0 4%}#portal .hub-brand img{width:24px;height:24px}#portal .hub-brand b{font-size:18px}#portal .hub-world-nav a{padding:0 7px;font-size:7px}#portal .hub-signup{padding:7px;font-size:7px}.fighter-thumbs{gap:7px}#portal .fighter-thumbs button{width:34px;height:42px}.world-strip b{font-size:14px}}
+@media(max-width:359px){#portal .hub-nav{gap:4px;padding:0 4%}#portal .hub-brand img{width:24px;height:24px}#portal .hub-brand b{font-size:18px}#portal .hub-world-nav a{padding:0 6px;font-size:9px}#portal .hub-signup{padding:7px;font-size:7px}.fighter-thumbs{gap:7px}#portal .fighter-thumbs button{width:34px;height:42px}.world-strip b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.scene-backdrop>img{transform:none}#portal .electric-copy{transform:none}#portal .fighter-card{transition:none}.electric-enter{opacity:1}.arena-sticker{transform:rotate(5deg)}}
 /* Keep the game dossier and arena action beside the expanded, scrolling roster. */
 body.game-mode .selection .fighter-detail{position:sticky;top:24px}
