@@ -4,6 +4,7 @@ import { authPage, esc, type AuthMode } from './portal-auth';
 import { AdminDashboard } from './portal-admin';
 import { openMediaViewer } from './media-viewer';
 import { ROSTER } from './data/roster';
+import { mangaLibrary } from './manga-library';
 const worlds=[
  {route:'game',label:'GAME',verb:'PLAY',title:'Make your\nnext move.',copy:`${ROSTER.length} fighters. Two arenas. One place at the top. Step into the city and find your fighting spirit.`,action:'ENTER THE ARENA',meta:`${ROSTER.length} FIGHTERS / 2 ARENAS`,color:'#c1ff63'},
  {route:'anime',label:'ANIME',verb:'WATCH',title:'Beyond the\nfinal frame.',copy:'Discover the worlds behind the battles. New faces, unexpected stories, and a universe in motion.',action:'EXPLORE ANIME',meta:'STORIES IN MOTION',color:'#c2a8ff'},
@@ -76,7 +77,9 @@ private fighterGallery(){return `<section class="fighter-gallery" aria-labelledb
   const title=this.root.querySelector<HTMLElement>('#fighter-title');if(title)title.hidden=!fighter.title;
  }
  private async library(kind:Kind){
-  this.libraryItems=await this.store.list(kind);const items=this.libraryItems,first=items[0],anime=kind==='anime';
+  this.libraryItems=await this.store.list(kind);
+  if(kind==='manga'){this.libraryItems.sort((a,b)=>a.number-b.number);return mangaLibrary(this.libraryItems);}
+  const items=this.libraryItems,first=items[0],anime=kind==='anime';
   return `<section class="library-hero ${kind}" style="--cover:url('${esc(first?this.store.mediaURL(first,'cover'):'/stages/robinhood/background.png')}')"><div class="library-backdrop"></div><div class="library-intro"><p class="story-kicker">0${anime?'2':'3'} / FOX ${kind.toUpperCase()}</p><h1>${anime?'STORIES<br/>IN <em>MOTION.</em>':'WORLDS<br/>IN <em>INK.</em>'}</h1><p>${anime?'Take a seat. Your next story is waiting.':'Every page opens another world.'}</p><button class="hub-button" data-action="catalog">EXPLORE THE LIBRARY <span>↓</span></button></div><div class="featured-label"><small>FROM THE FOX UNIVERSE</small><b>${esc(first?.title||'A new chapter begins')}</b><span>${anime?'ANIME COLLECTION':'MANGA COLLECTION'} / 2026</span></div></section><section class="catalog" id="catalog"><header class="reveal"><div><p class="story-kicker">THE COLLECTION</p><h2>${anime?'Find your next watch.':'Find your next read.'}</h2></div><span>${items.length.toString().padStart(2,'0')} ${anime?'EPISODES':'CHAPTERS'}</span></header><div class="media-grid">${items.map((x,i)=>`<article class="media-card reveal"><div class="media-cover"><img loading="lazy" src="${esc(this.store.mediaURL(x,'cover'))}" alt="${esc(x.title)} cover"/><span>${anime?'EPISODE':'CHAPTER'} ${String(x.number).padStart(2,'0')}</span>${x.asset?`<button class="media-play" data-open="${i}" aria-label="${anime?'Watch':'Read'} ${esc(x.title)}">${anime?'▷':'↗'}</button>`:'<span class="coming-soon">COMING SOON</span>'}</div><div class="media-caption"><small>FOX ORIGINAL</small><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p>${x.asset?`<button class="text-link" data-open="${i}">${anime?'WATCH EPISODE':'READ CHAPTER'} ↗</button>`:'<span class="media-status">THE STORY IS ON ITS WAY</span>'}</div></article>`).join('')}</div></section>`;
  }
  private admin(){const user=this.store.user();if(!this.store.canAdmin||!user)return `<section class="empty-page"><p class="story-kicker">FOX CONTROL ROOM</p><h1>A world<br/>to <em>create.</em></h1><p>Log in with your administrator account to manage the universe.</p>${this.link('login','ADMIN LOG IN <span>↗</span>','hub-button')}</section>`;return '<div id="admin-workspace"></div>';}

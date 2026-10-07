@@ -6,7 +6,7 @@ export async function openMediaViewer(root:HTMLElement,store:ContentStore,item:M
  if(!item.asset&&!item.pages?.length)return;
  const dialog=document.createElement('dialog');
  dialog.className=`media-dialog${item.type==='manga'&&item.pages?.length?' manga-reader':''}`;
- dialog.innerHTML=`<header><div><h2>${esc(item.title)}</h2>${item.pages?.length?`<small>CHAPTER ${item.number} · ${item.pages.length} PAGES</small>`:''}</div><button type="button" data-close-viewer data-action="close-media" aria-label="Close ${preview?'preview':'viewer'}">×</button></header><div class="media-viewer-body"><p class="viewer-loading" role="status">Opening your ${item.type==='manga'?'chapter':'episode'}…</p></div>`;
+ dialog.innerHTML=`<header><div><h2>${esc(item.title)}</h2>${item.type==='manga'?`<small>CHAPTER ${item.number}${item.pages?.length?` · ${item.pages.length} PAGES`:''}</small>`:''}</div><button type="button" data-close-viewer data-action="close-media" aria-label="Close ${preview?'preview':'viewer'}">×</button></header><div class="media-viewer-body"><p class="viewer-loading" role="status">Opening your ${item.type==='manga'?'chapter':'episode'}…</p></div>`;
  root.append(dialog);dialog.showModal();
  dialog.addEventListener('cancel',()=>dialog.remove());dialog.querySelector('[data-close-viewer]')!.addEventListener('click',()=>dialog.remove());
  try{

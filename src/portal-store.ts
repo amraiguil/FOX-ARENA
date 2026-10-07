@@ -17,7 +17,7 @@ const seed:Media[] = [
  {id:'a1',type:'anime',title:'Foxfire Chronicles',description:'A neon city, an ancient mask, and one fighter chosen by the fox spirit.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
  {id:'a2',type:'anime',title:'Vibe District',description:'Seven friends defend their block with rhythm, courage, and impossible combos.',cover:'/stages/vibe/original.png',asset:'',number:1,status:'published'},
  {id:'m1',type:'manga',title:'Arena Zero',description:'The origin of FOX and the first underground championship.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
- {id:'m2',type:'manga',title:'Robinhood Nights',description:'A moonlit tournament hides a conspiracy beneath the city.',cover:'/stages/robinhood/background.png',asset:'',number:1,status:'published'},
+ {id:'m2',type:'manga',title:'Robinhood Nights',description:'A moonlit tournament hides a conspiracy beneath the city.',cover:'/stages/robinhood/background.png',asset:'',number:2,status:'published'},
 ];
 const readJSON = <T>(key:string,fallback:T):T => {try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
 const base64url = (bytes:Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -82,7 +82,11 @@ export class ContentStore {
   const headers:Record<string,string>={apikey:this.key,'Content-Type':'application/json',Prefer:'return=representation'};if(authenticated)headers.Authorization=`Bearer ${await this.token()}`;
   return this.json(await fetch(`${this.url}/rest/v1/${path}`,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})}));
  }
- private localMedia(){return readJSON<Media[]|null>('fox-media-v2',null)??[...readJSON<Media[]>('fox-media',[]).map(m=>({...m,status:'published' as Status})),...seed];}
+ private localMedia(){
+  const items=readJSON<Media[]|null>('fox-media-v2',null)??[...readJSON<Media[]>('fox-media',[]).map(m=>({...m,status:'published' as Status})),...seed];
+  // Correct the original untouched demo chapter, including copies saved by older previews.
+  return items.map(item=>item.id==='m2'&&item.number===1&&item.title==='Robinhood Nights'&&item.description===seed[3].description&&item.cover==='/stages/robinhood/background.png'&&item.status==='published'&&!item.asset&&!item.pages?.length?{...item,number:2}:item);
+ }
  private async resolveLocal(items:Media[]){
   const files=[...new Set(items.flatMap(item=>[item.cover,item.asset,...(item.pages||[])]))].filter(uri=>uri.startsWith('local://media/')&&!this.localURLs.has(uri));
   await Promise.all(files.map(async uri=>{const blob=await loadLocalFile(uri);if(blob)this.localURLs.set(uri,URL.createObjectURL(blob));}));return items;
