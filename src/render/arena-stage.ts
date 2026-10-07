@@ -1,12 +1,13 @@
 import * as T from 'three';
 import type {CombatEvent} from '../types';
+import {robinhoodPaving} from './stone-floor';
 interface Spectator {group:T.Group;mesh:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;base:Float32Array;phase:number;height:number;width:number;}
 const mat=(color:number,roughness=.7,metalness=.15)=>new T.MeshStandardMaterial({color,roughness,metalness});
 function textMaterial(text:string,color:string){const c=document.createElement('canvas');c.width=1024;c.height=192;const ctx=c.getContext('2d')!;ctx.fillStyle=color;ctx.font='bold 110px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,96);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false});}
 /** Original artwork forms each arena; independent alpha sprites animate the Vibe crowd. */
 export class Stage {
  readonly group=new T.Group();private vibe=new T.Group();private id='robinhood';private backgrounds=new Map<string,T.Texture>();private spectators:Spectator[]=[];
- private deck:T.Mesh;private floor:T.Mesh;private key:T.DirectionalLight;private rim:T.DirectionalLight;private ambient:T.HemisphereLight;
+ private deck:T.Mesh;private floor:T.Mesh;private street:T.Mesh;private platformDetails=new T.Group();private key:T.DirectionalLight;private rim:T.DirectionalLight;private ambient:T.HemisphereLight;
  private borderMaterial:T.MeshStandardMaterial;private gridMaterial:T.LineBasicMaterial;private energy=0;private confetti:T.InstancedMesh;private dummy=new T.Object3D();private aspect=0;
  constructor(private scene:T.Scene){
   scene.background=new T.Color(0x11160c);scene.fog=null;scene.add(this.group);this.group.add(this.vibe);
@@ -15,11 +16,12 @@ export class Stage {
   this.rim=new T.DirectionalLight(0xcaff45,2.8);this.rim.position.set(5,5,-4);scene.add(this.rim);const fill=new T.DirectionalLight(0xadc7eb,1.1);fill.position.set(4,3,10);scene.add(fill);
   this.deck=new T.Mesh(new T.CylinderGeometry(12,12.3,.55,96),mat(0x253025,.55,.4));this.deck.position.y=-.31;this.deck.receiveShadow=true;this.group.add(this.deck);
   this.floor=new T.Mesh(new T.CylinderGeometry(11.85,11.85,.03,96),mat(0x162019,.55,.32));this.floor.position.y=-.018;this.floor.receiveShadow=true;this.group.add(this.floor);
+  this.street=new T.Mesh(new T.PlaneGeometry(60,36),robinhoodPaving());this.street.name='Robinhood stone street';this.street.rotation.x=-Math.PI/2;this.street.position.set(0,-.012,12);this.street.receiveShadow=true;this.street.renderOrder=-1;this.group.add(this.street,this.platformDetails);
   this.borderMaterial=new T.MeshStandardMaterial({color:0xc1ef3a,emissive:0x7ca521,emissiveIntensity:1.4,roughness:.4});
-  for(const radius of [11.75,8.8]){const ring=new T.Mesh(new T.TorusGeometry(radius,.022,6,128),this.borderMaterial);ring.rotation.x=-Math.PI/2;ring.position.y=.012;this.group.add(ring);}
+  for(const radius of [11.75,8.8]){const ring=new T.Mesh(new T.TorusGeometry(radius,.022,6,128),this.borderMaterial);ring.rotation.x=-Math.PI/2;ring.position.y=.012;this.platformDetails.add(ring);}
   const points:number[]=[];for(let i=-11;i<=11;i++){const len=Math.sqrt(121-i*i);points.push(i,.006,-len,i,.006,len,-len,.006,i,len,.006,i);}
-  this.gridMaterial=new T.LineBasicMaterial({color:0x566645,transparent:true,opacity:.22});this.group.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points,3)),this.gridMaterial));
-  const floorBrand=new T.Mesh(new T.PlaneGeometry(4.7,.9),textMaterial('THE FOX ARENA','#b8cc8a'));floorBrand.rotation.x=-Math.PI/2;floorBrand.position.set(0,.026,3.7);this.group.add(floorBrand);
+  this.gridMaterial=new T.LineBasicMaterial({color:0x566645,transparent:true,opacity:.22});this.platformDetails.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points,3)),this.gridMaterial));
+  const floorBrand=new T.Mesh(new T.PlaneGeometry(4.7,.9),textMaterial('THE FOX ARENA','#b8cc8a'));floorBrand.rotation.x=-Math.PI/2;floorBrand.position.set(0,.026,3.7);this.platformDetails.add(floorBrand);
   const railMat=mat(0x685139);for(const x of [-10,-5,0,5,10]){const p=new T.Mesh(new T.BoxGeometry(.1,.7,.1),railMat);p.position.set(x,.35,-4.65);this.vibe.add(p);}for(const h of [.35,.68]){const rail=new T.Mesh(new T.BoxGeometry(20,.055,.055),railMat);rail.position.set(0,h,-4.65);this.vibe.add(rail);}
   this.confetti=new T.InstancedMesh(new T.PlaneGeometry(.075,.14),new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false}),90);this.confetti.frustumCulled=false;const colors=[0xffa32c,0xf6ed24,0x7ce352,0x4ecbff,0xfb70d1,0xb185ff];for(let i=0;i<90;i++)this.confetti.setColorAt(i,new T.Color(colors[i%colors.length]));this.vibe.add(this.confetti);this.set('robinhood');
  }
@@ -35,6 +37,7 @@ export class Stage {
   }
  }
  set(id:string){this.id=id==='vibe'||id==='reactor'?'vibe':'robinhood';this.vibe.visible=this.id==='vibe';const day=this.id==='vibe',texture=this.backgrounds.get(this.id);if(texture)this.scene.background=texture;
+  this.street.visible=!day;this.deck.visible=day;this.floor.visible=day;this.platformDetails.visible=day;
   (this.deck.material as T.MeshStandardMaterial).color.setHex(day?0xbfa178:0x253025);(this.floor.material as T.MeshStandardMaterial).color.setHex(day?0x98856c:0x162019);this.gridMaterial.color.setHex(day?0x615747:0x566645);this.gridMaterial.opacity=day?.16:.22;
   this.borderMaterial.color.setHex(day?0xffde55:0xc1ef3a);this.borderMaterial.emissive.setHex(day?0xa27922:0x7ca521);this.borderMaterial.emissiveIntensity=day?.55:1.4;
   this.ambient.intensity=day?2.8:1.95;this.key.intensity=day?3.1:3.6;this.key.color.setHex(day?0xfff0d3:0xffe7b1);this.rim.color.setHex(day?0x8ad7ff:0xcaff45);this.rim.intensity=day?1.5:2.8;this.aspect=0;

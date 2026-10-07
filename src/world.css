@@ -111,9 +111,9 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 #portal .destination-cards{max-width:1280px;margin:auto;gap:20px}
 #portal .destination{border-radius:6px;padding:22px;height:420px;background:var(--surface)}
 #portal .destination-art{border-radius:3px;inset:60px 16px 138px}
-#portal .destination-game .destination-art{background-image:url('/branding/fox-world-v1.webp')}
+#portal .destination-game .destination-art{background-image:url('/branding/fox-play-game-v1.webp');background-position:center}
 #portal .destination-anime .destination-art{background-image:url('/branding/fox-watch.webp');background-position:38% center}
-#portal .destination-game .destination-art:after{display:block;background:url('/characters/fox/portrait-v1.png') center/contain no-repeat}
+#portal .destination-game .destination-art:after{display:none}
 #portal .card-text h3{font:800 34px/1.2 var(--display);letter-spacing:-1.5px}
 #portal .hub-callout{padding:80px 6%;gap:8%;grid-template-columns:1.3fr 1fr;min-height:460px}
 .callout-portrait{height:340px;position:relative;background:#1a3023;border-radius:6px;overflow:hidden}
