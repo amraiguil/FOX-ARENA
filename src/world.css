@@ -113,6 +113,7 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 #portal .destination-art{border-radius:3px;inset:60px 16px 138px}
 #portal .destination-game .destination-art{background-image:url('/branding/fox-play-game-v1.webp');background-position:center}
 #portal .destination-anime .destination-art{background-image:url('/branding/fox-watch.webp');background-position:38% center}
+#portal .destination-manga .destination-art{background-image:url('/branding/fox-read-v1.webp');background-position:center;filter:none}
 #portal .destination-game .destination-art:after{display:none}
 #portal .card-text h3{font:800 34px/1.2 var(--display);letter-spacing:-1.5px}
 #portal .hub-callout{padding:80px 6%;gap:8%;grid-template-columns:1.3fr 1fr;min-height:460px}
