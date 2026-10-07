@@ -15,7 +15,7 @@ export type Settings = { headline:string; tagline:string; announcement:string; a
 export const defaults:Settings = {headline:'ONE SPIRIT. THREE WORLDS.',tagline:'A place to play. A story to follow. A world waiting on the other side.',announcement:'',anime_enabled:true,manga_enabled:true,game_enabled:true};
 const seed:Media[] = [
  {id:'a1',type:'anime',title:'Foxfire Chronicles',description:'A neon city, an ancient mask, and one fighter chosen by the fox spirit.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
- {id:'a2',type:'anime',title:'Vibe District',description:'Seven friends defend their block with rhythm, courage, and impossible combos.',cover:'/stages/vibe/original.png',asset:'',number:1,status:'published'},
+ {id:'a2',type:'anime',title:'Vibe District',description:'Seven friends defend their block with rhythm, courage, and impossible combos.',cover:'/stages/vibe/original.png',asset:'',number:2,status:'published'},
  {id:'m1',type:'manga',title:'Arena Zero',description:'The origin of FOX and the first underground championship.',cover:'/branding/fox-logo.jpg',asset:'',number:1,status:'published'},
  {id:'m2',type:'manga',title:'Robinhood Nights',description:'A moonlit tournament hides a conspiracy beneath the city.',cover:'/stages/robinhood/background.png',asset:'',number:2,status:'published'},
 ];
@@ -84,8 +84,11 @@ export class ContentStore {
  }
  private localMedia(){
   const items=readJSON<Media[]|null>('fox-media-v2',null)??[...readJSON<Media[]>('fox-media',[]).map(m=>({...m,status:'published' as Status})),...seed];
-  // Correct the original untouched demo chapter, including copies saved by older previews.
-  return items.map(item=>item.id==='m2'&&item.number===1&&item.title==='Robinhood Nights'&&item.description===seed[3].description&&item.cover==='/stages/robinhood/background.png'&&item.status==='published'&&!item.asset&&!item.pages?.length?{...item,number:2}:item);
+  // Correct untouched second demo releases, including copies saved by older previews.
+  return items.map(item=>{
+   const demo=item.id==='m2'||item.id==='a2'?seed.find(release=>release.id===item.id):null;
+   return demo&&item.number===1&&item.type===demo.type&&item.title===demo.title&&item.description===demo.description&&item.cover===demo.cover&&item.status==='published'&&!item.asset&&!item.pages?.length?{...item,number:2}:item;
+  });
  }
  private async resolveLocal(items:Media[]){
   const files=[...new Set(items.flatMap(item=>[item.cover,item.asset,...(item.pages||[])]))].filter(uri=>uri.startsWith('local://media/')&&!this.localURLs.has(uri));

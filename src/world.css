@@ -1,38 +1,39 @@
 /* FOX World: illustrated stage, compact chrome, collectible fighter fan.
    The electric lime remains the page surface; the hero is an original game environment. */
 body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
-/* Manga is one series with a reading-order chapter list. */
-#portal .manga-library{padding:120px 6% 90px;background:var(--electric);min-height:90svh}
-#portal .manga-series{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:center;gap:6%;max-width:1280px;margin:0 auto 70px}
-#portal .manga-series-cover{overflow:hidden;border-radius:6px;background:#142014;border:1px solid var(--edge)}
-#portal .manga-series-cover img{display:block;width:100%;height:auto}
-#portal .manga-series-info{min-width:0}
-#portal .manga-series-info .story-kicker{margin:0 0 18px}
-#portal .manga-series-info h1{font:800 clamp(38px,4.8vw,72px)/1.02 var(--display);letter-spacing:-.055em;margin:0 0 20px;color:var(--ink)}
-#portal .manga-series-info>p:not(.story-kicker){font:400 14px/24px var(--body);color:var(--muted-ink);margin:0 0 18px}
-#portal .manga-series-count{display:block;font:700 10px/18px var(--body);letter-spacing:1px;margin:0 0 24px;color:var(--muted-ink)}
-#portal .manga-series-info .hub-button{gap:25px;border-radius:5px}
-#portal .manga-chapters{max-width:1280px;margin:auto;scroll-margin-top:90px}
-#portal .manga-chapters>header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:28px}
-#portal .manga-chapters>header .story-kicker{margin:0 0 10px}
-#portal .manga-chapters h2{font:800 clamp(30px,3.5vw,46px)/1.1 var(--display);letter-spacing:-.04em;margin:0;color:var(--ink)}
-#portal .manga-chapters>header>span{font:700 9px/18px var(--body);letter-spacing:.7px;color:var(--muted-ink)}
-#portal .manga-chapter-list{list-style:none;margin:0;padding:0;border:1px solid var(--edge);border-radius:6px;overflow:hidden;background:var(--surface)}
-#portal .manga-chapter{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:28px;padding:28px 30px;border-bottom:1px solid var(--edge)}
-#portal .manga-chapter:last-child{border-bottom:0}
-#portal .manga-chapter-number{display:grid;place-items:center;align-self:start;width:64px;height:64px;background:var(--electric);color:var(--ink);border:1px solid var(--edge);border-radius:4px;font:800 24px/1 var(--display)}
-#portal .manga-chapter-info{min-width:0;overflow-wrap:anywhere}
-#portal .manga-chapter-info h3{font:800 22px/1.3 var(--display);letter-spacing:-.6px;color:var(--ink);margin:0 0 5px}
-#portal .manga-chapter-info b{font:600 13px/21px var(--body);color:var(--ink)}
-#portal .manga-chapter-info p{font:400 12px/21px var(--body);color:var(--muted-ink);margin:8px 0;max-width:680px}
-#portal .manga-chapter-info>span{font:700 8px/18px var(--body);letter-spacing:.7px;color:var(--muted-ink);display:block;margin-top:8px}
-#portal .manga-read-button{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:44px;padding:12px 16px;background:var(--ink);border:1px solid var(--ink);border-radius:4px;color:var(--electric);font:700 10px/18px var(--body);letter-spacing:.5px;transition:background .18s,color .18s}
-#portal .manga-read-button:hover{background:var(--electric);color:var(--ink)}
-#portal .manga-read-button:focus-visible,#portal .manga-series-info .hub-button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
-#portal .manga-chapter-pending{font:700 9px/18px var(--body);letter-spacing:.7px;color:var(--muted-ink);padding:10px 0}
-#portal .manga-empty{padding:30px;border:1px solid var(--edge);border-radius:6px;background:var(--surface);font:400 14px/24px var(--body);color:var(--muted-ink)}
-@media(max-width:900px){#portal .manga-series{gap:30px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}#portal .manga-chapter{gap:20px;padding:24px}}
-@media(max-width:760px){#portal .manga-library{padding:96px 6% 60px}#portal .manga-series{grid-template-columns:1fr;gap:26px;margin-bottom:44px}#portal .manga-series-info h1{font-size:42px}#portal .manga-series-info .story-kicker{margin-bottom:12px}#portal .manga-series-info .hub-button{width:100%;justify-content:space-between}#portal .manga-chapters>header>span{font-size:7px;max-width:85px;text-align:right}#portal .manga-chapter{grid-template-columns:44px minmax(0,1fr);gap:14px;padding:20px 16px}#portal .manga-chapter-number{width:44px;height:44px;font-size:19px}#portal .manga-chapter-info h3{font-size:20px}#portal .manga-read-button,#portal .manga-chapter-pending{grid-column:2}#portal .manga-read-button{width:100%;gap:16px}#portal .manga-chapter-info p{font-size:11px;line-height:19px}}
+/* Anime and Manga share a series cover with numbered releases in order. */
+#portal .series-library{padding:120px 6% 90px;background:var(--electric);min-height:90svh}
+#portal .series-header{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:center;gap:6%;max-width:1280px;margin:0 auto 70px}
+#portal .series-cover{overflow:hidden;border-radius:6px;background:#142014;border:1px solid var(--edge)}
+#portal .series-cover img{display:block;width:100%;height:auto}
+#portal .series-info{min-width:0}
+#portal .series-info .story-kicker{margin:0 0 18px}
+#portal .series-info h1{font:800 clamp(38px,4.8vw,72px)/1.02 var(--display);letter-spacing:-.055em;margin:0 0 20px;color:var(--ink)}
+#portal .series-info>p:not(.story-kicker){font:400 14px/24px var(--body);color:var(--muted-ink);margin:0 0 18px}
+#portal .series-count{display:block;font:700 10px/18px var(--body);letter-spacing:1px;margin:0 0 24px;color:var(--muted-ink)}
+#portal .series-info .hub-button{gap:25px;border-radius:5px}
+#portal .series-releases{max-width:1280px;margin:auto;scroll-margin-top:90px}
+#portal .series-releases>header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:28px}
+#portal .series-releases>header .story-kicker{margin:0 0 10px}
+#portal .series-releases h2{font:800 clamp(30px,3.5vw,46px)/1.1 var(--display);letter-spacing:-.04em;margin:0;color:var(--ink)}
+#portal .series-releases>header>span{font:700 9px/18px var(--body);letter-spacing:.7px;color:var(--muted-ink)}
+#portal .series-release-list{list-style:none;margin:0;padding:0;border:1px solid var(--edge);border-radius:6px;overflow:hidden;background:var(--surface)}
+#portal .series-release{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:28px;padding:28px 30px;border-bottom:1px solid var(--edge)}
+#portal .series-release:last-child{border-bottom:0}
+#portal .series-release-number{display:grid;place-items:center;align-self:start;width:64px;height:64px;background:var(--electric);color:var(--ink);border:1px solid var(--edge);border-radius:4px;font:800 24px/1 var(--display)}
+#portal .series-release-info{min-width:0;overflow-wrap:anywhere}
+#portal .series-release-info h3{font:800 22px/1.3 var(--display);letter-spacing:-.6px;color:var(--ink);margin:0 0 5px}
+#portal .series-release-info b{font:600 13px/21px var(--body);color:var(--ink)}
+#portal .series-release-info p{font:400 12px/21px var(--body);color:var(--muted-ink);margin:8px 0;max-width:680px}
+#portal .series-release-info>span{font:700 8px/18px var(--body);letter-spacing:.7px;color:var(--muted-ink);display:block;margin-top:8px}
+#portal .series-open-button{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:44px;padding:12px 16px;background:var(--ink);border:1px solid var(--ink);border-radius:4px;color:var(--electric);font:700 10px/18px var(--body);letter-spacing:.5px;transition:background .18s,color .18s}
+#portal .series-open-button:hover{background:var(--electric);color:var(--ink)}
+#portal .series-open-button:focus-visible,#portal .series-info .hub-button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+#portal .series-release-pending{font:700 9px/18px var(--body);letter-spacing:.7px;color:var(--muted-ink);padding:10px 0}
+#portal .series-empty{padding:30px;border:1px solid var(--edge);border-radius:6px;background:var(--surface);font:400 14px/24px var(--body);color:var(--muted-ink)}
+#portal .media-dialog header small{display:block;font:700 9px/18px var(--body);letter-spacing:.7px;color:var(--muted-ink);margin-top:7px}
+@media(max-width:900px){#portal .series-header{gap:30px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}#portal .series-release{gap:20px;padding:24px}}
+@media(max-width:760px){#portal .series-library{padding:96px 6% 60px}#portal .series-header{grid-template-columns:1fr;gap:26px;margin-bottom:44px}#portal .series-info h1{font-size:42px}#portal .series-info .story-kicker{margin-bottom:12px}#portal .series-info .hub-button{width:100%;justify-content:space-between}#portal .series-releases>header>span{font-size:7px;max-width:85px;text-align:right}#portal .series-release{grid-template-columns:44px minmax(0,1fr);gap:14px;padding:20px 16px}#portal .series-release-number{width:44px;height:44px;font-size:19px}#portal .series-release-info h3{font-size:20px}#portal .series-open-button,#portal .series-release-pending{grid-column:2}#portal .series-open-button{width:100%;gap:16px}#portal .series-release-info p{font-size:11px;line-height:19px}}
 /* The seven-character hero shares one WebGL stage with the scroll journey. */
 #portal .hero-roster{position:absolute;right:6%;bottom:38px;width:44%;max-width:560px;pointer-events:auto;color:#f5ffe6}
 #portal .hero-roster>small{display:block;font:700 9px/1.4 var(--body);letter-spacing:2px;color:#c8d9bd;margin-bottom:12px}
@@ -144,7 +145,7 @@ body.portal-mode{--display:Manrope,'Segoe UI',sans-serif;--stage:#0d251b}
 #portal .destination{border-radius:6px;padding:22px;height:420px;background:var(--surface)}
 #portal .destination-art{border-radius:3px;inset:60px 16px 138px}
 #portal .destination-game .destination-art{background-image:url('/branding/fox-play-game-v1.webp');background-position:center}
-#portal .destination-anime .destination-art{background-image:url('/branding/fox-watch.webp');background-position:38% center}
+#portal .destination-anime .destination-art{background-image:url('/branding/fox-watch-v2.webp');background-position:center}
 #portal .destination-manga .destination-art{background-image:url('/branding/fox-read-v1.webp');background-position:center;filter:none}
 #portal .destination-game .destination-art:after{display:none}
 #portal .card-text h3{font:800 34px/1.2 var(--display);letter-spacing:-1.5px}
