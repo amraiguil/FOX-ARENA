@@ -76,7 +76,29 @@ export class AudioSystem {
       t === 'READY' ? 'ann_ready' : t === 'GO!' ? 'ann_go' : t === 'K.O.' || t === 'DOUBLE K.O.' ? 'ann_ko' :
       t === 'TIME' ? 'ann_timeover' : t === 'PERFECT' ? 'ann_perfect' : t === 'MAX MODE' ? 'ann_maxmode' : t === 'CLIMAX' ? 'ann_climax' : null;
     if (!name) return false;
-    return this.sample(name, 1.1);
+    if (this.sample(name, 1.1)) return true;
+    // until the recorded announcer lines are in, READY and GO use the browser's own voice
+    if (t === 'READY' || t === 'GO!') return this.speak(t === 'READY' ? 'Reaaady' : 'Go!', t === 'READY' ? 0.55 : 1.05);
+    return false;
+  }
+
+  /** Speech-synthesis stand-in for the announcer (deep, loud, English voice if the browser has one). */
+  private speak(text: string, rate: number): boolean {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+    if (!synth || !this.ctx || this.volume <= 0) return false;
+    try {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const voices = synth.getVoices();
+      u.voice = voices.find((v) => /en-(US|GB)/i.test(v.lang) && /male|david|daniel|guy|george|fred/i.test(v.name)) ?? voices.find((v) => /^en/i.test(v.lang)) ?? null;
+      u.rate = rate;
+      u.pitch = 0.55;
+      u.volume = Math.min(1, this.volume * 1.2);
+      synth.speak(u);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Which characters are fighting, so their own voices and specials are used. */
