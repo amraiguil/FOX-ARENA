@@ -436,14 +436,14 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .title-screen[data-stage='menu'] { grid-template-rows: auto 1fr auto; background: radial-gradient(ellipse 70% 45% at 50% 44%, color-mix(in srgb, var(--night) 55%, transparent) 0, transparent 100%), linear-gradient(180deg, color-mix(in srgb, var(--night) 65%, transparent) 0, transparent 30%); }
 .title-screen[data-stage='menu'] .title-brand { justify-self: center; text-align: center; }
 .title-screen[data-stage='menu'] .logo { align-items: center; }
-.title-screen[data-stage='menu'] .logo-img { height: clamp(96px, 19vh, 200px); object-position: center top; }
+.title-screen[data-stage='menu'] .logo-img { height: clamp(80px, 13vh, 150px); object-position: center top; }
 .title-screen[data-stage='menu'] .tagline { display: none; }
-.title-screen[data-stage='menu'] .carousel { display: flex; flex-direction: column; align-items: center; gap: 2vh; align-self: center; margin-top: -8vh; animation: brandIn 0.5s cubic-bezier(0.2, 0.9, 0.2, 1); }
+.title-screen[data-stage='menu'] .carousel { display: flex; flex-direction: column; align-items: center; gap: 2vh; align-self: start; margin-top: 0; animation: brandIn 0.5s cubic-bezier(0.2, 0.9, 0.2, 1); }
 .carousel-prompt { margin: 0; font: 600 0.95rem/1 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--moon-dim); text-shadow: 0 2px 10px var(--night); }
 .carousel-prompt kbd { margin: 0 0.35em; }
 .carousel-stage {
   --card-w: clamp(220px, 26vw, 360px);
-  --card-h: clamp(130px, 25vh, 230px);
+  --card-h: clamp(130px, 22vh, 200px);
   --step: calc(var(--card-w) * 0.86);
   position: relative; width: 100vw; height: calc(var(--card-h) + 40px);
   perspective: 1100px; perspective-origin: 50% 50%;
@@ -469,7 +469,7 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .title-screen .mode-card[data-pos='center'] { border: 3px solid var(--lime); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lime) 40%, transparent), 0 0 38px color-mix(in srgb, var(--lime) 28%, transparent), 0 22px 50px color-mix(in srgb, #000 60%, transparent); }
 .title-screen .mode-card:hover, .title-screen .mode-card:focus-visible { outline: none; background: linear-gradient(180deg, color-mix(in srgb, var(--night-3) 85%, transparent), color-mix(in srgb, #02040c 92%, transparent)); transform: translate(-50%, -50%) translateX(calc(var(--o) * var(--step))) translateZ(calc(var(--a) * -260px + 20px)) rotateY(calc(var(--o) * -24deg)); }
 .title-screen .mode-card .menu-label { font: italic 800 clamp(1.1rem, 1.8vw, 1.5rem)/1.05 var(--display); font-stretch: 120%; color: var(--moon-dim); text-transform: uppercase; letter-spacing: 0.04em; }
-.title-screen .mode-card[data-pos='center'] .menu-label { font-size: clamp(1.5rem, 2.6vw, 2.3rem); color: var(--lime); }
+.title-screen .mode-card[data-pos='center'] .menu-label { font-size: clamp(1.3rem, 2.1vw, 1.9rem); color: var(--lime); }
 .title-screen .mode-card .menu-hint { opacity: 0; color: var(--moon-dim); font-size: 0.9rem; white-space: normal; max-width: 22ch; transition: opacity 0.3s; }
 .title-screen .mode-card[data-pos='center'] .menu-hint { opacity: 0.9; }
 .mode-icon { display: grid; place-items: center; width: 42px; height: 42px; color: var(--moon-dim); transition: color 0.3s, transform 0.4s; }
@@ -492,3 +492,7 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .title-screen[data-stage='menu'] .mode-card { animation: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-aspect-ratio: 4/5) { .title-screen[data-stage='menu'] .title-foot { display: none; } }
+
+.title-screen[data-stage='menu'] .title-foot { display: none; }
+.title-screen .mode-card .menu-hint { font-size: 0.82rem; line-height: 1.25; }
+@media (max-aspect-ratio: 4/5) { .title-screen[data-stage='menu'] .carousel { margin-top: 3vh; } }
