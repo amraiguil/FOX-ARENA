@@ -4,7 +4,6 @@ import type { BuiltArena } from '../arenas/castle-arena';
 import { FighterView } from '../characters/character-view';
 import { Fighter } from '../characters/fighter';
 import type { CharacterDef } from '../combat/types';
-import { getCharacter } from '../characters/character-registry';
 import { getArena, type ArenaDef } from '../data/arenas/arenas';
 import type { AssetLoader } from '../engine/asset-loader';
 import type { Renderer } from '../engine/renderer';
@@ -20,9 +19,12 @@ interface Slot {
 /** The FOX hub's line-up, left to right, with FOX in the middle (same order as foxarena.vercel.app). */
 const LINEUP = ['mira', 'orin', 'nyx', 'fox', 'bastion', 'null', 'pip'];
 
+/** metres tall every line-up model is scaled to (FOX a little taller), like the hub page */
+const HUB_HEIGHT = 2.3;
+
 interface LineupMember {
-  view: FighterView;
-  fighter: Fighter;
+  /** pivot at the model's feet; sway and breathing are applied here */
+  root: THREE.Group;
   width: number;
   x: number;
   phase: number;
@@ -88,18 +90,30 @@ export class MenuScene {
         LINEUP.slice(i, i + 2).map(async (id, k) => {
           const idx = i + k;
           try {
-            const def = getCharacter(id);
-            const model = await this.loader.instance(def.modelPath);
-            const view = new FighterView(def, model);
-            const fighter = new Fighter(def, 0);
-            fighter.state = 'idle';
-            fighter.facing = 1;
-            fighter.animClock = Math.floor(Math.random() * 120);
-            view.sync(fighter, 0, false);
-            const box = new THREE.Box3().setFromObject(view.model);
-            const width = Math.max(0.7, Math.min(1.6, box.max.x - box.min.x));
-            this.lineup[idx] = { view, fighter, width, x: 0, phase: idx * 1.3 };
-            this.lineupGroup.add(view.root);
+            // the original character models (the ones on the FOX hub home page), each with its colour map
+            const [gltf, map] = await Promise.all([
+              this.loader.loadGLTF(`assets/hub/${id}/model.glb`),
+              this.loader.texture(`assets/hub/${id}/basecolor.jpg`),
+            ]);
+            map.colorSpace = THREE.SRGBColorSpace;
+            map.flipY = false;
+            const model = gltf.scene.clone(true);
+            const metal = ['fox', 'nyx', 'null', 'bastion'].includes(id) ? 0.3 : 0.06;
+            model.traverse((o) => {
+              const mesh = o as THREE.Mesh;
+              if (mesh.isMesh) mesh.material = new THREE.MeshStandardMaterial({ map, metalness: metal, roughness: 0.65 });
+            });
+            const raw = new THREE.Box3().setFromObject(model);
+            const height = HUB_HEIGHT * (id === 'fox' ? 1.1 : 1);
+            const k = height / (raw.max.y - raw.min.y);
+            const centre = raw.getCenter(new THREE.Vector3());
+            model.scale.setScalar(k);
+            model.position.set(-centre.x * k, -raw.min.y * k, -centre.z * k);
+            const root = new THREE.Group();
+            root.add(model);
+            const width = Math.max(0.6, Math.min(1.9, (raw.max.x - raw.min.x) * k));
+            this.lineup[idx] = { root, width, x: 0, phase: idx * 1.3 };
+            this.lineupGroup.add(root);
             // soft contact shadow so the fighters stand on the artwork rather than float over it
             const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.shadowMaterial());
             shadow.rotation.x = -Math.PI / 2;
@@ -136,7 +150,7 @@ export class MenuScene {
   /** Place the line-up so FOX stays at x = 0 whatever the other silhouettes are. */
   private layoutLineup(): void {
     const gap = 0.12;
-    const w = (i: number) => (this.lineup[i]?.width ?? 1.05) * (LINEUP[i] === 'fox' ? 1.1 : 1);
+    const w = (i: number) => this.lineup[i]?.width ?? 1.05;
     const mid = LINEUP.indexOf('fox');
     let edge = w(mid) / 2;
     for (let i = mid - 1; i >= 0; i--) {
@@ -259,11 +273,14 @@ export class MenuScene {
     const aspect = this.camera.aspect;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const phone = aspect < 0.8;
-    // share of the screen width the row may use, the most of the height it may fill, and the feet line
-    const share = phone ? 0.94 : 0.9 - 0.06 * k;
-    const tall = 0.55 - 0.2 * k;
-    const feetY = phone ? -0.74 - 0.16 * k : -0.66 - 0.3 * k;
-    const d = Math.max((this.rowHalf + 0.15) / (share * tanHalf * aspect), 2.4 / (2 * tanHalf * tall));
+    // the fighters keep the same (large) size on both screens; in the menu the row only slides
+    // down so the mode carousel sits above their heads
+    const share = 0.94;
+    const tall = phone ? 0.3 : 0.62;
+    const feetY = phone ? -0.7 - 0.26 * k : -0.62 - 0.38 * k;
+    // on a phone the row stays big and its outer fighters run off the screen edges
+    const dHeight = (HUB_HEIGHT * 1.1) / (2 * tanHalf * tall);
+    const d = phone ? dHeight : Math.max((this.rowHalf + 0.1) / (share * tanHalf * aspect), dHeight);
     const cy = -feetY * d * tanHalf;
     this.camera.position.set(this.pointer * 0.12, cy, d);
     this.camera.lookAt(0, cy, 0);
@@ -277,16 +294,14 @@ export class MenuScene {
     }
     this.lineup.forEach((m, i) => {
       if (!m) return;
-      const f = m.fighter;
-      f.animClock++;
-      f.x = m.x;
-      m.view.sync(f, dt, false);
-      // face the camera like the hub's line-up, with a slight, individual sway
-      m.view.root.rotation.y = -0.1 + Math.sin(this.time * 0.5 + m.phase) * 0.06 + this.pointer * 0.08 + (m.x < 0 ? 0.08 : m.x > 0 ? -0.08 : 0);
-      m.view.root.position.z = LINEUP[i] === 'fox' ? 0.35 : 0;
-      m.view.root.scale.setScalar(LINEUP[i] === 'fox' ? 1.08 : 1);
+      const r = m.root;
+      // hub-style motion: a slow individual sway and turn toward the pointer, plus breathing
+      r.position.set(m.x, 0, LINEUP[i] === 'fox' ? 0.3 : 0);
+      r.rotation.y = -0.1 + Math.sin(this.time * 0.5 + m.phase) * 0.07 + this.pointer * 0.1 + (m.x < -0.2 ? 0.08 : m.x > 0.2 ? -0.08 : 0);
+      const breathe = 1 + Math.sin(this.time * 1.6 + m.phase) * 0.008;
+      r.scale.set(1, breathe, 1);
       const sh = this.lineupGroup.getObjectByName(`shadow-${LINEUP[i]}`);
-      if (sh) sh.position.set(m.x, 0.01, m.view.root.position.z);
+      if (sh) sh.position.set(m.x, 0.01, r.position.z);
     });
     this.renderer.render(this.scene, this.camera);
   }
