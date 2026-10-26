@@ -87,7 +87,7 @@ export class MenuScene {
       })
       .catch((e) => console.warn('title backdrop', e));
     this.loader
-      .texture('assets/ui/fox-keyart.webp')
+      .texture('assets/ui/fox-castle-day.webp')
       .then((t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         this.keyArt = t;
