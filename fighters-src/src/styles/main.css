@@ -499,3 +499,59 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 /* keep the first-page text readable over the bright daytime castle */
 .title-screen[data-stage='attract'] .tagline { color: var(--moon); text-shadow: 0 1px 2px var(--night), 0 0 14px var(--night), 0 0 26px var(--night); }
 .title-screen[data-stage='attract'] .press-start { background: color-mix(in srgb, var(--night) 70%, transparent); clip-path: var(--plate); padding: 12px 34px; }
+
+/* ------------------------------------------------ main menu: lobby layout (menu | FOX | news) */
+.title-screen .lobby-menu, .title-screen .lobby-news, .title-screen .lobby-build { display: none; }
+.title-screen[data-stage='menu'] {
+  grid-template-columns: minmax(250px, 26rem) 1fr minmax(250px, 21rem);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'brand . news' 'menu . news' 'foot foot foot';
+  column-gap: 24px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--night) 82%, transparent) 0, color-mix(in srgb, var(--night) 35%, transparent) 26%, transparent 42%, transparent 66%, color-mix(in srgb, var(--night) 60%, transparent) 100%),
+    radial-gradient(ellipse 30% 70% at 50% 60%, color-mix(in srgb, #fff2d6 10%, transparent) 0, transparent 70%);
+}
+.title-screen[data-stage='menu'] .title-brand { grid-area: brand; justify-self: start; text-align: left; }
+.title-screen[data-stage='menu'] .logo { align-items: flex-start; }
+.title-screen[data-stage='menu'] .logo-img { height: clamp(90px, 18vh, 180px); object-position: left top; }
+.title-screen[data-stage='menu'] .tagline { display: none; }
+.title-screen[data-stage='menu'] .lobby-menu { grid-area: menu; display: flex; flex-direction: column; align-items: stretch; gap: 2px; align-self: start; margin-top: 3vh; }
+.title-screen .lobby-item, .title-screen .lobby-sub {
+  display: block; width: 100%; text-align: left; clip-path: none; border-radius: 0; background: transparent; transform: none;
+  padding: 6px 14px; border-left: 3px solid transparent; transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.title-screen .lobby-item .menu-label { display: block; font: 800 clamp(1.25rem, min(2.1vw, 4vh), 1.75rem)/1.1 var(--display); font-stretch: 105%; font-style: normal; letter-spacing: 0.02em; text-transform: uppercase; color: var(--moon); }
+.title-screen .lobby-item .menu-hint { display: none; }
+.title-screen .lobby-sub { font: 700 clamp(0.95rem, min(1.4vw, 2.8vh), 1.15rem)/1.2 var(--display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--moon-dim); padding-block: 4px; }
+.lobby-gap { height: 1.4vh; }
+.title-screen .lobby-item:hover, .title-screen .lobby-item:focus-visible, .title-screen .lobby-sub:hover, .title-screen .lobby-sub:focus-visible {
+  outline: none; transform: none; background: linear-gradient(90deg, #efe7d2 0, #efe7d2 70%, color-mix(in srgb, #efe7d2 0%, transparent) 100%); border-left-color: var(--lime);
+}
+.title-screen .lobby-item:hover .menu-label, .title-screen .lobby-item:focus-visible .menu-label, .title-screen .lobby-sub:hover, .title-screen .lobby-sub:focus-visible { color: var(--night); }
+
+/* right column: news cards */
+.title-screen[data-stage='menu'] .lobby-news { grid-area: news; display: flex; flex-direction: column; gap: 10px; align-self: start; max-height: calc(100vh - 120px); animation: brandIn 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) 0.1s backwards; }
+.news-card { background: color-mix(in srgb, #0b0f17 86%, transparent); border: 1px solid color-mix(in srgb, var(--moon) 14%, transparent); padding: 12px 14px; backdrop-filter: blur(6px); }
+.news-head { margin: 0 0 6px; font: 800 0.95rem/1.15 var(--display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--moon); }
+.news-body { margin: 0; font: 500 0.85rem/1.4 var(--ui); color: var(--moon-dim); }
+.news-band { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 8px 14px; font: 800 0.9rem/1 var(--display); text-transform: uppercase; letter-spacing: 0.05em; color: #fff4e6; background: linear-gradient(90deg, #c8231a, #e6452f); transition: filter 0.12s; }
+.news-band:hover, .news-band:focus-visible { outline: none; filter: brightness(1.15); box-shadow: 0 0 0 2px var(--lime); }
+.news-arrow { font-size: 1.1rem; }
+.news-art { position: relative; aspect-ratio: 16 / 9; margin: 6px 0 10px; background: center / cover no-repeat; border: 1px solid color-mix(in srgb, var(--moon) 18%, transparent); }
+.news-stamp { position: absolute; right: 10px; bottom: 10px; padding: 4px 10px; font: 900 1.05rem/1 var(--display); text-transform: uppercase; color: #fff; background: #c8231a; transform: rotate(-4deg); box-shadow: 0 3px 10px #0008; }
+.news-list { margin: 0 0 10px; padding-left: 18px; font: 500 0.84rem/1.45 var(--ui); color: var(--moon-dim); }
+.news-cta { display: block; width: 100%; padding: 9px 12px; font: 800 0.9rem/1 var(--display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--night); background: #efe7d2; transition: background 0.12s; }
+.news-cta:hover, .news-cta:focus-visible { outline: none; background: var(--lime); }
+
+/* bottom bar */
+.title-screen[data-stage='menu'] .title-foot { grid-area: foot; display: flex; justify-content: space-between; align-items: center; }
+.title-screen[data-stage='menu'] .lobby-build { display: inline; font: 500 0.8rem/1 var(--ui); color: var(--moon-dim); }
+
+@media (max-width: 900px), (max-aspect-ratio: 4/5) {
+  .title-screen[data-stage='menu'] { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; grid-template-areas: 'brand' '.' 'menu' 'foot'; background: linear-gradient(0deg, color-mix(in srgb, var(--night) 90%, transparent) 0, color-mix(in srgb, var(--night) 60%, transparent) 38%, transparent 55%), linear-gradient(180deg, color-mix(in srgb, var(--night) 60%, transparent) 0, transparent 22%); }
+  .title-screen[data-stage='menu'] .lobby-news { display: none; }
+  .title-screen[data-stage='menu'] .title-brand { justify-self: center; }
+  .title-screen[data-stage='menu'] .logo-img { height: clamp(70px, 12vh, 120px); object-position: center top; }
+  .title-screen[data-stage='menu'] .lobby-menu { margin-top: 0; }
+  .title-screen[data-stage='menu'] .title-foot .key-hints { display: none; }
+}
