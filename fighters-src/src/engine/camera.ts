@@ -57,14 +57,16 @@ export class FightCamera {
     const mid = (t.x1 + t.x2) / 2;
     const sep = Math.abs(t.x1 - t.x2);
     const highest = Math.max(t.y1, t.y2);
-    let dist = Math.max(5.2, this.fitDistance(sep + 2.6, 3.4 + highest * 0.6));
+    let dist = Math.max(5.7, this.fitDistance(sep + 2.6, 3.6 + highest * 0.6));
     dist = Math.min(dist, 14);
     // keep the camera inside the arena horizontally
     const halfView = dist * Math.tan(((this.camera.fov * Math.PI) / 180) / 2) * this.camera.aspect;
     const limit = Math.max(0, t.stageHalfWidth + 1.2 - halfView * 0.9);
     let cx = Math.max(-limit, Math.min(limit, mid));
-    let cy = 1.55 + highest * 0.45;
-    let lookY = 1.05 + highest * 0.5;
+    // a low camera tilted slightly up: fighters stand near the bottom of the screen and the
+    // backdrop (castle and sky) fills the top instead of a large expanse of floor
+    let cy = 1.2 + highest * 0.45;
+    let lookY = 1.42 + highest * 0.5;
     if (t.superFocus) {
       cx = t.superFocus.x;
       dist = 3.6;

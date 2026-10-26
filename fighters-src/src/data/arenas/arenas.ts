@@ -35,7 +35,7 @@ export const ARENAS: ArenaDef[] = [
       trim: [0, 705, 1376, 47],
       accent: '#b6ff3b',
       warm: '#ffb347',
-      backdropHeight: 13.5,
+      backdropHeight: 11,
       backdropDistance: 20,
       day: true,
     },
