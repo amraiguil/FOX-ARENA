@@ -1,0 +1,281 @@
+/**
+ * Core data model for the FOX FIGHTERS combat engine.
+ *
+ * Units: metres and frames (the simulation runs at a fixed 60 Hz).
+ * Positions are on the 2D fighting plane: x = horizontal, y = height above the floor.
+ * Move data is authored facing RIGHT; "forward" offsets are multiplied by the fighter's facing.
+ */
+
+export const SIM_HZ = 60;
+
+export type Button = 'LP' | 'MP' | 'HP' | 'LK' | 'MK' | 'HK';
+export const BUTTONS: readonly Button[] = ['LP', 'MP', 'HP', 'LK', 'MK', 'HK'];
+export type ButtonGroup = Button | 'P' | 'K' | 'PP' | 'KK' | 'THROW';
+
+/** Numpad notation (fighting-game standard) relative to facing: 6 = forward, 4 = back, 2 = down, 8 = up. */
+export type Numpad = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+export type MotionId = 'none' | '236' | '214' | '623' | '421' | '41236' | '63214' | '236236' | '214214' | '22' | 'charge46' | 'charge28';
+
+export type Guard = 'mid' | 'high' | 'low' | 'overhead' | 'unblockable' | 'throw';
+
+export type MoveCategory =
+  | 'normal'
+  | 'throw'
+  | 'projectile'
+  | 'advancing'
+  | 'antiair'
+  | 'defensive'
+  | 'utility'
+  | 'super';
+
+/** Axis-aligned box relative to the fighter origin (feet centre). x is forward-facing. */
+export interface Box {
+  x: number; // centre, forward offset
+  y: number; // centre, height above feet
+  w: number;
+  h: number;
+}
+
+export interface HitboxSpec {
+  /** First and last frame (1-based, inclusive, counted from the move's first frame) the box is live. */
+  from: number;
+  to: number;
+  box: Box;
+}
+
+export interface MovementSegment {
+  from: number;
+  to: number;
+  /** velocity in m/frame, forward-relative; undefined = keep current velocity */
+  vx?: number;
+  vy?: number;
+  /** if true gravity is suspended during the segment */
+  noGravity?: boolean;
+}
+
+export interface InvulnSpec {
+  from: number;
+  to: number;
+  kind: 'full' | 'strike' | 'projectile' | 'throw';
+}
+
+export interface ProjectileSpec {
+  spawnFrame: number;
+  offset: { x: number; y: number };
+  vx: number;
+  vy: number;
+  gravity?: number;
+  lifetime: number;
+  w: number;
+  h: number;
+  damage: number;
+  chip: number;
+  hitstun: number;
+  blockstun: number;
+  hitstop: number;
+  knockback: { x: number; y: number };
+  guard: Guard;
+  hits: number;
+  hitInterval: number;
+  launch?: boolean;
+  knockdown?: boolean;
+  /** clash durability: projectiles cancel each other's durability on contact */
+  durability: number;
+  /** ground trap: stays where it lands until triggered */
+  trap?: boolean;
+  /** dies when it touches the floor (arcing throws) */
+  diesOnGround?: boolean;
+  visual: string;
+  color: string;
+  scale?: number;
+  /** AOT: projectile spawns relative to the opponent's x instead of the owner (rain / pillars) */
+  spawnAtOpponent?: boolean;
+}
+
+export interface CancelRules {
+  /** IDs of normals this move can chain into on hit/block */
+  chain?: string[];
+  special?: boolean;
+  super?: boolean;
+  /** jump-cancel (launchers into air combos) */
+  jump?: boolean;
+  /** cancel window, frames relative to move start; default = first active frame .. end of active + 6 */
+  window?: [number, number];
+}
+
+export interface CounterSpec {
+  from: number;
+  to: number;
+  /** move performed automatically when the counter catches a strike */
+  response: string;
+  /** what can be countered */
+  catches: Array<'strike' | 'projectile'>;
+}
+
+export interface AiUsage {
+  role: 'poke' | 'zoning' | 'approach' | 'antiair' | 'reversal' | 'punish' | 'combo' | 'defensive' | 'finisher' | 'utility';
+  minRange: number;
+  maxRange: number;
+  /** relative preference weight */
+  weight: number;
+}
+
+export interface MoveData {
+  id: string;
+  name: string;
+  description: string;
+  category: MoveCategory;
+  /** input command */
+  motion: MotionId;
+  button: ButtonGroup;
+  /** posture the move is performed from */
+  stance?: 'stand' | 'crouch' | 'air';
+  /** held direction required for command normals (numpad, relative to facing), e.g. 6 for an overhead */
+  dir?: Numpad;
+  /** normal strength tier used for chain rules and AI (1 light, 2 medium, 3 heavy) */
+  tier?: 1 | 2 | 3;
+  startup: number;
+  active: number;
+  recovery: number;
+  damage: number;
+  chip: number;
+  hitstun: number;
+  blockstun: number;
+  hitstop: number;
+  /** velocity applied to the victim on hit (m/frame, away from attacker for +x) */
+  knockback: { x: number; y: number };
+  /** push applied to the attacker/defender on block */
+  pushback: number;
+  guard: Guard;
+  hitboxes: HitboxSpec[];
+  /** number of hits allowed per move (multi-hit), default 1 */
+  hits?: number;
+  /** frames between re-hits for multi-hit moves */
+  hitInterval?: number;
+  launch?: boolean;
+  knockdown?: boolean;
+  /** juggle cost (how much of the victim's juggle allowance this hit uses) */
+  juggle: number;
+  meterGain: number;
+  meterCost: number;
+  cancels: CancelRules;
+  invuln?: InvulnSpec[];
+  armor?: { from: number; to: number; hits: number };
+  movement?: MovementSegment[];
+  projectiles?: ProjectileSpec[];
+  counter?: CounterSpec;
+  heal?: { frame: number; amount: number };
+  teleport?: { frame: number; dx: number; behindOpponent?: boolean };
+  /** command grab range (m) – the move grabs instead of striking */
+  grab?: { range: number; damage: number; throwVx: number };
+  /** air-only move (e.g. dive kick); ground-only by default */
+  air?: boolean;
+  /** usable in both air and ground */
+  anywhere?: boolean;
+  /** ends when the fighter lands (dive kicks) */
+  endsOnLanding?: boolean;
+  /** airborne opponents cannot block this (anti-airs, launchers) */
+  airUnblockable?: boolean;
+  /** strength scaling applies (L/M/H versions) */
+  strengthScaled?: boolean;
+  anim: string;
+  /** follow-up moves (e.g. counter responses) that cannot be input directly */
+  hidden?: boolean;
+  /** extra moves (hidden follow-ups) are attached to the parent for the move list */
+  parent?: string;
+  vfx?: string;
+  sfx?: string;
+  color?: string;
+  ai?: AiUsage;
+}
+
+export interface CharacterStats {
+  health: number;
+  walkSpeed: number;
+  backWalkSpeed: number;
+  dashSpeed: number;
+  dashFrames: number;
+  backdashSpeed: number;
+  backdashFrames: number;
+  jumpVelocity: number;
+  superJumpVelocity: number;
+  jumpForwardSpeed: number;
+  gravity: number;
+  /** multiplier on incoming damage (defence) */
+  defense: number;
+  /** multiplier on outgoing damage (attack) */
+  attack: number;
+  /** collision half-width (m) */
+  width: number;
+  /** body height (m) - used for hurtboxes */
+  height: number;
+}
+
+export interface AnimationMapping {
+  /** maps logical animation names to clip names available on the model */
+  [logical: string]: string;
+}
+
+export interface CpuProfile {
+  /** preferred fighting distance in metres */
+  preferredRange: number;
+  aggression: number; // 0..1
+  zoning: number; // 0..1
+  jumpiness: number; // 0..1
+}
+
+export interface CharacterDef {
+  id: string;
+  displayName: string;
+  title: string;
+  style: string;
+  bio: string;
+  modelPath: string;
+  portraitPath?: string;
+  /** model is normalised to ~1 unit high; scale converts to metres */
+  scale: number;
+  /** yaw (degrees) needed so the model faces +Z in game space */
+  facingYawOffset: number;
+  color: string;
+  accent: string;
+  stats: CharacterStats;
+  normals: MoveData[];
+  specials: MoveData[];
+  supers: MoveData[];
+  throwMove: MoveData;
+  animations: AnimationMapping;
+  /** per-character rest pose correction for the procedural animation library */
+  restAdjust?: Record<string, [number, number, number]>;
+  cpu: CpuProfile;
+  /** honest notes on asset gaps */
+  missingAssets: string[];
+  sourceAsset: string;
+}
+
+/** Input bitmask layout */
+export const IN = {
+  UP: 1 << 0,
+  DOWN: 1 << 1,
+  LEFT: 1 << 2,
+  RIGHT: 1 << 3,
+  LP: 1 << 4,
+  MP: 1 << 5,
+  HP: 1 << 6,
+  LK: 1 << 7,
+  MK: 1 << 8,
+  HK: 1 << 9,
+  START: 1 << 10,
+} as const;
+
+export const BUTTON_BITS: Record<Button, number> = {
+  LP: IN.LP,
+  MP: IN.MP,
+  HP: IN.HP,
+  LK: IN.LK,
+  MK: IN.MK,
+  HK: IN.HK,
+};
+
+export const PUNCHES: Button[] = ['LP', 'MP', 'HP'];
+export const KICKS: Button[] = ['LK', 'MK', 'HK'];

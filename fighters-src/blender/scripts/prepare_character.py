@@ -1,0 +1,355 @@
+"""FOX FIGHTERS character preparation pipeline (Blender 5.x / bpy module).
+
+Takes ONE original FBX (read-only), and produces a browser-ready, rigged GLB copy:
+  1. import the original mesh + textures (unchanged appearance)
+  2. decimate a working copy to a real-time triangle budget
+  3. build a humanoid armature from the character's landmark file
+  4. skin the mesh with Blender automatic (bone-heat) weights, with a
+     nearest-bone fallback for any vertex the heat solver leaves unweighted
+  5. downscale textures to 1024px and export a GLB (Y-up, +Z forward)
+  6. render a portrait PNG
+
+Usage:
+  python -I prepare_character.py <src.fbx> <landmarks.json> <out.glb> <portrait.png> [target_tris]
+
+The original FBX and textures are never written.
+"""
+import json
+import math
+import sys
+
+import bpy  # noqa: I001  (bpy must be imported before bmesh/mathutils in the bpy module build)
+import bmesh
+from mathutils import Vector
+
+# Bone hierarchy: name -> (parent, head landmark, tail landmark)
+# Landmarks are in the normalised source space (Z up, model faces -Y, height ~1,
+# character's LEFT is +X).  "_L" landmarks are mirrored to "_R".
+BONES = [
+    ("Hips", None, "hips", "spine"),
+    ("Spine", "Hips", "spine", "chest"),
+    ("Chest", "Spine", "chest", "neck"),
+    ("Neck", "Chest", "neck", "head"),
+    ("Head", "Neck", "head", "head_top"),
+    ("Shoulder_L", "Chest", "clavicle_L", "shoulder_L"),
+    ("UpperArm_L", "Shoulder_L", "shoulder_L", "elbow_L"),
+    ("LowerArm_L", "UpperArm_L", "elbow_L", "wrist_L"),
+    ("Hand_L", "LowerArm_L", "wrist_L", "hand_end_L"),
+    ("UpperLeg_L", "Hips", "hip_L", "knee_L"),
+    ("LowerLeg_L", "UpperLeg_L", "knee_L", "ankle_L"),
+    ("Foot_L", "LowerLeg_L", "ankle_L", "toe_L"),
+]
+
+
+def mirror_name(n: str) -> str:
+    return n[:-2] + "_R" if n.endswith("_L") else n
+
+
+def full_bone_list():
+    out = []
+    for name, parent, h, t in BONES:
+        out.append((name, parent, h, t))
+        if name.endswith("_L"):
+            out.append((mirror_name(name), mirror_name(parent) if parent else None, mirror_name(h), mirror_name(t)))
+    return out
+
+
+def landmark(lm: dict, key: str) -> Vector:
+    if key in lm:
+        return Vector(lm[key])
+    if key.endswith("_R"):
+        x, y, z = lm[key[:-2] + "_L"]
+        return Vector((-x, y, z))
+    return Vector(lm[key])
+
+
+def decimate(ob, target_tris: int) -> None:
+    me = ob.data
+    me.calc_loop_triangles()
+    tris = len(me.loop_triangles)
+    if tris > target_tris:
+        mod = ob.modifiers.new("decimate", "DECIMATE")
+        mod.ratio = target_tris / tris
+        mod.use_collapse_triangulate = True
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    # weld vertices split by the decimator / UV seams so skin weights stay continuous
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(me)
+    bm.free()
+
+
+def build_armature(lm: dict, height: float):
+    arm_data = bpy.data.armatures.new("FoxRig")
+    arm = bpy.data.objects.new("FoxRig", arm_data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm_data.edit_bones
+    for name, parent, h, t in full_bone_list():
+        b = eb.new(name)
+        b.head = landmark(lm, h) * height
+        b.tail = landmark(lm, t) * height
+        if (b.tail - b.head).length < 1e-4:
+            b.tail = b.head + Vector((0, 0, 0.02 * height))
+        b.roll = 0.0
+        if parent:
+            b.parent = eb[parent]
+            b.use_connect = False
+    # optional extra bones (tails, wings) - {"name","parent","head","tail","mirror"}
+    for spec in lm.get("extra_bones", []):
+        variants = [(spec["name"], spec["parent"], spec["head"], spec["tail"])]
+        if spec.get("mirror"):
+            mx = lambda v: [-v[0], v[1], v[2]]
+            variants.append((mirror_name(spec["name"]), mirror_name(spec["parent"]), mx(spec["head"]), mx(spec["tail"])))
+        for name, parent, h, t in variants:
+            b = eb.new(name)
+            b.head = Vector(h) * height
+            b.tail = Vector(t) * height
+            b.roll = 0.0
+            b.parent = eb[parent]
+            b.use_connect = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return arm
+
+
+def nearest_bone_fill(ob, arm) -> int:
+    """Give every unweighted vertex a weight of 1.0 on the nearest bone segment."""
+    groups = {g.name: g for g in ob.vertex_groups}
+    segs = []
+    for b in arm.data.bones:
+        if b.name not in groups:
+            groups[b.name] = ob.vertex_groups.new(name=b.name)
+        segs.append((b.name, arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local))
+    fixed = 0
+    for v in ob.data.vertices:
+        if sum(g.weight for g in v.groups) > 1e-4:
+            continue
+        p = ob.matrix_world @ v.co
+        best, bd = None, 1e9
+        for name, a, c in segs:
+            ab = c - a
+            t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+            d = (a + ab * t - p).length
+            if d < bd:
+                best, bd = name, d
+        groups[best].add([v.index], 1.0, "REPLACE")
+        fixed += 1
+    return fixed
+
+
+ARM_CHAIN = ("UpperArm", "LowerArm", "Hand")
+
+
+def _seg_dist(p, a, c):
+    ab = c - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-12)))
+    return (a + ab * t - p).length, t
+
+
+DEFAULT_ARM_RADIUS = (0.05, 0.045, 0.055)  # upper arm, forearm, hand; fraction of height
+
+
+def bone_segments(arm) -> dict:
+    return {b.name: (arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local) for b in arm.data.bones}
+
+
+def classify_arms(ob, arm, lm) -> list:
+    """Per vertex: 'L'/'R' (belongs to that arm), 'S' (shoulder blend zone) or 'B' (body).
+
+    A vertex is arm when it lies inside a capsule around its arm chain (radius per segment,
+    a fraction of the character height, scaled per character by "arm_radius_scale") AND is
+    clearly closer to the arm than to any body bone ("arm_ratio")."""
+    height = max((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
+    radii = [r * lm.get("arm_radius_scale", 1.0) * height for r in lm.get("arm_radius", DEFAULT_ARM_RADIUS)]
+    ratio = lm.get("arm_ratio", 0.8)
+    shoulder_t = lm.get("arm_shoulder_blend", 0.3)
+    segs = bone_segments(arm)
+    arm_segs = [(f"{p}_{s}", radii[i]) for s in ("L", "R") for i, p in enumerate(ARM_CHAIN)]
+    body = [n for n in segs if n not in {n for n, _ in arm_segs}]
+    out = []
+    for v in ob.data.vertices:
+        p = ob.matrix_world @ v.co
+        best, bn, bd, bt = None, 1e9, 1e9, 0.0
+        for n, r in arm_segs:
+            d, t = _seg_dist(p, *segs[n])
+            if d / r < bn:
+                best, bn, bd, bt = n, d / r, d, t
+        if bn >= 1.0:
+            out.append("B")
+            continue
+        db = min(_seg_dist(p, *segs[n])[0] for n in body)
+        if bd >= ratio * db:
+            out.append("B")
+        elif best.startswith("UpperArm") and bt < shoulder_t:
+            out.append("S")
+        else:
+            out.append(best[-1])
+    return out
+
+
+def isolate_arms(ob, arm, lm) -> dict:
+    """Stop arms dragging clothing (and clothing gluing hands to the body).
+
+    Scanned characters often have hands resting on coats, bags or shells, so bone-heat
+    skinning gives that cloth arm weights. Every vertex is classified (classify_arms); arm
+    vertices keep only their arm's weights, body vertices lose all arm weights, a blend zone
+    is kept at the shoulder, and faces where an arm is fused to the body are cut apart.
+    """
+    cls = classify_arms(ob, arm, lm)
+    segs = bone_segments(arm)
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    fcls = {}
+    for f in bm.faces:
+        cs = [cls[v.index] for v in f.verts]
+        if "S" in cs:
+            fcls[f] = "S"
+        else:
+            fcls[f] = max(("L", "R", "B"), key=lambda k: (cs.count(k), k == "B"))
+    cut = [e for e in bm.edges if len({fcls[f] for f in e.link_faces} - {"S"}) > 1]
+    bmesh.ops.split_edges(bm, edges=cut)
+
+    dl = bm.verts.layers.deform.verify()
+    gidx = {g.name: g.index for g in ob.vertex_groups}
+    side_groups = {s: {gidx[f"{p}_{s}"] for p in ARM_CHAIN} for s in ("L", "R")}
+    all_arm = side_groups["L"] | side_groups["R"]
+    stats = {"arm_L": 0, "arm_R": 0, "body": 0, "blend": 0, "cut_edges": len(cut)}
+    for v in bm.verts:
+        kinds = {fcls[f] for f in v.link_faces}
+        dw = v[dl]
+        if kinds in ({"L"}, {"R"}):
+            s = next(iter(kinds))
+            keep = side_groups[s]
+            stats[f"arm_{s}"] += 1
+        elif kinds == {"B"}:
+            keep = None
+            stats["body"] += 1
+        else:
+            stats["blend"] += 1
+            continue
+        for gi in list(dw.keys()):
+            if (keep is not None and gi not in keep) or (keep is None and gi in all_arm):
+                del dw[gi]
+        if sum(dw.values()) < 1e-4:
+            p = ob.matrix_world @ v.co
+            cands = [n for n in segs if (gidx[n] in keep if keep is not None else gidx[n] not in all_arm)]
+            n = min(cands, key=lambda n: _seg_dist(p, *segs[n])[0])
+            dw[gidx[n]] = 1.0
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return stats
+
+
+def prep_textures(max_size: int = 1024) -> None:
+    for im in bpy.data.images:
+        if im.size[0] > max_size:
+            im.scale(max_size, max_size)
+
+
+def render_portrait(path: str, height: float, focus_z: float) -> None:
+    scn = bpy.context.scene
+    scn.render.engine = "CYCLES"
+    scn.cycles.samples = 16
+    scn.cycles.device = "CPU"
+    scn.render.resolution_x = 256
+    scn.render.resolution_y = 320
+    scn.render.film_transparent = True
+    if scn.world is None:
+        scn.world = bpy.data.worlds.new("w")
+    scn.world.use_nodes = True
+    scn.world.node_tree.nodes["Background"].inputs[1].default_value = 1.4
+    cam_data = bpy.data.cameras.new("pcam")
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = 0.62 * height
+    cam = bpy.data.objects.new("pcam", cam_data)
+    scn.collection.objects.link(cam)
+    scn.camera = cam
+    ang = math.radians(20)
+    cam.location = (math.sin(ang) * 3, -math.cos(ang) * 3, focus_z * height)
+    cam.rotation_euler = (math.radians(90), 0, ang)
+    sun = bpy.data.objects.new("psun", bpy.data.lights.new("psun", "SUN"))
+    sun.data.energy = 3.5
+    sun.rotation_euler = (math.radians(55), 0, math.radians(-25))
+    scn.collection.objects.link(sun)
+    scn.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def main(src, lm_path, out_glb, portrait, target_tris=45000):
+    with open(lm_path) as f:
+        lm = json.load(f)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=src)
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    ob = meshes[0]
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    height = max((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
+    decimate(ob, int(target_tris))
+    prep_textures(1024)
+
+    arm = build_armature(lm, 1.0)  # landmarks are already in source units (height ~1)
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    status = "auto"
+    try:
+        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    except Exception as exc:  # heat solver can fail on non-manifold scans
+        status = f"auto-failed:{exc}"
+        bpy.ops.object.parent_set(type="ARMATURE_NAME")
+    fixed = nearest_bone_fill(ob, arm)
+    import os
+    if os.environ.get("FOX_DUMP_BLEND"):
+        bpy.ops.wm.save_as_mainfile(filepath=os.environ["FOX_DUMP_BLEND"])
+    arm_stats = None
+    if lm.get("isolate_arms", True):
+        arm_stats = isolate_arms(ob, arm, lm)
+    # limit to 4 influences and normalise (glTF / three.js skinning limit)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+    bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    ob.name = lm.get("id", "Character") + "_Mesh"
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(
+        filepath=out_glb,
+        export_format="GLB",
+        use_selection=False,
+        export_yup=True,
+        export_skins=True,
+        export_animations=False,
+        export_image_format="JPEG",
+        export_jpeg_quality=85,
+        export_apply=False,
+    )
+    ob.data.calc_loop_triangles()
+    report = {
+        "id": lm.get("id"),
+        "source": src.split("/")[-1],
+        "source_height": height,
+        "tris": len(ob.data.loop_triangles),
+        "verts": len(ob.data.vertices),
+        "bones": [b.name for b in arm.data.bones],
+        "weighting": status,
+        "fallback_weighted_verts": fixed,
+        "arm_isolation": arm_stats,
+    }
+    print("PREP_REPORT " + json.dumps(report))
+    if portrait:
+        render_portrait(portrait, height, lm.get("portrait_focus_z", 0.8))
+
+
+if __name__ == "__main__":
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    main(a[0], a[1], a[2], a[3] if len(a) > 3 else "", int(a[4]) if len(a) > 4 else 45000)

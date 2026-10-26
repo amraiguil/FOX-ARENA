@@ -1,0 +1,145 @@
+import type { GameEvent } from '../combat/events';
+import { METER_PER_LEVEL } from '../combat/meter-system';
+import { assetUrl } from '../engine/asset-loader';
+import type { MatchManager } from '../game-modes/match-manager';
+import { h } from './dom';
+
+interface Side {
+  hp: HTMLElement;
+  hpLag: HTMLElement;
+  meter: HTMLElement;
+  meterLvl: HTMLElement;
+  pips: HTMLElement;
+  combo: HTMLElement;
+  comboHits: HTMLElement;
+  comboDmg: HTMLElement;
+  toast: HTMLElement;
+  lag: number;
+  comboTimer: number;
+}
+
+/** In-match heads-up display. Reads the match state every render frame. */
+export class Hud {
+  readonly el: HTMLElement;
+  private sides: [Side, Side];
+  private timer: HTMLElement;
+  private announce: HTMLElement;
+  private announceTimer = 0;
+  private training: HTMLElement;
+  onAnnounce: () => void = () => undefined;
+
+  constructor(private readonly match: MatchManager, opts: { training: boolean; versus: boolean; touch: boolean }) {
+    const mk = (i: 0 | 1): [HTMLElement, Side] => {
+      const f = match.world.fighters[i];
+      const hp = h('div.hp-fill', {});
+      const hpLag = h('div.hp-lag', {});
+      const meter = h('div.meter-fill', {});
+      const meterLvl = h('span.meter-lvl', {}, '0');
+      const pips = h('div.pips', { 'aria-label': 'Rounds won' });
+      const comboHits = h('span.combo-hits', {});
+      const comboDmg = h('span.combo-dmg', {});
+      const combo = h('div.combo', {}, comboHits, comboDmg);
+      const toast = h('div.toast', {});
+      const label = i === 0 ? 'P1' : opts.versus ? 'P2' : opts.training ? 'DUMMY' : 'CPU';
+      const side = h(
+        `div.hud-side.side-${i}`,
+        { style: `--c:${f.def.color}` },
+        h('img.hud-portrait', { src: assetUrl(f.def.portraitPath ?? ''), alt: '' }),
+        h('div.hud-bars', {}, h('div.hp', { role: 'meter', 'aria-label': `${f.def.displayName} health` }, hpLag, hp), h('div.hud-name', {}, h('span.player-tag', {}, label), f.def.displayName), pips),
+        combo,
+        toast,
+      );
+      const meterEl = h(`div.meter.meter-${i}`, { style: `--c:${f.def.color}` }, meterLvl, h('div.meter-track', {}, meter, h('i'), h('i')));
+      side.dataset.meter = '';
+      side.append(meterEl);
+      return [side, { hp, hpLag, meter, meterLvl, pips, combo, comboHits, comboDmg, toast, lag: 1, comboTimer: 0 }];
+    };
+    const [s0, d0] = mk(0);
+    const [s1, d1] = mk(1);
+    this.sides = [d0, d1];
+    this.timer = h('div.timer', { 'aria-label': 'Round timer' }, '99');
+    this.announce = h('div.announce', { 'aria-live': 'polite' });
+    this.training = h(
+      'div.training-legend',
+      { hidden: !opts.training },
+      h('p', {}, 'Training: health refills, meter is unlimited.'),
+      h('p', {}, opts.touch ? 'Tap pause for dummy options.' : 'Esc: pause and dummy options. R: reset positions. H: show hitboxes.'),
+    );
+    this.el = h('div.hud', {}, h('div.hud-top', {}, s0, this.timer, s1), this.announce, this.training);
+    if (opts.training) this.timer.textContent = '∞';
+  }
+
+  /** Event-driven bits: combo counters, toasts. */
+  onEvents(events: GameEvent[]): void {
+    for (const e of events) {
+      if (e.type === 'hit' && e.combo && e.combo >= 2) {
+        const s = this.sides[e.by];
+        s.comboHits.textContent = `${e.combo} hits`;
+        const victim = this.match.world.fighters[1 - e.by];
+        s.comboDmg.textContent = `${victim.comboDamage} damage`;
+        s.combo.classList.remove('pop');
+        void s.combo.offsetWidth;
+        s.combo.classList.add('pop', 'show');
+        s.comboTimer = 90;
+      }
+      if (e.type === 'hit' && e.counterHit) this.toast(e.by, 'Counter hit');
+      if (e.type === 'counter') this.toast(e.by, 'Countered');
+      if (e.type === 'tech') this.toast(e.by, 'Throw escape');
+      if (e.type === 'armor') this.toast(e.target ?? e.by, 'Armor');
+      if (e.type === 'clash') this.toast(e.by, 'Clash');
+    }
+  }
+
+  private toast(i: number, text: string): void {
+    const t = this.sides[i].toast;
+    t.textContent = text;
+    t.classList.remove('show');
+    void t.offsetWidth;
+    t.classList.add('show');
+  }
+
+  update(dt: number): void {
+    const m = this.match;
+    m.world.fighters.forEach((f, i) => {
+      const s = this.sides[i];
+      const r = Math.max(0, f.health / f.maxHealth);
+      s.hp.style.transform = `scaleX(${r})`;
+      s.hp.classList.toggle('low', r < 0.25);
+      if (s.lag > r) s.lag = Math.max(r, s.lag - dt * (f.comboHits > 0 ? 0.05 : 0.6));
+      else s.lag = r;
+      s.hpLag.style.transform = `scaleX(${s.lag})`;
+      const lvl = Math.floor(f.meter.value / METER_PER_LEVEL);
+      const frac = (f.meter.value % METER_PER_LEVEL) / METER_PER_LEVEL;
+      s.meter.style.setProperty('--fill', lvl >= 3 ? '1' : frac.toFixed(3));
+      s.meter.parentElement!.parentElement!.dataset.level = String(lvl);
+      s.meterLvl.textContent = String(lvl);
+      const need = m.cfg.roundsToWin;
+      if (s.pips.childElementCount !== need) s.pips.replaceChildren(...Array.from({ length: need }, () => h('i')));
+      Array.from(s.pips.children).forEach((p, k) => p.classList.toggle('won', k < m.wins[i]));
+      if (s.comboTimer > 0) {
+        s.comboTimer -= dt * 60;
+        if (s.comboTimer <= 0) s.combo.classList.remove('show');
+      }
+    });
+    if (!m.cfg.training) {
+      const t = String(m.timerSeconds).padStart(2, '0');
+      if (this.timer.textContent !== t) this.timer.textContent = t;
+      this.timer.classList.toggle('urgent', m.timerSeconds <= 10 && m.phase === 'fight');
+    }
+    // announcements
+    if (this.announceTimer > 0) {
+      this.announceTimer -= dt * 60;
+      if (this.announceTimer <= 0) this.announce.classList.remove('show');
+    }
+    if (m.announcements.length && this.announceTimer <= 0) {
+      const a = m.announcements.shift()!;
+      this.announce.textContent = a.text;
+      this.announce.dataset.kind = a.kind;
+      this.announce.classList.remove('show');
+      void this.announce.offsetWidth;
+      this.announce.classList.add('show');
+      this.announceTimer = a.frames;
+      this.onAnnounce();
+    }
+  }
+}

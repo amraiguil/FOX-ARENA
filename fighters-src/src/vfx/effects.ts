@@ -1,0 +1,508 @@
+import * as THREE from 'three';
+import type { GameEvent } from '../combat/events';
+import type { Projectile } from '../combat/projectile';
+import type { Fighter } from '../characters/fighter';
+
+/* ------------------------------------------------------------ textures */
+
+function tex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d')!, size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const TEX = {
+  glow: () =>
+    tex(128, (g, s) => {
+      const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      r.addColorStop(0, 'rgba(255,255,255,1)');
+      r.addColorStop(0.25, 'rgba(255,255,255,0.7)');
+      r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r;
+      g.fillRect(0, 0, s, s);
+    }),
+  ring: () =>
+    tex(128, (g, s) => {
+      g.strokeStyle = 'white';
+      g.lineWidth = 8;
+      g.shadowColor = 'white';
+      g.shadowBlur = 12;
+      g.beginPath();
+      g.arc(s / 2, s / 2, s / 2 - 14, 0, Math.PI * 2);
+      g.stroke();
+    }),
+  spark: () =>
+    tex(64, (g, s) => {
+      const r = g.createLinearGradient(0, s / 2, s, s / 2);
+      r.addColorStop(0, 'rgba(255,255,255,0)');
+      r.addColorStop(0.5, 'rgba(255,255,255,1)');
+      r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r;
+      g.fillRect(0, s / 2 - 4, s, 8);
+    }),
+  smoke: () =>
+    tex(128, (g, s) => {
+      for (let i = 0; i < 9; i++) {
+        const x = s / 2 + (Math.sin(i * 2.3) * s) / 6;
+        const y = s / 2 + (Math.cos(i * 1.7) * s) / 6;
+        const r = g.createRadialGradient(x, y, 0, x, y, s / 3);
+        r.addColorStop(0, 'rgba(255,255,255,0.35)');
+        r.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = r;
+        g.fillRect(0, 0, s, s);
+      }
+    }),
+  feather: () =>
+    tex(128, (g, s) => {
+      g.translate(s / 2, s / 2);
+      g.rotate(-Math.PI / 4);
+      g.fillStyle = 'white';
+      g.beginPath();
+      g.ellipse(0, 0, s * 0.42, s * 0.12, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.5)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(-s * 0.45, 0);
+      g.lineTo(s * 0.42, 0);
+      g.stroke();
+    }),
+  crow: () =>
+    tex(128, (g, s) => {
+      g.translate(s / 2, s / 2);
+      g.fillStyle = 'white';
+      g.beginPath();
+      g.moveTo(-50, -10);
+      g.quadraticCurveTo(-20, -40, 0, -6);
+      g.quadraticCurveTo(20, -40, 50, -10);
+      g.quadraticCurveTo(20, -12, 8, 6);
+      g.lineTo(16, 14);
+      g.lineTo(0, 10);
+      g.lineTo(-16, 14);
+      g.lineTo(-8, 6);
+      g.quadraticCurveTo(-20, -12, -50, -10);
+      g.fill();
+    }),
+  cross: () =>
+    tex(64, (g, s) => {
+      g.fillStyle = 'white';
+      g.fillRect(s * 0.4, s * 0.15, s * 0.2, s * 0.7);
+      g.fillRect(s * 0.15, s * 0.4, s * 0.7, s * 0.2);
+    }),
+  swirl: () =>
+    tex(128, (g, s) => {
+      g.translate(s / 2, s / 2);
+      g.strokeStyle = 'white';
+      g.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        g.lineWidth = 6 - k * 1.5;
+        g.beginPath();
+        for (let a = 0; a < Math.PI * 3; a += 0.1) {
+          const r = 6 + a * 8 + k * 4;
+          const x = Math.cos(a + k * 2.1) * r;
+          const y = Math.sin(a + k * 2.1) * r * 0.6;
+          if (a === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    }),
+};
+
+type TexKey = keyof typeof TEX;
+
+interface Particle {
+  sprite: THREE.Sprite;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  size0: number;
+  size1: number;
+  spin: number;
+  gravity: number;
+  alive: boolean;
+}
+
+interface Emitter {
+  fighter: Fighter;
+  frames: number;
+  color: THREE.Color;
+  kind: 'aura' | 'trail' | 'heal';
+}
+
+/** All gameplay visual effects. Purely cosmetic: never affects the simulation. */
+export class Effects {
+  readonly group = new THREE.Group();
+  private textures = new Map<TexKey, THREE.Texture>();
+  private pool: Particle[] = [];
+  private projectiles = new Map<number, { obj: THREE.Object3D; spin: THREE.Object3D | null; color: THREE.Color; kind: string }>();
+  private emitters: Emitter[] = [];
+  private materialsByTex = new Map<string, THREE.SpriteMaterial>();
+  private geo = {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    cyl: new THREE.CylinderGeometry(0.02, 0.02, 1, 6),
+    cone: new THREE.ConeGeometry(0.06, 0.16, 8),
+    sphere: new THREE.IcosahedronGeometry(0.5, 1),
+    dome: new THREE.SphereGeometry(0.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    torus: new THREE.TorusGeometry(0.3, 0.05, 8, 20),
+    tornado: new THREE.CylinderGeometry(0.7, 0.18, 1, 20, 1, true),
+  };
+  private hitboxGroup = new THREE.Group();
+  showHitboxes = false;
+
+  constructor(private readonly maxParticles = 600) {
+    this.group.name = 'effects';
+    this.group.add(this.hitboxGroup);
+  }
+
+  private texture(k: TexKey): THREE.Texture {
+    let t = this.textures.get(k);
+    if (!t) {
+      t = TEX[k]();
+      this.textures.set(k, t);
+    }
+    return t;
+  }
+
+  private particle(): Particle | null {
+    let p = this.pool.find((x) => !x.alive);
+    if (!p) {
+      if (this.pool.length >= this.maxParticles) return null;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      this.group.add(sprite);
+      p = { sprite, vel: new THREE.Vector3(), life: 0, maxLife: 1, size0: 1, size1: 1, spin: 0, gravity: 0, alive: false };
+      this.pool.push(p);
+    }
+    return p;
+  }
+
+  emit(o: { tex: TexKey; pos: THREE.Vector3; vel?: THREE.Vector3; color: THREE.Color | string; life: number; size: number; size1?: number; spin?: number; gravity?: number; additive?: boolean; opacity?: number }): void {
+    const p = this.particle();
+    if (!p) return;
+    p.alive = true;
+    p.sprite.visible = true;
+    const m = p.sprite.material as THREE.SpriteMaterial;
+    m.map = this.texture(o.tex);
+    m.color.set(o.color as THREE.ColorRepresentation);
+    m.blending = o.additive === false ? THREE.NormalBlending : THREE.AdditiveBlending;
+    m.opacity = o.opacity ?? 1;
+    m.rotation = Math.random() * Math.PI * 2;
+    m.needsUpdate = true;
+    p.sprite.position.copy(o.pos);
+    p.vel.copy(o.vel ?? new THREE.Vector3());
+    p.life = p.maxLife = o.life;
+    p.size0 = o.size;
+    p.size1 = o.size1 ?? o.size;
+    p.spin = o.spin ?? 0;
+    p.gravity = o.gravity ?? 0;
+    p.sprite.scale.setScalar(o.size);
+    p.sprite.userData.baseOpacity = o.opacity ?? 1;
+  }
+
+  burst(pos: THREE.Vector3, color: THREE.Color | string, n: number, speed: number, size: number, life = 0.35): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = new THREE.Vector3(Math.cos(a), Math.sin(a), (Math.random() - 0.5) * 0.6).multiplyScalar(speed * (0.4 + Math.random()));
+      this.emit({ tex: 'spark', pos: pos.clone(), vel: v, color, life: life * (0.6 + Math.random() * 0.6), size, size1: size * 0.3, spin: 0 });
+    }
+  }
+
+  dust(x: number, color = '#b9b29a', amount = 6): void {
+    for (let i = 0; i < amount; i++) {
+      this.emit({
+        tex: 'smoke',
+        pos: new THREE.Vector3(x + (Math.random() - 0.5) * 0.5, 0.12, (Math.random() - 0.5) * 0.4),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 0.5, 0),
+        color,
+        life: 0.6,
+        size: 0.5,
+        size1: 1.3,
+        additive: false,
+        opacity: 0.45,
+      });
+    }
+  }
+
+  /** Simulation events -> visuals */
+  handle(ev: GameEvent, fighters: [Fighter, Fighter]): void {
+    const pos = new THREE.Vector3(ev.x, ev.y, 0.35);
+    const color = new THREE.Color(ev.color ?? '#ffffff');
+    switch (ev.type) {
+      case 'hit': {
+        const heavy = !!ev.heavy;
+        const c = ev.counterHit ? new THREE.Color('#ff5a3a') : color.clone().lerp(new THREE.Color('#fff6d0'), 0.5);
+        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.12, size: heavy ? 1.6 : 0.9, size1: heavy ? 2.2 : 1.2 });
+        this.emit({ tex: 'ring', pos, color: c, life: heavy ? 0.3 : 0.2, size: 0.2, size1: heavy ? 2.4 : 1.3 });
+        this.burst(pos, c, heavy ? 22 : 12, heavy ? 9 : 6, heavy ? 0.6 : 0.4);
+        break;
+      }
+      case 'block':
+        this.emit({ tex: 'ring', pos, color: '#8fe6ff', life: 0.22, size: 0.6, size1: 1.4 });
+        this.burst(pos, '#cfefff', 8, 5, 0.35, 0.2);
+        break;
+      case 'armor':
+        this.emit({ tex: 'ring', pos, color: '#ffd36a', life: 0.25, size: 0.8, size1: 1.8 });
+        this.burst(pos, '#ffd36a', 10, 6, 0.4, 0.25);
+        break;
+      case 'clash':
+        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.25, size: 1.5, size1: 3 });
+        this.burst(pos, '#ffffff', 26, 10, 0.5, 0.4);
+        break;
+      case 'counter':
+        this.emit({ tex: 'ring', pos, color, life: 0.35, size: 0.4, size1: 3 });
+        this.emit({ tex: 'glow', pos, color, life: 0.3, size: 2, size1: 1 });
+        break;
+      case 'projectile-end':
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(ev.x, ev.y, 0.2), color, life: 0.25, size: 1, size1: 1.8 });
+        this.burst(new THREE.Vector3(ev.x, ev.y, 0.2), color, 10, 5, 0.35, 0.3);
+        break;
+      case 'projectile-spawn':
+      case 'trap-set':
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(ev.x, ev.y, 0.2), color, life: 0.18, size: 0.6, size1: 1.6 });
+        break;
+      case 'land':
+        this.dust(ev.x, '#a8a089', 4);
+        break;
+      case 'dash':
+        this.dust(ev.x, '#a8a089', 5);
+        break;
+      case 'knockdown':
+        this.dust(ev.x, '#a8a089', 12);
+        break;
+      case 'teleport':
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(ev.x, 1, 0.3), color, life: 0.3, size: 2.2, size1: 0.3 });
+        this.burst(new THREE.Vector3(ev.x, 1, 0.3), color, 14, 4, 0.4, 0.35);
+        break;
+      case 'heal':
+        this.emitters.push({ fighter: fighters[ev.by], frames: 40, color: new THREE.Color('#7dffb0'), kind: 'heal' });
+        break;
+      case 'super':
+        this.emitters.push({ fighter: fighters[ev.by], frames: 70, color, kind: 'aura' });
+        this.emit({ tex: 'ring', pos: new THREE.Vector3(fighters[ev.by].x, 1, 0.3), color, life: 0.6, size: 0.5, size1: 5 });
+        break;
+      case 'move-start':
+        if (ev.vfx === 'trail' || ev.vfx === 'arc' || ev.vfx === 'kitsune' || ev.vfx === 'moon') this.emitters.push({ fighter: fighters[ev.by], frames: 26, color, kind: 'trail' });
+        if (ev.vfx === 'aura' || ev.vfx === 'charge' || ev.vfx === 'wind' || ev.vfx === 'sparks') this.emitters.push({ fighter: fighters[ev.by], frames: 14, color, kind: 'aura' });
+        if (ev.vfx === 'afterimage') this.burst(new THREE.Vector3(fighters[ev.by].x, 1, 0.2), color, 12, 3, 0.5, 0.4);
+        break;
+      case 'ko':
+        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.5, size: 3, size1: 6 });
+        this.emit({ tex: 'ring', pos, color: '#ffcf6a', life: 0.7, size: 0.5, size1: 7 });
+        break;
+      default:
+        break;
+    }
+  }
+
+  /* ------------------------------------------------------- projectiles */
+
+  private projectileVisual(p: Projectile): { obj: THREE.Object3D; spin: THREE.Object3D | null } {
+    const color = new THREE.Color(p.spec.color);
+    const g = new THREE.Group();
+    const glow = (s: number, c = color) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture('glow'), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      sp.scale.setScalar(s);
+      return sp;
+    };
+    const emissive = (c: THREE.ColorRepresentation, e = 1.5) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: e, roughness: 0.4 });
+    let spin: THREE.Object3D | null = null;
+    const w = p.spec.w;
+    const h = p.spec.h;
+    switch (p.spec.visual) {
+      case 'bolt': {
+        const core = glow(h * 1.6, new THREE.Color('#ffffff'));
+        const outer = glow(w * 2.2);
+        outer.scale.set(w * 2.6, h * 1.8, 1);
+        g.add(outer, core);
+        break;
+      }
+      case 'feather':
+      case 'crow': {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(p.spec.visual === 'crow' ? 'crow' : 'feather'), color: p.spec.visual === 'crow' ? new THREE.Color('#1a0f2a') : color, transparent: true, depthWrite: false }));
+        sp.scale.set(w * 1.5, w * 1.5, 1);
+        g.add(glow(w * 1.8), sp);
+        spin = p.spec.visual === 'feather' ? sp : null;
+        break;
+      }
+      case 'lantern': {
+        const body = new THREE.Mesh(this.geo.box, emissive('#ffcf4a', 2));
+        body.scale.set(0.22, 0.32, 0.22);
+        g.add(body, glow(1.0));
+        spin = body;
+        break;
+      }
+      case 'shell': {
+        const m = new THREE.Mesh(this.geo.sphere, new THREE.MeshStandardMaterial({ color: '#3b4a20', emissive: color, emissiveIntensity: 0.6, roughness: 0.5, metalness: 0.3 }));
+        m.scale.set(w * 0.9, h * 0.8, w * 0.9);
+        g.add(m, glow(w * 1.8));
+        spin = m;
+        break;
+      }
+      case 'dart':
+      case 'arrow':
+      case 'arrow_up':
+      case 'arrow_down': {
+        const shaft = new THREE.Mesh(this.geo.cyl, emissive(p.spec.visual === 'dart' ? '#e8ffff' : '#d9c79a', 0.6));
+        shaft.rotation.z = Math.PI / 2;
+        shaft.scale.set(1, Math.max(0.35, w * 0.9), 1);
+        const head = new THREE.Mesh(this.geo.cone, emissive(color, 2));
+        head.rotation.z = -Math.PI / 2;
+        head.position.x = Math.max(0.35, w * 0.9) / 2;
+        const trail = glow(0.6);
+        trail.scale.set(w * 1.6, 0.25, 1);
+        trail.position.x = -w * 0.3;
+        g.add(trail, shaft, head);
+        break;
+      }
+      case 'wave':
+      case 'wave_red': {
+        const m = new THREE.Mesh(this.geo.dome, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        m.scale.set(w * 1.2, h * 1.6, 0.9);
+        m.position.y = -h / 2;
+        g.add(m, glow(h * 1.6));
+        spin = m;
+        break;
+      }
+      case 'gale': {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture('swirl'), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        sp.scale.setScalar(w * 1.8);
+        g.add(sp, glow(w * 1.4));
+        spin = sp;
+        break;
+      }
+      case 'tornado': {
+        const m = new THREE.Mesh(this.geo.tornado, new THREE.MeshBasicMaterial({ map: this.texture('swirl'), color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        m.scale.set(w, h, w);
+        g.add(m, glow(w * 2));
+        spin = m;
+        break;
+      }
+      case 'snare': {
+        const m = new THREE.Mesh(this.geo.torus, emissive('#8a8a8a', 0.3));
+        m.rotation.x = Math.PI / 2;
+        m.scale.setScalar(w * 1.4);
+        const tell = glow(0.5, new THREE.Color('#ff6a2a'));
+        tell.position.y = 0.1;
+        g.add(m, tell);
+        break;
+      }
+      default:
+        g.add(glow(Math.max(w, h) * 1.6));
+    }
+    return { obj: g, spin };
+  }
+
+  syncProjectiles(list: readonly Projectile[], dt: number): void {
+    const seen = new Set<number>();
+    for (const p of list) {
+      seen.add(p.id);
+      let v = this.projectiles.get(p.id);
+      if (!v) {
+        const made = this.projectileVisual(p);
+        v = { ...made, color: new THREE.Color(p.spec.color), kind: p.spec.visual };
+        this.projectiles.set(p.id, v);
+        this.group.add(v.obj);
+      }
+      v.obj.position.set(p.x, p.y, 0.15);
+      const ang = Math.atan2(p.vy, p.vx === 0 ? p.facing * 0.001 : p.vx);
+      if (v.kind.startsWith('arrow') || v.kind === 'dart' || v.kind === 'bolt') v.obj.rotation.z = ang;
+      if (v.spin) {
+        if (v.kind === 'tornado' || v.kind === 'wave' || v.kind === 'wave_red') v.spin.rotation.y += dt * 8;
+        else v.spin.rotation.z += dt * 10 * -p.facing;
+      }
+      // trail particles
+      if (Math.random() < 0.6 && !p.spec.trap) {
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(p.x - p.vx * 2, p.y + (Math.random() - 0.5) * p.spec.h * 0.5, 0.1), color: v.color, life: 0.25, size: p.spec.h * 0.8, size1: 0.05, opacity: 0.7 });
+      }
+    }
+    for (const [id, v] of this.projectiles) {
+      if (!seen.has(id)) {
+        v.obj.removeFromParent();
+        v.obj.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.material) (m.material as THREE.Material).dispose();
+        });
+        this.projectiles.delete(id);
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------ update */
+
+  update(dt: number): void {
+    for (const p of this.pool) {
+      if (!p.alive) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.alive = false;
+        p.sprite.visible = false;
+        continue;
+      }
+      const t = 1 - p.life / p.maxLife;
+      p.vel.y -= p.gravity * dt;
+      p.sprite.position.addScaledVector(p.vel, dt);
+      p.vel.multiplyScalar(1 - dt * 3);
+      p.sprite.scale.setScalar(p.size0 + (p.size1 - p.size0) * t);
+      const m = p.sprite.material as THREE.SpriteMaterial;
+      m.opacity = (p.sprite.userData.baseOpacity as number) * (1 - t);
+      m.rotation += p.spin * dt;
+    }
+    for (const e of this.emitters) {
+      e.frames--;
+      const f = e.fighter;
+      const h = f.def.stats.height;
+      if (e.kind === 'aura') {
+        for (let i = 0; i < 2; i++)
+          this.emit({ tex: 'glow', pos: new THREE.Vector3(f.x + (Math.random() - 0.5) * 0.8, f.y + Math.random() * h, (Math.random() - 0.5) * 0.6), vel: new THREE.Vector3(0, 1.5 + Math.random(), 0), color: e.color, life: 0.5, size: 0.35, size1: 0.05 });
+      } else if (e.kind === 'trail') {
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(f.x, f.y + h * (0.3 + Math.random() * 0.5), 0.1), color: e.color, life: 0.35, size: 0.7, size1: 0.1, opacity: 0.6 });
+      } else if (e.kind === 'heal') {
+        if (Math.random() < 0.5)
+          this.emit({ tex: 'cross', pos: new THREE.Vector3(f.x + (Math.random() - 0.5) * 0.8, f.y + Math.random() * h, 0.4), vel: new THREE.Vector3(0, 1.2, 0), color: e.color, life: 0.8, size: 0.2, size1: 0.12 });
+      }
+    }
+    this.emitters = this.emitters.filter((e) => e.frames > 0);
+  }
+
+  /** Debug overlay: hurtboxes (blue), hitboxes (red), projectile boxes (yellow). */
+  drawHitboxes(fighters: [Fighter, Fighter], projectiles: readonly Projectile[]): void {
+    this.hitboxGroup.clear();
+    if (!this.showHitboxes) return;
+    const add = (r: { x0: number; y0: number; x1: number; y1: number }, color: number) => {
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(r.x0, r.y0, 0.5),
+        new THREE.Vector3(r.x1, r.y0, 0.5),
+        new THREE.Vector3(r.x1, r.y1, 0.5),
+        new THREE.Vector3(r.x0, r.y1, 0.5),
+        new THREE.Vector3(r.x0, r.y0, 0.5),
+      ]);
+      this.hitboxGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color, depthTest: false })));
+    };
+    for (const f of fighters) {
+      for (const r of f.hurtboxes()) add(r, 0x3fa9ff);
+      for (const r of f.activeHitboxes()) add(r, 0xff3344);
+    }
+    for (const p of projectiles) add(p.rect(), 0xffdd33);
+  }
+
+  clear(): void {
+    for (const p of this.pool) {
+      p.alive = false;
+      p.sprite.visible = false;
+    }
+    this.emitters = [];
+    for (const v of this.projectiles.values()) v.obj.removeFromParent();
+    this.projectiles.clear();
+  }
+
+  dispose(): void {
+    this.clear();
+    for (const t of this.textures.values()) t.dispose();
+    for (const g of Object.values(this.geo)) g.dispose();
+    for (const m of this.materialsByTex.values()) m.dispose();
+    this.group.removeFromParent();
+  }
+}

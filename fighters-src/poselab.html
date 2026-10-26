@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FOX FIGHTERS – Pose Lab (dev tool)</title>
+    <style>
+      html, body { margin: 0; background: #20222c; color: #eee; font: 12px system-ui, sans-serif; overflow: hidden; }
+      #labels { position: fixed; inset: 0; pointer-events: none; }
+      #labels div { position: absolute; transform: translateX(-50%); background: #0008; padding: 2px 5px; border-radius: 3px; }
+    </style>
+  </head>
+  <body>
+    <div id="labels"></div>
+    <script type="module" src="/src/tools/pose-lab.ts"></script>
+  </body>
+</html>

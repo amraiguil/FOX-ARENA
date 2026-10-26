@@ -1,0 +1,33 @@
+{
+  "name": "fox-fighters",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "FOX FIGHTERS - 3D browser fighting game (Three.js + TypeScript + Vite)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "node tests/e2e/run-e2e.mjs",
+    "validate": "vite-node scripts/validate-roster.ts",
+    "typecheck": "tsc --noEmit",
+    "assets": "node -e \"require('fs').cpSync('../public/fighters/assets','public/assets',{recursive:true})\"",
+    "build:site": "npm run assets && npm run build && node -e \"const f=require('fs');f.rmSync('../public/fighters',{recursive:true,force:true});f.cpSync('dist','../public/fighters',{recursive:true})\""
+  },
+  "dependencies": {
+    "@fontsource-variable/anybody": "^5.2.6",
+    "@fontsource/barlow": "^5.2.5",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "@types/three": "0.170.0",
+    "playwright": "^1.63.0",
+    "typescript": "5.8.3",
+    "vite": "6.3.5",
+    "vite-node": "3.2.4",
+    "vitest": "3.2.4"
+  }
+}
