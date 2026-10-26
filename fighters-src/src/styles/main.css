@@ -60,6 +60,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em
 #boot { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: var(--night); z-index: 10; transition: opacity 0.4s; padding: 0 var(--edge-r) 0 var(--edge); }
 body.ready #boot { opacity: 0; pointer-events: none; }
 .boot-mark { font: italic 900 2.6rem/1 var(--display); font-stretch: 150%; margin: 0; color: var(--moon); }
+.boot-logo { display: block; width: min(70vw, 420px); height: auto; margin: 0 auto; }
 .boot-msg { color: var(--moon-dim); }
 #boot.boot-error { opacity: 1; max-width: 36rem; margin: auto; }
 #boot.boot-error h1 { font: italic 800 2rem/1.1 var(--display); font-stretch: 120%; color: var(--danger); }
@@ -89,6 +90,8 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 /* ---------------------------------------------------------------- title */
 .title-screen { isolation: isolate; display: grid; grid-template-rows: auto 1fr auto; gap: 16px; background: linear-gradient(100deg, color-mix(in srgb, var(--night) 92%, transparent) 0, color-mix(in srgb, var(--night) 55%, transparent) 40%, transparent 68%); overflow-y: auto; }
 .logo { margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.logo-img { display: block; width: auto; height: clamp(150px, 27vh, 290px); max-width: min(92vw, 560px); object-fit: contain; object-position: left top; filter: drop-shadow(0 6px 22px color-mix(in srgb, var(--night) 85%, transparent)); user-select: none; }
+.title-screen[data-stage='attract'] .logo-img { height: clamp(160px, 36vh, 380px); max-width: min(94vw, 720px); object-position: center top; }
 .logo-fox { font: italic 900 clamp(4rem, min(15vw, 22vh), 11rem)/0.82 var(--display); font-stretch: 150%; letter-spacing: -0.02em; color: var(--moon); position: relative; width: fit-content; padding-right: 0.08em; }
 .logo-fox::after { content: ''; position: absolute; left: 4%; right: -6%; bottom: 8%; height: 0.14em; background: var(--lime); transform: skewX(-12deg); z-index: -1; }
 .logo-fighters { font: 600 clamp(1rem, min(2.6vw, 3.6vh), 1.9rem)/1 var(--display); font-stretch: 150%; letter-spacing: 0.62em; color: var(--lime); padding-left: 0.2em; }
