@@ -15,7 +15,7 @@ export interface MatchConfig {
   koFrames: number;
 }
 
-export const DEFAULT_MATCH: MatchConfig = { roundsToWin: 2, roundSeconds: 99, maxRounds: 5, training: false, introFrames: 180, koFrames: 170 };
+export const DEFAULT_MATCH: MatchConfig = { roundsToWin: 2, roundSeconds: 99, maxRounds: 5, training: false, introFrames: 150, koFrames: 170 };
 
 export interface Announcement {
   text: string;
@@ -78,7 +78,7 @@ export class MatchManager {
       const final = this.wins[0] === this.cfg.roundsToWin - 1 && this.wins[1] === this.cfg.roundsToWin - 1;
       this.announce({ text: final ? 'FINAL ROUND' : `ROUND ${this.round}`, frames: 62, kind: 'round' });
       // a drawn-out "Readyyyy..." (about 2 s) runs right up to GO!
-      this.announce({ text: 'READY', frames: 116, kind: 'ready' });
+      this.announce({ text: 'READY', frames: 86, kind: 'ready' });
     }
   }
 
