@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARGE_FRAMES, InputBuffer, numpadToBits, toNumpad } from '../../src/combat/input-buffer';
+import { InputBuffer, numpadToBits, toNumpad } from '../../src/combat/input-buffer';
 import { IN, type Numpad } from '../../src/combat/types';
 
 function feed(buf: InputBuffer, seq: Array<[Numpad, number?]>, facing: 1 | -1 = 1, hold = 2) {
@@ -49,8 +49,41 @@ describe('directional input recognition', () => {
 
   it('rejects motions that are too slow', () => {
     const b = new InputBuffer();
-    feed(b, [[2], [3], [6, IN.HP]], 1, 12);
+    feed(b, [[2], [5], [6, IN.HP]], 1, 24);
     expect(b.hasMotion('236', 1, b.freshPress('HP', 6))).toBe(false);
+  });
+
+  it('every special is two directions then the key', () => {
+    const b = new InputBuffer();
+    feed(b, [[2], [6, IN.HP]]);
+    expect(b.hasMotion('236', 1, b.freshPress('HP', 6))).toBe(true);
+    expect(b.hasMotion('623', 1, b.freshPress('HP', 6))).toBe(false);
+    const dp = new InputBuffer();
+    feed(dp, [[6], [2, IN.HP]]);
+    expect(dp.hasMotion('623', 1, dp.freshPress('HP', 6))).toBe(true);
+    expect(dp.hasMotion('236', 1, dp.freshPress('HP', 6))).toBe(false);
+  });
+
+  it('walking forward, then down, forward + P reads as down-forward (the last motion wins)', () => {
+    const b = new InputBuffer();
+    feed(b, [[6], [2], [6, IN.HP]]);
+    const at = b.freshPress('HP', 6);
+    expect(b.motionOnset('236', 1, at)).toBeGreaterThanOrEqual(0);
+    expect(b.motionOnset('236', 1, at)).toBeLessThan(b.motionOnset('623', 1, at));
+  });
+
+  it('three punches together are the super chord, three kicks the climax chord', () => {
+    const b = new InputBuffer();
+    b.push(IN.LP | IN.MP | IN.HP, 1);
+    expect(b.allThree('P')).toBe(true);
+    expect(b.allThree('K')).toBe(false);
+    const k = new InputBuffer();
+    k.push(IN.LK, 1);
+    k.push(IN.LK | IN.MK | IN.HK, 1);
+    expect(k.allThree('K')).toBe(true);
+    const two = new InputBuffer();
+    two.push(IN.LP | IN.MP, 1);
+    expect(two.allThree('P')).toBe(false);
   });
 
   it('rejects a motion when the button comes long after it', () => {
@@ -61,19 +94,16 @@ describe('directional input recognition', () => {
     expect(b.hasMotion('236', 1, b.freshPress('HP', 6))).toBe(false);
   });
 
-  it('recognises charge commands only after a full charge', () => {
+  it('former charge moves are plain two-step inputs (no holding)', () => {
     const ok = new InputBuffer();
-    for (let i = 0; i < CHARGE_FRAMES + 2; i++) ok.push(numpadToBits(4, 1), 1);
+    ok.push(numpadToBits(4, 1), 1);
+    ok.push(numpadToBits(4, 1), 1);
     ok.push(numpadToBits(6, 1) | IN.HP, 1);
     expect(ok.hasMotion('charge46', 1, 0)).toBe(true);
-    const short = new InputBuffer();
-    for (let i = 0; i < 10; i++) short.push(numpadToBits(4, 1), 1);
-    short.push(numpadToBits(6, 1) | IN.HP, 1);
-    expect(short.hasMotion('charge46', 1, 0)).toBe(false);
-    const up = new InputBuffer();
-    for (let i = 0; i < CHARGE_FRAMES + 2; i++) up.push(numpadToBits(2, 1), 1);
-    up.push(numpadToBits(8, 1) | IN.HP, 1);
-    expect(up.hasMotion('charge28', 1, 0)).toBe(true);
+    const dp = new InputBuffer();
+    dp.push(numpadToBits(6, 1), 1);
+    dp.push(numpadToBits(2, 1) | IN.HP, 1);
+    expect(dp.hasMotion('charge28', 1, 0)).toBe(true);
   });
 
   it('buffers presses and consumes them once', () => {

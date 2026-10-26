@@ -209,7 +209,7 @@ export class App {
       if (mode === 'training') fs.setDummyMode('stand');
       this.clearScreens();
       this.screen = 'fight';
-      this.hud = new Hud(fs.match, { training: mode === 'training', versus: mode === 'versus', touch: this.touchEnabled() });
+      this.hud = new Hud(fs.match, { training: mode === 'training', versus: mode === 'versus', touch: this.touchEnabled(), keys: this.settings.keys });
       this.hud.onAnnounce = (a) => {
         if (!this.audio.announcer(a.text)) this.audio.play('announce');
       };

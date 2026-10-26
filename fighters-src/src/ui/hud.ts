@@ -1,3 +1,4 @@
+import { keyLabel, type KeyMap } from '../engine/input';
 import { MAX_MODE_FRAMES } from '../data/moves/universal';
 import type { GameEvent } from '../combat/events';
 import { METER_PER_LEVEL } from '../combat/meter-system';
@@ -15,6 +16,8 @@ interface Side {
   comboHits: HTMLElement;
   comboDmg: HTMLElement;
   toast: HTMLElement;
+  /** key prompt shown above the meter when a super / climax super is ready */
+  prompt: HTMLElement | null;
   lag: number;
   comboTimer: number;
 }
@@ -32,7 +35,7 @@ export class Hud {
   private flash: HTMLElement;
   onAnnounce: (a: { text: string; kind: string }) => void = () => undefined;
 
-  constructor(private readonly match: MatchManager, opts: { training: boolean; versus: boolean; touch: boolean }) {
+  constructor(private readonly match: MatchManager, opts: { training: boolean; versus: boolean; touch: boolean; keys?: [KeyMap, KeyMap] }) {
     const mk = (i: 0 | 1): [HTMLElement, Side] => {
       const f = match.world.fighters[i];
       const hp = h('div.hp-fill', {});
@@ -56,7 +59,21 @@ export class Hud {
       const meterEl = h(`div.meter.meter-${i}`, { style: `--c:${f.def.color}` }, meterLvl, h('div.meter-track', {}, meter, h('b.mm'), h('i'), h('i')));
       side.dataset.meter = '';
       side.append(meterEl);
-      return [side, { hp, hpLag, meter, meterLvl, pips, combo, comboHits, comboDmg, toast, lag: 1, comboTimer: 0 }];
+      // humans see which three keys fire the super (1 bar) and the climax super (3 bars)
+      const human = i === 0 || opts.versus;
+      let prompt: HTMLElement | null = null;
+      if (human && opts.keys) {
+        const k = opts.keys[i];
+        const chips = (btns: Array<keyof KeyMap>, cls: string) => btns.map((b) => h(`kbd.${cls}`, {}, keyLabel(k[b][0] ?? String(b))));
+        prompt = h(
+          `div.super-prompt.super-prompt-${i}`,
+          { 'aria-live': 'polite' },
+          h('span.sp-row.sp-super', {}, ...chips(['LP', 'MP', 'HP'], 'kp'), h('b', {}, 'Super')),
+          h('span.sp-row.sp-climax', {}, ...chips(['LK', 'MK', 'HK'], 'kk'), h('b', {}, 'Climax')),
+        );
+        meterEl.append(prompt);
+      }
+      return [side, { hp, hpLag, meter, meterLvl, pips, combo, comboHits, comboDmg, toast, prompt, lag: 1, comboTimer: 0 }];
     };
     const [s0, d0] = mk(0);
     const [s1, d1] = mk(1);
@@ -154,6 +171,11 @@ export class Hud {
       s.meterLvl.textContent = String(lvl);
       const meterBox = s.meter.parentElement!.parentElement!;
       meterBox.classList.toggle('max', lvl >= 3);
+      if (s.prompt) {
+        const inf = m.world.infiniteMeter;
+        s.prompt.classList.toggle('super-ready', inf || lvl >= 1);
+        s.prompt.classList.toggle('climax-ready', inf || lvl >= 3);
+      }
       meterBox.classList.toggle('maxmode', f.maxMode > 0);
       if (f.maxMode > 0) meterBox.style.setProperty('--mm', (f.maxMode / MAX_MODE_FRAMES).toFixed(3));
       const need = m.cfg.roundsToWin;

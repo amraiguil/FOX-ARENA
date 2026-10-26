@@ -33,10 +33,11 @@ export type KeyMap = Record<Action, string[]>;
 
 export const DEFAULT_KEYS: [KeyMap, KeyMap] = [
   {
-    up: ['KeyW', 'Space'],
-    down: ['KeyS'],
-    left: ['KeyA'],
-    right: ['KeyD'],
+    // player 1 moves with the arrow keys only; attacks on U I O (punches) and J K L (kicks)
+    up: ['ArrowUp'],
+    down: ['ArrowDown'],
+    left: ['ArrowLeft'],
+    right: ['ArrowRight'],
     LP: ['KeyU'],
     MP: ['KeyI'],
     HP: ['KeyO'],
@@ -46,10 +47,11 @@ export const DEFAULT_KEYS: [KeyMap, KeyMap] = [
     start: ['Escape', 'Enter'],
   },
   {
-    up: ['ArrowUp'],
-    down: ['ArrowDown'],
-    left: ['ArrowLeft'],
-    right: ['ArrowRight'],
+    // player 2 (versus on one keyboard): W A S D to move, numpad 4 5 6 / 1 2 3 to attack
+    up: ['KeyW'],
+    down: ['KeyS'],
+    left: ['KeyA'],
+    right: ['KeyD'],
     LP: ['Numpad4', 'Insert'],
     MP: ['Numpad5', 'Home'],
     HP: ['Numpad6', 'PageUp'],
@@ -143,7 +145,7 @@ export class InputManager {
     const now = performance.now();
     const tap = (c: string) => {
       const t = this.tapped.get(c);
-      return t !== undefined && now - t < 150;
+      return t !== undefined && now - t < 400;
     };
     for (const a of ACTIONS) {
       if (km[a].some((c) => this.down.has(c) || tap(c))) bits |= ACTION_BIT[a];

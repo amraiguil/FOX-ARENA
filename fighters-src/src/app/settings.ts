@@ -10,7 +10,12 @@ export interface Settings {
   touchControls: 'auto' | 'on' | 'off';
   roundSeconds: 60 | 99;
   keys: [KeyMap, KeyMap];
+  /** bumped when the default controls change, so old saved bindings are replaced */
+  keysVersion?: number;
 }
+
+/** 2 = arrow-key movement, two-step specials, three-key supers */
+const KEYS_VERSION = 2;
 
 const KEY = 'fox-fighters.settings.v1';
 
@@ -24,6 +29,7 @@ export function defaultSettings(): Settings {
     touchControls: 'auto',
     roundSeconds: 99,
     keys: structuredClone(DEFAULT_KEYS),
+    keysVersion: KEYS_VERSION,
   };
 }
 
@@ -34,7 +40,8 @@ export function loadSettings(): Settings {
     const raw = localStorage.getItem(KEY);
     if (!raw) return d;
     const s = JSON.parse(raw) as Partial<Settings>;
-    return { ...d, ...s, keys: s.keys && s.keys.length === 2 ? [{ ...d.keys[0], ...s.keys[0] }, { ...d.keys[1], ...s.keys[1] }] : d.keys };
+    const keepKeys = s.keysVersion === KEYS_VERSION && s.keys && s.keys.length === 2;
+    return { ...d, ...s, keysVersion: KEYS_VERSION, keys: keepKeys ? [{ ...d.keys[0], ...s.keys![0] }, { ...d.keys[1], ...s.keys![1] }] : d.keys };
   } catch {
     return d;
   }

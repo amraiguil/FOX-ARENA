@@ -44,11 +44,11 @@ describe('KOF-style systems', () => {
     const norm = world('fox', 'fox');
     place(norm, -0.5, 0.4);
     norm.fighters[0].meter.gain(1000);
-    const e1 = run(norm, 60, motion([6, 2, 3], IN.HP));
+    const e1 = run(norm, 60, motion([6, 2], IN.HP));
     const ex = world('fox', 'fox');
     place(ex, -0.5, 0.4);
     ex.fighters[0].meter.gain(1000);
-    const e2 = run(ex, 60, motion([6, 2, 3], IN.HP | IN.MP));
+    const e2 = run(ex, 60, motion([6, 2], IN.HP | IN.MP));
     const s1 = e1.find((e) => e.type === 'move-start' && e.by === 0)!;
     const s2 = e2.find((e) => e.type === 'move-start' && e.by === 0)!;
     expect(s1.moveId).toBe('fox.rising_tail');
@@ -114,11 +114,11 @@ describe('KOF-style systems', () => {
     expect(w.fighters[1].meter.value).toBeLessThan(200);
   });
 
-  it('Climax super: super motion with two punches at 3 bars', () => {
+  it('Climax super: all three kicks together at 3 bars', () => {
     const w = world('fox', 'fox');
     place(w, -0.6, 0.4);
     w.fighters[0].meter.gain(CLIMAX_COST);
-    const ev = run(w, 200, motion([2, 3, 6, 2, 3, 6], IN.HP | IN.MP));
+    const ev = run(w, 200, [IN.LK | IN.MK | IN.HK]);
     const sup = ev.find((e) => e.type === 'super' && e.by === 0);
     expect(sup?.moveId).toBe('fox.kitsune_overdrive_climax');
     expect(sup?.climax).toBe(true);
@@ -127,15 +127,15 @@ describe('KOF-style systems', () => {
     const n = world('fox', 'fox');
     place(n, -0.6, 0.4);
     n.fighters[0].meter.gain(CLIMAX_COST);
-    run(n, 200, motion([2, 3, 6, 2, 3, 6], IN.HP));
+    run(n, 200, [IN.LP | IN.MP | IN.HP]);
     expect(climaxDmg).toBeGreaterThan(1000 - n.fighters[1].health);
   });
 
-  it('Climax needs 3 bars; with 1 bar the same input gives the normal super', () => {
+  it('Super: all three punches together at 1 bar', () => {
     const w = world('fox', 'fox');
     place(w, -0.6, 0.4);
     w.fighters[0].meter.gain(1000);
-    const ev = run(w, 40, motion([2, 3, 6, 2, 3, 6], IN.HP | IN.MP));
+    const ev = run(w, 40, [IN.LP | IN.MP | IN.HP]);
     expect(ev.find((e) => e.type === 'super')?.moveId).toBe('fox.kitsune_overdrive');
   });
 });

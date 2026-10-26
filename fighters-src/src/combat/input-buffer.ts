@@ -26,20 +26,42 @@ export function numpadToBits(n: Numpad, facing: 1 | -1): number {
   return bits;
 }
 
+/**
+ * Every special is two directions then one attack key (e.g. down, forward + punch).
+ * The motion ids keep their classic names; the input they ask for is the two-step version.
+ * Supers and climax supers are not motions at all: they are three-key chords (see InputBuffer.allThree).
+ */
 export const MOTIONS: Record<Exclude<MotionId, 'none' | 'charge46' | 'charge28'>, Numpad[]> = {
-  '236': [2, 3, 6],
-  '214': [2, 1, 4],
-  '623': [6, 2, 3],
-  '421': [4, 2, 1],
-  '41236': [4, 1, 2, 3, 6],
-  '63214': [6, 3, 2, 1, 4],
-  '236236': [2, 3, 6, 2, 3, 6],
-  '214214': [2, 1, 4, 2, 1, 4],
-  '22': [2, 5, 2],
+  '236': [2, 6],
+  '214': [2, 4],
+  '623': [6, 2],
+  '421': [4, 2],
+  '41236': [4, 6],
+  '63214': [6, 4],
+  '236236': [2, 6],
+  '214214': [2, 4],
+  '22': [2, 2],
 };
 
+/** The two directions a motion asks for (charge moves became plain two-step inputs). */
+export function motionSteps(m: MotionId): Numpad[] {
+  if (m === 'none') return [];
+  if (m === 'charge46') return [4, 6];
+  if (m === 'charge28') return [6, 2];
+  return MOTIONS[m];
+}
+
+/** does numpad direction n include the cardinal direction c (2 down, 4 back, 6 forward, 8 up)? */
+function hasDir(n: Numpad, c: Numpad): boolean {
+  if (c === 2) return n === 1 || n === 2 || n === 3;
+  if (c === 8) return n === 7 || n === 8 || n === 9;
+  if (c === 4) return n === 1 || n === 4 || n === 7;
+  if (c === 6) return n === 3 || n === 6 || n === 9;
+  return n === c;
+}
+
 /** Frames allowed for a whole motion, by length */
-const MOTION_WINDOW: Record<number, number> = { 3: 18, 5: 26, 6: 40 };
+const MOTION_WINDOW: Record<number, number> = { 2: 20, 3: 18, 5: 26, 6: 40 };
 /** last direction of the motion must happen this close to the button press */
 const MOTION_TO_BUTTON = 10;
 export const CHARGE_FRAMES = 36;
@@ -63,6 +85,8 @@ export class InputBuffer {
   private downChargeHeldUntil = -999;
   private frame = 0;
   private consumedAt = new Map<Button, number>();
+  /** frame the last three-key chord was used (a chord can only fire once) */
+  private chordAt = -1e9;
 
   reset(): void {
     this.raw.fill(0);
@@ -73,6 +97,7 @@ export class InputBuffer {
     this.backChargeHeldUntil = -999;
     this.downChargeHeldUntil = -999;
     this.frame = 0;
+    this.chordAt = -1e9;
     this.consumedAt.clear();
   }
 
@@ -159,6 +184,33 @@ export class InputBuffer {
     return x >= 0 && y >= 0 && Math.abs(x - y) <= slack;
   }
 
+  /**
+   * All three buttons of a group pressed together: U+I+O = super, J+K+L = climax super.
+   * Real key presses land a frame or two apart, and the first key may already have started a
+   * normal; the chord ignores that (it may cancel the normal's first frames) but fires only once.
+   */
+  allThree(group: 'P' | 'K', buffer = PRESS_BUFFER, slack = 6): boolean {
+    const list = group === 'P' ? PUNCHES : KICKS;
+    const ago: number[] = [];
+    for (const b of list) {
+      let found = -1;
+      for (let i = 0; i < buffer + slack; i++) {
+        if (this.pressedAgo(b, i)) {
+          found = i;
+          break;
+        }
+      }
+      if (found < 0 || this.frame - found <= this.chordAt) return false;
+      ago.push(found);
+    }
+    return Math.max(...ago) - Math.min(...ago) <= slack && Math.min(...ago) <= buffer;
+  }
+
+  consumeChord(): void {
+    this.chordAt = this.frame;
+    this.consumeAll();
+  }
+
   /** at least two buttons of a group ('P' or 'K') freshly pressed together (EX / climax inputs) */
   twoOf(group: 'P' | 'K', buffer = PRESS_BUFFER, slack = 3): boolean {
     const list = group === 'P' ? PUNCHES : KICKS;
@@ -175,15 +227,49 @@ export class InputBuffer {
    * its last direction no more than MOTION_TO_BUTTON frames before `pressAgo`?
    */
   hasMotion(motion: MotionId, facing: 1 | -1, pressAgo = 0): boolean {
-    if (motion === 'none') return true;
-    if (motion === 'charge46') {
-      // need back charge that ended recently, then forward
-      return this.chargeThen(facing, pressAgo, 'back');
+    return this.motionOnset(motion, facing, pressAgo) >= 0;
+  }
+
+  /**
+   * Two-step motion check. Returns how many frames ago the SECOND direction started (smaller =
+   * more recent), or -1. The first direction must have been held on its own just before that,
+   * and the second must still be held (or have been released only a few frames) at the press.
+   * The onset lets the caller prefer the motion the player finished last (e.g. walking forward,
+   * then down, forward + P is down-forward, not forward-down).
+   */
+  motionOnset(motion: MotionId, facing: 1 | -1, pressAgo = 0): number {
+    if (motion === 'none') return pressAgo;
+    const seq = motionSteps(motion);
+    if (motion === '22') return this.legacyMotion(MOTIONS['22'], facing, pressAgo) ? pressAgo : -1;
+    const [a, b] = seq;
+    // the second direction, held at (or just before) the press
+    let at = -1;
+    for (let ago = pressAgo; ago <= pressAgo + MOTION_TO_BUTTON && ago < this.count; ago++) {
+      if (hasDir(this.numpadAgo(ago, facing), b)) {
+        at = ago;
+        break;
+      }
     }
-    if (motion === 'charge28') {
-      return this.chargeThen(facing, pressAgo, 'down');
+    if (at < 0) return -1;
+    // walk back to where that hold began
+    let onset = at;
+    while (onset + 1 < this.count && hasDir(this.numpadAgo(onset + 1, facing), b)) onset++;
+    // the second direction must be fresh: holding it for a long time is walking / crouching, not a special
+    if (onset - pressAgo > MOTION_WINDOW[2]) return -1;
+    // the hold may start on the diagonal between the two (down-forward for down, forward): on a
+    // slow frame the two arrow presses can land in the same sample
+    if (hasDir(this.numpadAgo(onset, facing), a)) return onset;
+    // otherwise the first direction on its own, within the motion window
+    const window = MOTION_WINDOW[2];
+    for (let ago = onset + 1; ago < Math.min(this.count, onset + 1 + window); ago++) {
+      const n = this.numpadAgo(ago, facing);
+      if (hasDir(n, a) && !hasDir(n, b)) return onset;
     }
-    const seq = MOTIONS[motion];
+    return -1;
+  }
+
+  private legacyMotion(seq: Numpad[], facing: 1 | -1, pressAgo: number): boolean {
+    const motion = '22';
     const window = MOTION_WINDOW[seq.length] ?? 24;
     // walk backwards matching the sequence from its last element
     let idx = seq.length - 1;
@@ -198,26 +284,6 @@ export class InputBuffer {
         idx--;
         if (idx < 0) return true;
       }
-    }
-    return false;
-  }
-
-  private chargeThen(facing: 1 | -1, pressAgo: number, kind: 'back' | 'down'): boolean {
-    // look for the release direction (6 for back-charge, 8 for down-charge) in the last few frames,
-    // preceded by an uninterrupted charge of CHARGE_FRAMES
-    for (let ago = pressAgo; ago < pressAgo + MOTION_TO_BUTTON && ago < this.count; ago++) {
-      const n = this.numpadAgo(ago, facing);
-      const release = kind === 'back' ? n === 6 || n === 3 || n === 9 : n === 8 || n === 7 || n === 9;
-      if (!release) continue;
-      let charged = 0;
-      for (let k = ago + 1; k < this.count; k++) {
-        const c = this.numpadAgo(k, facing);
-        const isCharge = kind === 'back' ? c === 1 || c === 4 || c === 7 : c === 1 || c === 2 || c === 3;
-        if (isCharge) charged++;
-        else if (charged > 0) break;
-        else if (k - ago > 3) break;
-      }
-      if (charged >= CHARGE_FRAMES) return true;
     }
     return false;
   }
@@ -255,27 +321,23 @@ export function motionLabel(m: MotionId): string {
     case 'none':
       return '';
     case '236':
-      return '↓↘→';
-    case '214':
-      return '↓↙←';
-    case '623':
-      return '→↓↘';
-    case '421':
-      return '←↓↙';
-    case '41236':
-      return '←↙↓↘→';
-    case '63214':
-      return '→↘↓↙←';
     case '236236':
-      return '↓↘→↓↘→';
+      return '↓→';
+    case '214':
     case '214214':
-      return '↓↙←↓↙←';
+      return '↓←';
+    case '623':
+    case 'charge28':
+      return '→↓';
+    case '421':
+      return '←↓';
+    case '41236':
+    case 'charge46':
+      return '←→';
+    case '63214':
+      return '→←';
     case '22':
       return '↓↓';
-    case 'charge46':
-      return '[←] →';
-    case 'charge28':
-      return '[↓] ↑';
   }
 }
 

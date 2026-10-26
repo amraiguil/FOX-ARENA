@@ -201,8 +201,7 @@ describe('super meter', () => {
     const w = world('fox', 'fox');
     place(w, -1.5, 0);
     w.fighters[0].meter.value = 1500;
-    const f = [2, 3, 6, 2, 3, 6].flatMap((n, i) => [numpadToBits(n as 2, 1) | (i === 5 ? IN.HP : 0), numpadToBits(n as 2, 1)]);
-    const ev = run(w, 14, f);
+    const ev = run(w, 14, [IN.LP | IN.MP | IN.HP]);
     expect(ev.some((e) => e.type === 'super')).toBe(true);
     expect(w.fighters[0].meter.value).toBeLessThan(600);
     expect(w.freeze).toBeGreaterThan(0);

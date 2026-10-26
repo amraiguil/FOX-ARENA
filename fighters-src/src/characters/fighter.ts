@@ -512,7 +512,7 @@ export class Fighter {
     const allowSuper = !cancelFrom || !!cancelFrom.data.cancels.super;
     const allowSpecial = !cancelFrom || !!cancelFrom.data.cancels.special;
     if (allowSuper && this.tryClimax(ctx, opp, inAir)) return true;
-    if (allowSuper && this.trySpecialList(ctx, opp, this.def.supers, inAir)) return true;
+    if (allowSuper && this.trySuper(ctx, opp, inAir)) return true;
     if (allowSpecial && this.trySpecialList(ctx, opp, this.def.specials, inAir, true)) return true;
     if (!inAir && this.trySystem(ctx, opp, cancelFrom)) return true;
     if (!cancelFrom && !inAir && this.tryThrow(ctx, opp)) return true;
@@ -520,17 +520,27 @@ export class Fighter {
   }
 
   /** Climax super: the super's motion with two buttons of its group, 3 bars. */
+  /** Climax super: all three kicks together (J+K+L by default), 3 bars. */
   private tryClimax(ctx: FighterContext, opp: Fighter, inAir: boolean): boolean {
     if (!ctx.infiniteMeter && !this.meter.canSpend(CLIMAX_COST)) return false;
+    if (!this.input.allThree('K', this.buffer())) return false;
     for (const m of this.climaxMoves) {
       if (inAir && !(m.air || m.anywhere)) continue;
       if (!inAir && m.air && !m.anywhere) continue;
-      const group = m.button === 'K' || m.button === 'KK' ? 'K' : 'P';
-      if (!this.input.twoOf(group, this.buffer())) continue;
-      const btn = this.input.pressedInGroup(group, this.buffer());
-      if (!btn) continue;
-      if (!this.input.hasMotion(m.motion, this.facing, Math.max(0, this.input.freshPress(btn, this.buffer())))) continue;
-      this.input.consumeAll();
+      this.input.consumeChord();
+      return this.startMove(ctx, m, 2, opp);
+    }
+    return false;
+  }
+
+  /** Super: all three punches together (U+I+O by default), 1 bar. */
+  private trySuper(ctx: FighterContext, opp: Fighter, inAir: boolean): boolean {
+    if (!this.input.allThree('P', this.buffer())) return false;
+    for (const m of this.def.supers) {
+      if (inAir && !(m.air || m.anywhere)) continue;
+      if (!inAir && m.air && !m.anywhere) continue;
+      if (!ctx.infiniteMeter && !this.meter.canSpend(m.meterCost)) continue;
+      this.input.consumeChord();
       return this.startMove(ctx, m, 2, opp);
     }
     return false;
@@ -606,6 +616,8 @@ export class Fighter {
   }
 
   private trySpecialList(ctx: FighterContext, opp: Fighter, list: MoveData[], inAir: boolean, allowEx = false): boolean {
+    // every special whose two directions + key were entered; the one finished last wins
+    let pick: { m: MoveData; btn: Button; onset: number } | null = null;
     for (const m of list) {
       if (m.hidden) continue;
       if (inAir && !(m.air || m.anywhere)) continue;
@@ -613,8 +625,15 @@ export class Fighter {
       const btn = this.input.pressedInGroup(m.button, this.buffer());
       if (!btn) continue;
       const pressAgo = this.input.freshPress(btn, this.buffer());
-      if (!this.input.hasMotion(m.motion, this.facing, Math.max(0, pressAgo))) continue;
+      const onset = this.input.motionOnset(m.motion, this.facing, Math.max(0, pressAgo));
+      if (onset < 0) continue;
       if (!ctx.infiniteMeter && !this.meter.canSpend(m.meterCost)) continue;
+      // button-only moves ('none') lose to any real motion entered at the same time
+      const score = m.motion === 'none' ? 1e6 : onset;
+      if (!pick || score < pick.onset) pick = { m, btn, onset: score };
+    }
+    if (pick) {
+      const { m, btn } = pick;
       // EX special: the same motion with two buttons of its group, half a bar (free in MAX Mode)
       const group = m.button === 'P' || m.button === 'K' ? m.button : null;
       const freeEx = ctx.infiniteMeter || this.maxMode > 0;
@@ -713,6 +732,10 @@ export class Fighter {
       return;
     }
     mv.frame++;
+    // the rest of a super / climax chord arriving just after its first key started a normal
+    if (mv.data.category === 'normal' && mv.frame <= 6 && !this.airborne) {
+      if (this.tryClimax(ctx, opp, false) || this.trySuper(ctx, opp, false)) return;
+    }
     const d = mv.data;
     const f = mv.frame;
     const sMul = d.strengthScaled ? STRENGTH_SPEED[mv.strength] : 1;

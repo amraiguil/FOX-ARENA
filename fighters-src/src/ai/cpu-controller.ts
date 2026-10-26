@@ -1,3 +1,4 @@
+import { motionSteps } from '../combat/input-buffer';
 import type { CombatSystem } from '../combat/combat-system';
 import type { Fighter } from '../characters/fighter';
 import { numpadToBits } from '../combat/input-buffer';
@@ -152,27 +153,18 @@ export class CpuController implements InputSource {
 
   private queueMotion(m: MoveData, btn: Button): void {
     const b = BUTTON_BITS[btn];
-    const seqs: Record<string, Numpad[]> = {
-      '236': [2, 3, 6],
-      '214': [2, 1, 4],
-      '623': [6, 2, 3],
-      '421': [4, 2, 1],
-      '41236': [4, 1, 2, 3, 6],
-      '63214': [6, 3, 2, 1, 4],
-      '236236': [2, 3, 6, 2, 3, 6],
-      '214214': [2, 1, 4, 2, 1, 4],
-    };
-    if (m.motion === 'charge46') {
-      this.push(4, 0, 40);
-      this.push(6, b, 2);
-    } else if (m.motion === 'charge28') {
-      this.push(1, 0, 40);
-      this.push(8, b, 2);
+    if (m.category === 'super') {
+      // supers are a three-key chord: all punches together (climax: all kicks)
+      const climax = m.id.endsWith('_climax');
+      const chord = climax ? BUTTON_BITS.LK | BUTTON_BITS.MK | BUTTON_BITS.HK : BUTTON_BITS.LP | BUTTON_BITS.MP | BUTTON_BITS.HP;
+      this.push(5, chord, 2);
     } else if (m.motion === 'none') {
       this.push(5, b, 2);
     } else {
-      const seq = seqs[m.motion];
-      seq.forEach((n, i) => this.push(n, i === seq.length - 1 ? b : 0, i === seq.length - 1 ? 2 : 2));
+      // two directions then the attack key
+      const seq = motionSteps(m.motion);
+      this.push(seq[0], 0, 3);
+      this.push(seq[1], b, 2);
     }
     this.push(5, 0, 1);
     this.usage.set(m.id, (this.usage.get(m.id) ?? 0) + 1);
@@ -275,7 +267,7 @@ export class CpuController implements InputSource {
         return null;
       }
       if (mv.cancels.special) {
-        const options = this.specials().filter((m) => m.category === 'advancing' || m.category === 'antiair' || m.category === 'projectile').filter((m) => !m.air && m.motion !== 'charge46' && m.motion !== 'charge28');
+        const options = this.specials().filter((m) => m.category === 'advancing' || m.category === 'antiair' || m.category === 'projectile').filter((m) => !m.air);
         if (options.length && (mv.tier ?? 3) >= 2) {
           const m = this.rng.pick(options);
           this.queueMotion(m, 'HP');

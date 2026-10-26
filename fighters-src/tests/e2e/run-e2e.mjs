@@ -82,7 +82,7 @@ await step('settings open and close; move list tabs switch', async () => {
   const header = await page.locator('.movelist-header h2').textContent();
   assert(header === 'BASTION', 'tab did not switch: ' + header);
   const cmds = await page.locator('.movelist .cmd[aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  assert(cmds.some((c) => c.startsWith('hold back, forward')), 'charge command missing from move list');
+  assert(cmds.some((c) => c.startsWith('back, forward')), 'two-step back, forward command missing from move list');
   await page.screenshot({ path: `${SHOTS}/e2e_03_movelist.png` });
   await page.click('.movelist .close');
   assert((await fox(() => window.__fox.stackDepth)) === 1, 'overlay did not close');
@@ -112,9 +112,9 @@ await step('round intro then fight phase with HUD', async () => {
 
 await step('keyboard movement moves player 1', async () => {
   const x0 = await fox(() => window.__fox.match.fighters[0].x);
-  await page.keyboard.down('KeyD');
+  await page.keyboard.down('ArrowRight');
   await wait(2500);
-  await page.keyboard.up('KeyD');
+  await page.keyboard.up('ArrowRight');
   const x1 = await fox(() => window.__fox.match.fighters[0].x);
   assert(Math.abs(x1 - x0) > 0.2, `did not move: ${x0} -> ${x1}`);
 });
@@ -128,14 +128,14 @@ await step('keyboard attacks deal damage through real hit detection', async () =
     const m = await fox(() => window.__fox.match);
     const d = Math.abs(m.fighters[0].x - m.fighters[1].x);
     if (d > 0.95) {
-      const k = m.fighters[0].x < m.fighters[1].x ? 'KeyD' : 'KeyA';
+      const k = m.fighters[0].x < m.fighters[1].x ? 'ArrowRight' : 'ArrowLeft';
       await page.keyboard.down(k);
       await wait(400);
       await page.keyboard.up(k);
     }
-    await page.keyboard.down('KeyS');
+    await page.keyboard.down('ArrowDown');
     await page.keyboard.press('KeyK'); // crouching medium kick (low)
-    await page.keyboard.up('KeyS');
+    await page.keyboard.up('ArrowDown');
     await wait(500);
     hit = (await events()).some((e) => e.startsWith('hit:0'));
   }
@@ -156,7 +156,7 @@ await step('super spends meter and triggers the super cinematic', async () => {
   await wait(1500);
   await page.evaluate(() => window.__fox.debug.setMeter(0, 1000));
   const f = await fwdOf();
-  await inject([...qcf(0, f).slice(0, 5), ...qcf(IN.HP, f)]);
+  await inject([IN.LP | IN.MP | IN.HP, 0]); // super = all three punch keys together
   await injectedDone();
   await until(() => window.__fox.debug.events.some((e) => e === 'super:0:fox.kitsune_overdrive'), null, 30000);
   const meter = await fox(() => window.__fox.match.fighters[0].meter);
@@ -253,9 +253,9 @@ await step('two-player versus: player 2 keyboard controls work', async () => {
   await page.click('#start-fight');
   await until(() => window.__fox.match?.phase === 'fight', null, 180000);
   const x0 = await fox(() => window.__fox.match.fighters[1].x);
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('KeyD'); // player 2 moves with W A S D
   await wait(2500);
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('KeyD');
   const x1 = await fox(() => window.__fox.match.fighters[1].x);
   assert(x1 > x0 + 0.2, `P2 did not move: ${x0} -> ${x1}`);
   await page.screenshot({ path: `${SHOTS}/e2e_11_versus.png` });

@@ -46,7 +46,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
       'section.news-card',
       {},
       h('h2.news-head', {}, 'Welcome to FOX Fighters'),
-      h('p.news-body', {}, 'Eight fighters from the FOX universe settle it at the Robinhood gate. Pick a mode on the left to start.'),
+      h('p.news-body', {}, 'Nine fighters from the FOX universe settle it at the Robinhood gate. Pick a mode on the left to start.'),
     ),
     h('button.news-band', { 'data-nav': true, onclick: hd.moveLists }, h('span', {}, 'Learn the moves'), h('span.news-arrow', { 'aria-hidden': 'true' }, '↗')),
     h(
@@ -74,7 +74,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
       'div.title-brand',
       {},
       h('h1.logo', {}, h('img.logo-img', { src: assetUrl('assets/ui/fox-fighters-logo-v2.webp'), alt: 'FOX FIGHTERS', draggable: 'false' })),
-      h('p.tagline', {}, 'Eight fighters. One castle gate.'),
+      h('p.tagline', {}, 'Nine fighters. One castle gate.'),
     ),
     press,
     menu,

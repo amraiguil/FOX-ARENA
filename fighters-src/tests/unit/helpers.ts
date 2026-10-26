@@ -1,6 +1,6 @@
 import { CombatSystem } from '../../src/combat/combat-system';
 import type { GameEvent } from '../../src/combat/events';
-import { numpadToBits } from '../../src/combat/input-buffer';
+import { motionSteps, numpadToBits } from '../../src/combat/input-buffer';
 import { BUTTON_BITS, type Button, type CharacterDef, type MoveData, type Numpad } from '../../src/combat/types';
 import { getCharacter } from '../../src/characters/character-registry';
 
@@ -40,16 +40,6 @@ export function motionFrames(seq: Numpad[], button: number, facing: 1 | -1, hold
   return out;
 }
 
-const SEQ: Record<string, Numpad[]> = {
-  '236': [2, 3, 6],
-  '214': [2, 1, 4],
-  '623': [6, 2, 3],
-  '421': [4, 2, 1],
-  '41236': [4, 1, 2, 3, 6],
-  '63214': [6, 3, 2, 1, 4],
-  '236236': [2, 3, 6, 2, 3, 6],
-  '214214': [2, 1, 4, 2, 1, 4],
-};
 
 export function buttonBits(m: MoveData): number {
   const b = m.button;
@@ -61,24 +51,26 @@ export function buttonBits(m: MoveData): number {
   return BUTTON_BITS[b as Button];
 }
 
-/** Full input sequence that performs `m` (charge, motion, air) for a fighter facing `facing`. */
+/** Full input sequence that performs `m` for a fighter facing `facing`:
+ *  specials = two directions then the key; supers = three punches together; climax = three kicks. */
 export function inputsFor(m: MoveData, facing: 1 | -1): number[] {
-  const btn = buttonBits(m);
-  let frames: number[] = [];
+  const frames: number[] = [];
   if (m.air) {
     frames.push(numpadToBits(8, facing));
     for (let i = 0; i < 14; i++) frames.push(0);
   }
-  if (m.motion === 'charge46') {
-    for (let i = 0; i < 44; i++) frames.push(numpadToBits(4, facing));
-    frames.push(numpadToBits(6, facing) | btn, numpadToBits(6, facing), 0);
-  } else if (m.motion === 'charge28') {
-    for (let i = 0; i < 44; i++) frames.push(numpadToBits(1, facing));
-    frames.push(numpadToBits(8, facing) | btn, 0);
-  } else if (m.motion === 'none') {
-    frames.push(btn, 0);
-  } else {
-    frames = frames.concat(motionFrames(SEQ[m.motion], btn, facing));
+  if (m.category === 'super') {
+    const climax = m.id.endsWith('_climax');
+    frames.push(climax ? BUTTON_BITS.LK | BUTTON_BITS.MK | BUTTON_BITS.HK : BUTTON_BITS.LP | BUTTON_BITS.MP | BUTTON_BITS.HP, 0);
+    return frames;
   }
+  const btn = buttonBits(m);
+  const steps = motionSteps(m.motion);
+  if (!steps.length) {
+    frames.push(btn, 0);
+    return frames;
+  }
+  const [a, b] = steps;
+  frames.push(numpadToBits(a, facing), numpadToBits(a, facing), numpadToBits(b, facing) | btn, numpadToBits(b, facing), 0);
   return frames;
 }
