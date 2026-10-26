@@ -80,6 +80,7 @@ export class App {
 
   async start(): Promise<void> {
     await this.menuScene.setArena(getArena('robinhood_castle'));
+    void this.menuScene.loadLineup();
     this.loop.start();
     this.showTitle();
     document.body.classList.add('ready');

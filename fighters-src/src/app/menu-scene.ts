@@ -4,6 +4,7 @@ import type { BuiltArena } from '../arenas/castle-arena';
 import { FighterView } from '../characters/character-view';
 import { Fighter } from '../characters/fighter';
 import type { CharacterDef } from '../combat/types';
+import { getCharacter } from '../characters/character-registry';
 import { getArena, type ArenaDef } from '../data/arenas/arenas';
 import type { AssetLoader } from '../engine/asset-loader';
 import type { Renderer } from '../engine/renderer';
@@ -16,9 +17,21 @@ interface Slot {
   enter: number;
 }
 
+/** The FOX hub's line-up, left to right, with FOX in the middle (same order as foxarena.vercel.app). */
+const LINEUP = ['mira', 'orin', 'nyx', 'fox', 'bastion', 'null', 'pip'];
+
+interface LineupMember {
+  view: FighterView;
+  fighter: Fighter;
+  width: number;
+  x: number;
+  phase: number;
+}
+
 /**
- * Living backdrop for menus: the castle with a slow camera drift on the title screen,
- * and a face-off of two fighters (P1 left, P2 right) on character select.
+ * Living backdrop for menus: on the title screen, the FOX world artwork with the whole cast
+ * standing in a line and idling (like the FOX hub home page); on character select, the castle
+ * with a face-off of two fighters (P1 left, P2 right).
  */
 export class MenuScene {
   readonly scene = new THREE.Scene();
@@ -29,12 +42,131 @@ export class MenuScene {
   private loading: [string, string] = ['', ''];
   private time = 0;
   mode: 'title' | 'select' = 'title';
+  /** title-screen line-up */
+  private lineup: (LineupMember | null)[] = LINEUP.map(() => null);
+  private lineupGroup = new THREE.Group();
+  private lineupLights = new THREE.Group();
+  private backdrop: THREE.Texture | null = null;
+  private lineupLoading = false;
+  private rowHalf = 3.6;
+  /** smoothed camera framing (0 = centred line-up, 1 = line-up pushed right of the menu) */
+  private side = 0;
+  private pointer = 0;
+  private baseRepeat = new THREE.Vector2(1, 1);
 
   constructor(
     private readonly renderer: Renderer,
     private readonly loader: AssetLoader,
     private quality: 'low' | 'high',
-  ) {}
+  ) {
+    this.scene.add(this.lineupGroup, this.lineupLights);
+    const hemi = new THREE.HemisphereLight(0xf2ffd8, 0x22301a, 2.2);
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    key.position.set(4, 6, 6);
+    const rim = new THREE.DirectionalLight(0xc8ff3a, 1.6);
+    rim.position.set(-5, 4, -4);
+    const fill = new THREE.DirectionalLight(0xf5ffdc, 0.9);
+    fill.position.set(-3, 2, 5);
+    this.lineupLights.add(hemi, key, rim, fill);
+    window.addEventListener('pointermove', (e) => (this.pointer = (e.clientX / window.innerWidth - 0.5) * 2), { passive: true });
+  }
+
+  /** Load the FOX world backdrop and the seven-fighter line-up (two models at a time, in the background). */
+  async loadLineup(): Promise<void> {
+    if (this.lineupLoading) return;
+    this.lineupLoading = true;
+    this.loader
+      .texture('assets/ui/fox-world.webp')
+      .then((t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        this.backdrop = t;
+        this.fitBackdrop();
+      })
+      .catch((e) => console.warn('title backdrop', e));
+    for (let i = 0; i < LINEUP.length; i += 2) {
+      await Promise.all(
+        LINEUP.slice(i, i + 2).map(async (id, k) => {
+          const idx = i + k;
+          try {
+            const def = getCharacter(id);
+            const model = await this.loader.instance(def.modelPath);
+            const view = new FighterView(def, model);
+            const fighter = new Fighter(def, 0);
+            fighter.state = 'idle';
+            fighter.facing = 1;
+            fighter.animClock = Math.floor(Math.random() * 120);
+            view.sync(fighter, 0, false);
+            const box = new THREE.Box3().setFromObject(view.model);
+            const width = Math.max(0.7, Math.min(1.6, box.max.x - box.min.x));
+            this.lineup[idx] = { view, fighter, width, x: 0, phase: idx * 1.3 };
+            this.lineupGroup.add(view.root);
+            // soft contact shadow so the fighters stand on the artwork rather than float over it
+            const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.shadowMaterial());
+            shadow.rotation.x = -Math.PI / 2;
+            shadow.position.y = 0.01;
+            shadow.scale.set(width * 1.25, width * 0.7, 1);
+            shadow.renderOrder = -1;
+            shadow.name = `shadow-${id}`;
+            this.lineupGroup.add(shadow);
+            this.layoutLineup();
+          } catch (e) {
+            console.warn('title line-up', id, e);
+          }
+        }),
+      );
+    }
+  }
+
+  private shadowMat: THREE.MeshBasicMaterial | null = null;
+  private shadowMaterial(): THREE.MeshBasicMaterial {
+    if (this.shadowMat) return this.shadowMat;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(0,0,0,0.75)');
+    grad.addColorStop(0.6, 'rgba(0,0,0,0.3)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    this.shadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+    return this.shadowMat;
+  }
+
+  /** Place the line-up so FOX stays at x = 0 whatever the other silhouettes are. */
+  private layoutLineup(): void {
+    const gap = 0.12;
+    const w = (i: number) => (this.lineup[i]?.width ?? 1.05) * (LINEUP[i] === 'fox' ? 1.1 : 1);
+    const mid = LINEUP.indexOf('fox');
+    let edge = w(mid) / 2;
+    for (let i = mid - 1; i >= 0; i--) {
+      const m = this.lineup[i];
+      if (m) m.x = -(edge + gap + w(i) / 2);
+      edge += gap + w(i);
+    }
+    const left = edge;
+    edge = w(mid) / 2;
+    for (let i = mid + 1; i < LINEUP.length; i++) {
+      const m = this.lineup[i];
+      if (m) m.x = edge + gap + w(i) / 2;
+      edge += gap + w(i);
+    }
+    this.rowHalf = Math.max(left, edge);
+  }
+
+  /** Cover-fit the backdrop image to the viewport (like CSS background-size: cover). */
+  private fitBackdrop(): void {
+    const t = this.backdrop;
+    const img = t?.image as { width: number; height: number } | undefined;
+    if (!t || !img?.width) return;
+    const imgAspect = img.width / img.height;
+    const aspect = this.camera.aspect;
+    t.matrixAutoUpdate = true;
+    if (aspect > imgAspect) this.baseRepeat.set(1, imgAspect / aspect);
+    else this.baseRepeat.set(aspect / imgAspect, 1);
+    t.repeat.copy(this.baseRepeat);
+    t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2);
+  }
 
   async setArena(def: ArenaDef = getArena('robinhood_castle')): Promise<void> {
     if (this.arenaId === def.id && this.arena) return;
@@ -77,13 +209,22 @@ export class MenuScene {
 
   render(dt: number): void {
     this.time += dt;
-    this.arena?.update(this.time);
     const wide = this.camera.aspect > 1.15;
-    if (this.mode === 'title') {
-      const a = this.time * 0.05;
-      this.camera.position.set(Math.sin(a) * 2.2, 1.7 + Math.sin(this.time * 0.2) * 0.15, 7.5);
-      this.camera.lookAt(Math.sin(a) * 1.2, 2.6, -6);
+    const title = this.mode === 'title';
+    if (this.arena) this.arena.group.visible = !title;
+    this.lineupGroup.visible = title;
+    this.lineupLights.visible = title;
+    this.scene.background = title ? this.backdrop : null;
+    if (title) {
+      this.scene.fog = null;
+      this.renderTitle(dt, wide);
+      return;
     } else {
+      this.arena?.update(this.time);
+      if (!this.scene.fog && this.arena) {
+        const def = getArena(this.arenaId);
+        this.scene.fog = new THREE.Fog(def.fog.color, def.fog.near, def.fog.far);
+      }
       // face-off framing: both fighters full height, castle gate between them
       const d = wide ? 6.4 : 8.6;
       this.camera.position.set(Math.sin(this.time * 0.15) * 0.15, 1.35, d);
@@ -107,6 +248,52 @@ export class MenuScene {
   resize(w: number, h: number): void {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.fitBackdrop();
+  }
+
+  /** Title framing: the whole line-up fits the screen; once the menu opens it slides to the right of it. */
+  private renderTitle(dt: number, wide: boolean): void {
+    const stage = (document.querySelector('.title-screen') as HTMLElement | null)?.dataset.stage;
+    const menuOpen = stage === 'menu' && wide;
+    this.side += ((menuOpen ? 1 : 0) - this.side) * (1 - Math.exp(-dt * 5));
+    const aspect = this.camera.aspect;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const phone = aspect < 0.8;
+    // share of the screen width the row may use, where its centre sits, and where the feet line is
+    const share = phone ? 0.94 : 0.9 - 0.3 * this.side;
+    const centreX = phone ? 0 : 0.36 * this.side;
+    const feetY = phone ? -0.74 : -0.66 - 0.14 * this.side;
+    const half = this.rowHalf + 0.15;
+    // distance that fits the row's width, but never so close that fighters fill more than ~55% of the height
+    const dWidth = half / (share * tanHalf * aspect);
+    const dHeight = 2.4 / (2 * tanHalf * 0.55);
+    const d = Math.max(dWidth, dHeight);
+    const cy = -feetY * d * tanHalf;
+    const cx = -centreX * d * tanHalf * aspect;
+    this.camera.position.set(cx + this.pointer * 0.12, cy, d);
+    this.camera.lookAt(cx, cy, 0);
+    // slow zoom and drift across the artwork so the world feels alive
+    const t = this.backdrop;
+    if (t) {
+      const zoom = 0.96 + Math.sin(this.time * 0.07) * 0.015;
+      t.repeat.set(this.baseRepeat.x * zoom, this.baseRepeat.y * zoom);
+      const slack = 1 - t.repeat.x;
+      t.offset.set(slack / 2 + Math.sin(this.time * 0.05) * slack * 0.35 + this.pointer * slack * 0.1, (1 - t.repeat.y) / 2);
+    }
+    this.lineup.forEach((m, i) => {
+      if (!m) return;
+      const f = m.fighter;
+      f.animClock++;
+      f.x = m.x;
+      m.view.sync(f, dt, false);
+      // face the camera like the hub's line-up, with a slight, individual sway
+      m.view.root.rotation.y = -0.1 + Math.sin(this.time * 0.5 + m.phase) * 0.06 + this.pointer * 0.08 + (m.x < 0 ? 0.08 : m.x > 0 ? -0.08 : 0);
+      m.view.root.position.z = LINEUP[i] === 'fox' ? 0.35 : 0;
+      m.view.root.scale.setScalar(LINEUP[i] === 'fox' ? 1.08 : 1);
+      const sh = this.lineupGroup.getObjectByName(`shadow-${LINEUP[i]}`);
+      if (sh) sh.position.set(m.x, 0.01, m.view.root.position.z);
+    });
+    this.renderer.render(this.scene, this.camera);
   }
 
   dispose(): void {
