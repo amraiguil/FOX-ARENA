@@ -1,5 +1,10 @@
 /** Recorded sound effects present in public/assets/audio/sfx (written by scripts/sfx-manifest.mjs). */
 export const SFX_FILES: string[] = [
+  "ann_final",
+  "ann_go",
+  "ann_ready",
+  "ann_round1",
+  "ann_round2",
   "block",
   "clash",
   "dash",

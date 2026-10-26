@@ -62,7 +62,9 @@ export class AudioSystem {
       }
     };
     // small batches keep the first fight responsive while the rest stream in
-    for (let i = 0; i < SFX_FILES.length; i += 8) await Promise.all(SFX_FILES.slice(i, i + 8).map(load));
+    // announcer lines first so the first round's "Round 1... Ready... GO!" is never missed
+    const order = [...SFX_FILES.filter((n) => n.startsWith('ann_')), ...SFX_FILES.filter((n) => !n.startsWith('ann_'))];
+    for (let i = 0; i < order.length; i += 8) await Promise.all(order.slice(i, i + 8).map(load));
   }
 
   /**
