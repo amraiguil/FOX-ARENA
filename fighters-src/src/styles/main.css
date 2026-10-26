@@ -430,3 +430,65 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 @media (max-aspect-ratio: 4/5) {
   .title-screen[data-stage='menu'] { background: linear-gradient(180deg, color-mix(in srgb, var(--night) 82%, transparent) 0, color-mix(in srgb, var(--night) 70%, transparent) 62%, transparent 78%, color-mix(in srgb, var(--night) 60%, transparent) 100%); }
 }
+
+/* ------------------------------------------------ main menu: 3D mode carousel */
+.title-screen .carousel { display: none; }
+.title-screen[data-stage='menu'] { grid-template-rows: auto 1fr auto; background: radial-gradient(ellipse 70% 45% at 50% 44%, color-mix(in srgb, var(--night) 55%, transparent) 0, transparent 100%), linear-gradient(180deg, color-mix(in srgb, var(--night) 65%, transparent) 0, transparent 30%); }
+.title-screen[data-stage='menu'] .title-brand { justify-self: center; text-align: center; }
+.title-screen[data-stage='menu'] .logo { align-items: center; }
+.title-screen[data-stage='menu'] .logo-img { height: clamp(96px, 19vh, 200px); object-position: center top; }
+.title-screen[data-stage='menu'] .tagline { display: none; }
+.title-screen[data-stage='menu'] .carousel { display: flex; flex-direction: column; align-items: center; gap: 2vh; align-self: center; margin-top: -8vh; animation: brandIn 0.5s cubic-bezier(0.2, 0.9, 0.2, 1); }
+.carousel-prompt { margin: 0; font: 600 0.95rem/1 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--moon-dim); text-shadow: 0 2px 10px var(--night); }
+.carousel-prompt kbd { margin: 0 0.35em; }
+.carousel-stage {
+  --card-w: clamp(220px, 26vw, 360px);
+  --card-h: clamp(130px, 25vh, 230px);
+  --step: calc(var(--card-w) * 0.86);
+  position: relative; width: 100vw; height: calc(var(--card-h) + 40px);
+  perspective: 1100px; perspective-origin: 50% 50%;
+}
+/* the rail the cards ride on */
+.carousel-stage::before { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: calc(var(--card-h) * 0.72); transform: translateY(-50%); border-top: 1px solid color-mix(in srgb, var(--moon) 30%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--moon) 30%, transparent); -webkit-mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); pointer-events: none; }
+.carousel-track { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
+.carousel-stage { touch-action: pan-y; }
+.title-screen .mode-card { pointer-events: auto; }
+.title-screen .mode-card {
+  position: absolute; left: 50%; top: 50%; width: var(--card-w); height: var(--card-h);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px 20px;
+  clip-path: none; border-radius: 14px; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--night) 78%, transparent), color-mix(in srgb, #02040c 92%, transparent));
+  border: 1.5px solid color-mix(in srgb, var(--moon) 38%, transparent);
+  box-shadow: 0 18px 40px color-mix(in srgb, #000 55%, transparent);
+  transform: translate(-50%, -50%) translateX(calc(var(--o) * var(--step))) translateZ(calc(var(--a) * -260px)) rotateY(calc(var(--o) * -24deg));
+  opacity: calc(1 - var(--a) * 0.4);
+  transition: transform 0.48s cubic-bezier(0.2, 0.9, 0.25, 1.06), opacity 0.4s ease, border-color 0.2s, background 0.2s, filter 0.4s;
+  backdrop-filter: blur(3px);
+}
+.title-screen .mode-card[data-pos='far'] { filter: blur(1.2px); }
+.title-screen .mode-card[data-pos='center'] { border: 3px solid var(--lime); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lime) 40%, transparent), 0 0 38px color-mix(in srgb, var(--lime) 28%, transparent), 0 22px 50px color-mix(in srgb, #000 60%, transparent); }
+.title-screen .mode-card:hover, .title-screen .mode-card:focus-visible { outline: none; background: linear-gradient(180deg, color-mix(in srgb, var(--night-3) 85%, transparent), color-mix(in srgb, #02040c 92%, transparent)); transform: translate(-50%, -50%) translateX(calc(var(--o) * var(--step))) translateZ(calc(var(--a) * -260px + 20px)) rotateY(calc(var(--o) * -24deg)); }
+.title-screen .mode-card .menu-label { font: italic 800 clamp(1.1rem, 1.8vw, 1.5rem)/1.05 var(--display); font-stretch: 120%; color: var(--moon-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.title-screen .mode-card[data-pos='center'] .menu-label { font-size: clamp(1.5rem, 2.6vw, 2.3rem); color: var(--lime); }
+.title-screen .mode-card .menu-hint { opacity: 0; color: var(--moon-dim); font-size: 0.9rem; white-space: normal; max-width: 22ch; transition: opacity 0.3s; }
+.title-screen .mode-card[data-pos='center'] .menu-hint { opacity: 0.9; }
+.mode-icon { display: grid; place-items: center; width: 42px; height: 42px; color: var(--moon-dim); transition: color 0.3s, transform 0.4s; }
+.mode-icon svg { width: 100%; height: 100%; }
+.title-screen .mode-card[data-pos='center'] .mode-icon { color: var(--lime); transform: scale(1.25); }
+/* arrows hugging the centre card */
+.carousel-arrow { position: absolute; top: 50%; z-index: 20; width: 34px; height: 44px; transform: translateY(-50%); background: var(--lime); transition: transform 0.12s, filter 0.12s; }
+.carousel-arrow.prev { left: calc(50% - var(--card-w) / 2 - 20px); clip-path: polygon(100% 0, 0 50%, 100% 100%, 60% 50%); }
+.carousel-arrow.next { right: calc(50% - var(--card-w) / 2 - 20px); clip-path: polygon(0 0, 100% 50%, 0 100%, 40% 50%); }
+.carousel-arrow:hover { filter: brightness(1.2); transform: translateY(-50%) scale(1.15); }
+.title-screen[data-stage='menu'] .title-foot { align-self: end; }
+@media (max-aspect-ratio: 4/5) {
+  .carousel-stage { --card-w: 62vw; --card-h: clamp(150px, 24vh, 200px); --step: 52vw; }
+  .title-screen[data-stage='menu'] .carousel { margin-top: -4vh; }
+  .title-screen[data-stage='menu'] { background: radial-gradient(ellipse 90% 40% at 50% 40%, color-mix(in srgb, var(--night) 60%, transparent) 0, transparent 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-screen .mode-card { transition: opacity 0.2s; }
+}
+.title-screen[data-stage='menu'] .mode-card { animation: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-aspect-ratio: 4/5) { .title-screen[data-stage='menu'] .title-foot { display: none; } }
