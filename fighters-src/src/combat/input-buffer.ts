@@ -152,6 +152,20 @@ export class InputBuffer {
     return null;
   }
 
+  /** both buttons freshly pressed within `slack` frames of each other (KOF-style two-button inputs) */
+  pair(a: Button, b: Button, buffer = PRESS_BUFFER, slack = 3): boolean {
+    const x = this.freshPress(a, buffer);
+    const y = this.freshPress(b, buffer);
+    return x >= 0 && y >= 0 && Math.abs(x - y) <= slack;
+  }
+
+  /** at least two buttons of a group ('P' or 'K') freshly pressed together (EX / climax inputs) */
+  twoOf(group: 'P' | 'K', buffer = PRESS_BUFFER, slack = 3): boolean {
+    const list = group === 'P' ? PUNCHES : KICKS;
+    const ago = list.map((b) => this.freshPress(b, buffer)).filter((x) => x >= 0);
+    return ago.length >= 2 && Math.max(...ago) - Math.min(...ago) <= slack;
+  }
+
   numpadAgo(ago: number, facing: 1 | -1): Numpad {
     return toNumpad(this.at(ago), facing);
   }

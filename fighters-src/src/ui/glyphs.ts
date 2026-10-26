@@ -1,5 +1,5 @@
 import { MOTIONS } from '../combat/input-buffer';
-import type { ButtonGroup, MoveData, Numpad } from '../combat/types';
+import type { Button, ButtonGroup, MoveData, Numpad } from '../combat/types';
 import { h } from './dom';
 
 /** Numpad direction -> arrow glyph */
@@ -41,6 +41,12 @@ export function commandGlyphs(m: MoveData): HTMLElement {
 }
 
 /** Simple inline glyph strip from numpad directions + a button label. */
+/** Two buttons pressed together, e.g. MP + MK, optionally after directions. */
+export function buttonPair(a: Button, b: Button, dirs: Numpad[] = []): HTMLElement {
+  const chip = (x: Button) => h(`span.glyph.glyph-btn.glyph-${x.endsWith('P') ? 'p' : 'k'}`, {}, x);
+  return h('span.cmd', {}, ...dirs.map((n) => dirChip(n)), ...(dirs.length ? [h('span.glyph-plus', { 'aria-hidden': 'true' }, '+')] : []), chip(a), chip(b));
+}
+
 export function glyphStrip(dirs: Numpad[], button?: ButtonGroup, hold = false): HTMLElement {
   const parts: HTMLElement[] = dirs.map((n, i) => dirChip(n, hold && i === 0));
   if (button) parts.push(h('span.glyph-plus', { 'aria-hidden': 'true' }, '+'), ...buttonChips(button));

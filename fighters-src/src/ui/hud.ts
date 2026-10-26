@@ -1,3 +1,4 @@
+import { MAX_MODE_FRAMES } from '../data/moves/universal';
 import type { GameEvent } from '../combat/events';
 import { METER_PER_LEVEL } from '../combat/meter-system';
 import { assetUrl } from '../engine/asset-loader';
@@ -26,7 +27,10 @@ export class Hud {
   private announce: HTMLElement;
   private announceTimer = 0;
   private training: HTMLElement;
-  onAnnounce: () => void = () => undefined;
+  private dim: HTMLElement;
+  private cutin: HTMLElement;
+  private flash: HTMLElement;
+  onAnnounce: (a: { text: string; kind: string }) => void = () => undefined;
 
   constructor(private readonly match: MatchManager, opts: { training: boolean; versus: boolean; touch: boolean }) {
     const mk = (i: 0 | 1): [HTMLElement, Side] => {
@@ -49,7 +53,7 @@ export class Hud {
         combo,
         toast,
       );
-      const meterEl = h(`div.meter.meter-${i}`, { style: `--c:${f.def.color}` }, meterLvl, h('div.meter-track', {}, meter, h('i'), h('i')));
+      const meterEl = h(`div.meter.meter-${i}`, { style: `--c:${f.def.color}` }, meterLvl, h('div.meter-track', {}, meter, h('b.mm'), h('i'), h('i')));
       side.dataset.meter = '';
       side.append(meterEl);
       return [side, { hp, hpLag, meter, meterLvl, pips, combo, comboHits, comboDmg, toast, lag: 1, comboTimer: 0 }];
@@ -65,7 +69,10 @@ export class Hud {
       h('p', {}, 'Training: health refills, meter is unlimited.'),
       h('p', {}, opts.touch ? 'Tap pause for dummy options.' : 'Esc: pause and dummy options. R: reset positions. H: show hitboxes.'),
     );
-    this.el = h('div.hud', {}, h('div.hud-top', {}, s0, this.timer, s1), this.announce, this.training);
+    this.dim = h('div.super-dim', { 'aria-hidden': 'true' });
+    this.cutin = h('div.cutin', { 'aria-live': 'polite' });
+    this.flash = h('div.ko-flash', { 'aria-hidden': 'true' });
+    this.el = h('div.hud', {}, this.dim, this.cutin, h('div.hud-top', {}, s0, this.timer, s1), this.announce, this.training, this.flash);
     if (opts.training) this.timer.textContent = '∞';
   }
 
@@ -74,7 +81,7 @@ export class Hud {
     for (const e of events) {
       if (e.type === 'hit' && e.combo && e.combo >= 2) {
         const s = this.sides[e.by];
-        s.comboHits.textContent = `${e.combo} hits`;
+        s.comboHits.replaceChildren(h('b', {}, String(e.combo)), h('small', {}, 'HITS'));
         const victim = this.match.world.fighters[1 - e.by];
         s.comboDmg.textContent = `${victim.comboDamage} damage`;
         s.combo.classList.remove('pop');
@@ -82,17 +89,49 @@ export class Hud {
         s.combo.classList.add('pop', 'show');
         s.comboTimer = 90;
       }
-      if (e.type === 'hit' && e.counterHit) this.toast(e.by, 'Counter hit');
+      if (e.type === 'hit' && e.counterHit) this.toast(e.by, 'COUNTER', 'counter');
+      if (e.type === 'hit' && e.punish) this.toast(e.by, 'PUNISH', 'punish');
+      if (e.type === 'super') this.showCutin(e.by, e.moveId ?? '');
+      if (e.type === 'ko') this.koFlash();
       if (e.type === 'counter') this.toast(e.by, 'Countered');
       if (e.type === 'tech') this.toast(e.by, 'Throw escape');
       if (e.type === 'armor') this.toast(e.target ?? e.by, 'Armor');
       if (e.type === 'clash') this.toast(e.by, 'Clash');
+      if (e.type === 'move-start' && e.ex) this.toast(e.by, 'EX', 'ex');
+      if (e.type === 'move-start' && e.moveId?.endsWith('.shatter')) this.toast(e.by, 'SHATTER STRIKE', 'shatter');
+      if (e.type === 'max-mode') this.toast(e.by, 'MAX MODE', 'maxmode');
+      if (e.type === 'guard-cancel') this.toast(e.by, 'GUARD CANCEL', 'gc');
     }
   }
 
-  private toast(i: number, text: string): void {
+  /** KOF-style super cut-in: the screen darkens and the fighter's portrait slashes across with the move name. */
+  private showCutin(i: number, moveId: string): void {
+    const f = this.match.world.fighters[i];
+    const mv = [...f.def.specials, ...f.def.supers, ...f.climaxMoves].find((m) => m.id === moveId);
+    const climax = moveId.endsWith('_climax');
+    this.cutin.style.setProperty('--c', mv?.color ?? f.def.color);
+    this.cutin.dataset.side = String(i);
+    this.cutin.classList.toggle('climax', climax);
+    this.cutin.replaceChildren(
+      h('div.cutin-band', {}),
+      h('img.cutin-face', { src: assetUrl(f.def.portraitPath ?? ''), alt: '' }),
+      h('div.cutin-text', {}, h('p.cutin-name', {}, climax ? `${f.def.displayName} · CLIMAX` : f.def.displayName), h('p.cutin-move', {}, mv?.name ?? 'Super')),
+    );
+    this.cutin.classList.remove('show');
+    void this.cutin.offsetWidth;
+    this.cutin.classList.add('show');
+  }
+
+  private koFlash(): void {
+    this.flash.classList.remove('show');
+    void this.flash.offsetWidth;
+    this.flash.classList.add('show');
+  }
+
+  private toast(i: number, text: string, kind = ''): void {
     const t = this.sides[i].toast;
     t.textContent = text;
+    t.dataset.kind = kind;
     t.classList.remove('show');
     void t.offsetWidth;
     t.classList.add('show');
@@ -113,6 +152,10 @@ export class Hud {
       s.meter.style.setProperty('--fill', lvl >= 3 ? '1' : frac.toFixed(3));
       s.meter.parentElement!.parentElement!.dataset.level = String(lvl);
       s.meterLvl.textContent = String(lvl);
+      const meterBox = s.meter.parentElement!.parentElement!;
+      meterBox.classList.toggle('max', lvl >= 3);
+      meterBox.classList.toggle('maxmode', f.maxMode > 0);
+      if (f.maxMode > 0) meterBox.style.setProperty('--mm', (f.maxMode / MAX_MODE_FRAMES).toFixed(3));
       const need = m.cfg.roundsToWin;
       if (s.pips.childElementCount !== need) s.pips.replaceChildren(...Array.from({ length: need }, () => h('i')));
       Array.from(s.pips.children).forEach((p, k) => p.classList.toggle('won', k < m.wins[i]));
@@ -121,6 +164,7 @@ export class Hud {
         if (s.comboTimer <= 0) s.combo.classList.remove('show');
       }
     });
+    this.dim.classList.toggle('on', m.world.freeze > 0);
     if (!m.cfg.training) {
       const t = String(m.timerSeconds).padStart(2, '0');
       if (this.timer.textContent !== t) this.timer.textContent = t;
@@ -139,7 +183,7 @@ export class Hud {
       void this.announce.offsetWidth;
       this.announce.classList.add('show');
       this.announceTimer = a.frames;
-      this.onAnnounce();
+      this.onAnnounce(a);
     }
   }
 }

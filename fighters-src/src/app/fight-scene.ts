@@ -139,7 +139,9 @@ export class FightScene {
       this.effects.handle(ev, this.match.world.fighters);
       this.svc.audio.handle(ev);
       if (ev.type === 'hit') {
-        if (ev.heavy) this.cam.shake(0.12, 10);
+        if (ev.heavy) this.cam.shake(0.2, 14);
+        else if (ev.counterHit || ev.punish) this.cam.shake(0.1, 8);
+        else this.cam.shake(0.035, 4);
         if (ev.combo && ev.combo > this.stats.maxCombo[ev.by]) this.stats.maxCombo[ev.by] = ev.combo;
         this.stats.damage[ev.by] += ev.damage ?? 0;
       }
@@ -148,8 +150,16 @@ export class FightScene {
         this.cam.punch(1);
       }
       if (ev.type === 'move-start' && ev.moveId && !/\.(5|2|j|6|throw)/.test(ev.moveId.slice(ev.moveId.indexOf('.')))) this.stats.specials[ev.by]++;
-      if (ev.type === 'ko') this.cam.shake(0.25, 20);
+      if (ev.type === 'ko') {
+        this.cam.shake(0.35, 26);
+        this.cam.punch(0.8);
+      }
       if (ev.type === 'clash') this.cam.shake(0.08, 6);
+      if (ev.type === 'max-mode') {
+        this.cam.shake(0.12, 12);
+        this.cam.punch(0.6);
+      }
+      if (ev.type === 'super' && ev.climax) this.cam.shake(0.18, 30);
     }
     if (events.length) this.onEvents(events);
     if (this.match.phase !== this.lastPhase) {

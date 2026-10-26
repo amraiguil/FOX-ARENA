@@ -209,10 +209,16 @@ export class App {
       this.clearScreens();
       this.screen = 'fight';
       this.hud = new Hud(fs.match, { training: mode === 'training', versus: mode === 'versus', touch: this.touchEnabled() });
-      this.hud.onAnnounce = () => this.audio.play('announce');
+      this.hud.onAnnounce = (a) => {
+        if (!this.audio.announcer(a.text)) this.audio.play('announce');
+      };
       this.audio.setFighters([fs.setup.p1.id, fs.setup.p2.id]);
       this.audio.startAmbience();
       fs.onEvents = (ev) => {
+        for (const e of ev) {
+          if (e.type === 'max-mode') this.audio.announcer('MAX MODE');
+          if (e.type === 'super' && e.climax) this.audio.announcer('CLIMAX');
+        }
         this.hud?.onEvents(ev);
         for (const e of ev) if (e.type !== 'projectile-end' && e.type !== 'land' && e.type !== 'jump') this.eventLog.push(`${e.type}:${e.by}:${e.moveId ?? ''}`);
         if (this.eventLog.length > 400) this.eventLog.splice(0, this.eventLog.length - 400);

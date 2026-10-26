@@ -534,6 +534,7 @@ export const ANIMS: Record<string, AnimDef> = {
     ],
   },
   crouch: { keys: [{ at: 0, pose: 'stance' }, { at: 1, pose: 'crouch' }] },
+  dodge_roll: { keys: [{ at: 0, pose: 'stance' }, { at: 0.2, pose: merge(C, { spine: [35, 0, 0], head: [25, 0, 0] }) }, { at: 0.75, pose: merge(C, { spine: [35, 0, 0], head: [25, 0, 0] }) }, { at: 1, pose: 'stance' }] },
   jump_squat: { keys: [{ at: 0, pose: 'stance' }, { at: 1, pose: 'squat' }] },
   jump: { keys: [{ at: 0, pose: 'squat' }, { at: 0.3, pose: 'jump' }, { at: 1, pose: 'jump' }] },
   fall: { keys: [{ at: 0, pose: 'jump' }, { at: 1, pose: 'fall' }] },

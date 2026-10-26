@@ -65,6 +65,20 @@ export class AudioSystem {
     for (let i = 0; i < SFX_FILES.length; i += 8) await Promise.all(SFX_FILES.slice(i, i + 8).map(load));
   }
 
+  /**
+   * Announcer voice (ElevenLabs recordings). Returns false when there is no line for this call
+   * or it has not loaded, so the caller can fall back to the synthesized sting.
+   */
+  announcer(text: string): boolean {
+    const t = text.toUpperCase();
+    const name =
+      t === 'ROUND 1' ? 'ann_round1' : t === 'ROUND 2' ? 'ann_round2' : t === 'FINAL ROUND' ? 'ann_final' :
+      t === 'READY' ? 'ann_ready' : t === 'GO!' ? 'ann_go' : t === 'K.O.' || t === 'DOUBLE K.O.' ? 'ann_ko' :
+      t === 'TIME' ? 'ann_timeover' : t === 'PERFECT' ? 'ann_perfect' : t === 'MAX MODE' ? 'ann_maxmode' : t === 'CLIMAX' ? 'ann_climax' : null;
+    if (!name) return false;
+    return this.sample(name, 1.1);
+  }
+
   /** Which characters are fighting, so their own voices and specials are used. */
   setFighters(ids: [string, string]): void {
     this.fighters = ids;
@@ -239,6 +253,7 @@ export class AudioSystem {
     const by = ev.by;
     switch (ev.type) {
       case 'move-start': {
+        if (ev.ex) this.sample('super_flash', 0.45, 1.5);
         const special = ev.sfx === 'special' || ev.sfx === 'super';
         if (special && ev.moveId && this.sample(specialSample(ev.moveId), 1)) {
           this.voice(by, 'attack');
@@ -265,6 +280,16 @@ export class AudioSystem {
         break;
       case 'super':
         this.play('super');
+        // climax supers get a second, lower sting under the normal one
+        if (ev.climax && !this.sample('super_flash', 1, 0.7)) this.play('super');
+        break;
+      case 'max-mode':
+        if (!this.sample('super_flash', 0.9, 1.2)) this.play('super');
+        this.voice(by, 'attack', 0.8);
+        break;
+      case 'guard-cancel':
+        this.sample('dash', 0.8);
+        if (!this.sample('whoosh_heavy', 0.7)) this.play('light');
         break;
       case 'jump':
         this.play('jump');
@@ -388,7 +413,8 @@ const SAMPLE_FOR: Record<string, string> = {
 
 /** Recorded effect for a special move id such as "fox.neon_bolt" (variants share their base sound). */
 export function specialSample(moveId: string): string {
-  const [char, move] = moveId.split('.');
+  const [char, raw] = moveId.split('.');
+  const move = raw?.replace(/_climax$/, '');
   const alias: Record<string, string> = { 'nyx.air_feather': 'shadow_feather' };
   return `sp_${char}_${alias[moveId] ?? move}`;
 }

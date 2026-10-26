@@ -43,6 +43,25 @@ const TEX = {
       g.fillStyle = r;
       g.fillRect(0, s / 2 - 4, s, 8);
     }),
+  star: () =>
+    tex(128, (g, s) => {
+      // sharp 8-point impact starburst (KOF-style hit spark)
+      g.translate(s / 2, s / 2);
+      const pts = 16;
+      g.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2;
+        const r = i % 2 === 0 ? s * 0.48 : s * 0.13;
+        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.closePath();
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, s * 0.48);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.35, 'rgba(255,255,255,0.95)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.15)');
+      g.fillStyle = grad;
+      g.fill();
+    }),
   smoke: () =>
     tex(128, (g, s) => {
       for (let i = 0; i < 9; i++) {
@@ -130,7 +149,7 @@ interface Emitter {
   fighter: Fighter;
   frames: number;
   color: THREE.Color;
-  kind: 'aura' | 'trail' | 'heal';
+  kind: 'aura' | 'trail' | 'heal' | 'max';
 }
 
 /** All gameplay visual effects. Purely cosmetic: never affects the simulation. */
@@ -233,10 +252,16 @@ export class Effects {
     switch (ev.type) {
       case 'hit': {
         const heavy = !!ev.heavy;
-        const c = ev.counterHit ? new THREE.Color('#ff5a3a') : color.clone().lerp(new THREE.Color('#fff6d0'), 0.5);
-        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.12, size: heavy ? 1.6 : 0.9, size1: heavy ? 2.2 : 1.2 });
-        this.emit({ tex: 'ring', pos, color: c, life: heavy ? 0.3 : 0.2, size: 0.2, size1: heavy ? 2.4 : 1.3 });
-        this.burst(pos, c, heavy ? 22 : 12, heavy ? 9 : 6, heavy ? 0.6 : 0.4);
+        const hot = ev.counterHit || ev.punish;
+        const c = hot ? new THREE.Color('#ff5a3a') : color.clone().lerp(new THREE.Color('#fff6d0'), 0.35);
+        const k = heavy ? 1 : 0.6;
+        // white core flash, then a coloured starburst that spins open, then streaks flying out
+        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.1, size: 1.8 * k, size1: 2.6 * k });
+        this.emit({ tex: 'star', pos, color: '#ffffff', life: 0.12, size: 1.2 * k, size1: 2.4 * k, spin: (Math.random() - 0.5) * 6 });
+        this.emit({ tex: 'star', pos: pos.clone().setZ(0.34), color: c, life: heavy ? 0.24 : 0.16, size: 1.6 * k, size1: 3.4 * k, spin: (Math.random() - 0.5) * 4, opacity: 0.9 });
+        this.emit({ tex: 'ring', pos, color: c, life: heavy ? 0.3 : 0.2, size: 0.2, size1: heavy ? 3 : 1.5 });
+        this.burst(pos, c, heavy ? 26 : 12, heavy ? 12 : 7, heavy ? 0.75 : 0.45, heavy ? 0.4 : 0.3);
+        if (ev.counterHit) this.emit({ tex: 'ring', pos, color: '#ffd35a', life: 0.4, size: 0.5, size1: 4.2 });
         break;
       }
       case 'block':
@@ -283,14 +308,37 @@ export class Effects {
         this.emitters.push({ fighter: fighters[ev.by], frames: 70, color, kind: 'aura' });
         this.emit({ tex: 'ring', pos: new THREE.Vector3(fighters[ev.by].x, 1, 0.3), color, life: 0.6, size: 0.5, size1: 5 });
         break;
+      case 'max-mode': {
+        const f = fighters[ev.by];
+        this.emitters = this.emitters.filter((e) => !(e.kind === 'max' && e.fighter === f));
+        this.emitters.push({ fighter: f, frames: 1e6, color: new THREE.Color('#ffc23a'), kind: 'max' });
+        const c = new THREE.Vector3(f.x, 1, 0.3);
+        this.emit({ tex: 'glow', pos: c, color: '#fff2c0', life: 0.35, size: 2, size1: 5 });
+        this.emit({ tex: 'ring', pos: c, color: '#ffc23a', life: 0.6, size: 0.5, size1: 6 });
+        this.emit({ tex: 'ring', pos: c, color: '#ff5a3a', life: 0.8, size: 0.3, size1: 8 });
+        this.burst(c, '#ffd36a', 30, 9, 0.5, 0.5);
+        break;
+      }
+      case 'guard-cancel':
+        this.emit({ tex: 'ring', pos: new THREE.Vector3(ev.x, 1, 0.3), color: '#eaf2ff', life: 0.3, size: 0.4, size1: 2.6 });
+        this.burst(new THREE.Vector3(ev.x, 1, 0.3), '#eaf2ff', 14, 6, 0.4, 0.3);
+        break;
       case 'move-start':
+        if (ev.ex) {
+          const f = fighters[ev.by];
+          this.emit({ tex: 'star', pos: new THREE.Vector3(f.x, f.y + 1.1, 0.4), color: '#4fd8ff', life: 0.25, size: 1, size1: 3.2, spin: 3 });
+          this.emitters.push({ fighter: f, frames: 24, color: new THREE.Color('#4fd8ff'), kind: 'aura' });
+        }
         if (ev.vfx === 'trail' || ev.vfx === 'arc' || ev.vfx === 'kitsune' || ev.vfx === 'moon') this.emitters.push({ fighter: fighters[ev.by], frames: 26, color, kind: 'trail' });
         if (ev.vfx === 'aura' || ev.vfx === 'charge' || ev.vfx === 'wind' || ev.vfx === 'sparks') this.emitters.push({ fighter: fighters[ev.by], frames: 14, color, kind: 'aura' });
         if (ev.vfx === 'afterimage') this.burst(new THREE.Vector3(fighters[ev.by].x, 1, 0.2), color, 12, 3, 0.5, 0.4);
         break;
       case 'ko':
-        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.5, size: 3, size1: 6 });
-        this.emit({ tex: 'ring', pos, color: '#ffcf6a', life: 0.7, size: 0.5, size1: 7 });
+        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.6, size: 3, size1: 8 });
+        this.emit({ tex: 'star', pos, color: '#ffffff', life: 0.5, size: 2, size1: 7, spin: 1.5 });
+        this.emit({ tex: 'ring', pos, color: '#ffcf6a', life: 0.8, size: 0.5, size1: 9 });
+        this.emit({ tex: 'ring', pos, color: color, life: 1, size: 0.5, size1: 12 });
+        this.burst(pos, '#ffffff', 40, 14, 0.9, 0.7);
         break;
       default:
         break;
@@ -459,6 +507,10 @@ export class Effects {
           this.emit({ tex: 'glow', pos: new THREE.Vector3(f.x + (Math.random() - 0.5) * 0.8, f.y + Math.random() * h, (Math.random() - 0.5) * 0.6), vel: new THREE.Vector3(0, 1.5 + Math.random(), 0), color: e.color, life: 0.5, size: 0.35, size1: 0.05 });
       } else if (e.kind === 'trail') {
         this.emit({ tex: 'glow', pos: new THREE.Vector3(f.x, f.y + h * (0.3 + Math.random() * 0.5), 0.1), color: e.color, life: 0.35, size: 0.7, size1: 0.1, opacity: 0.6 });
+      } else if (e.kind === 'max') {
+        if (f.maxMode <= 0) { e.frames = 0; continue; }
+        // flickering gold flames rising off the fighter for the whole of MAX Mode
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(f.x + (Math.random() - 0.5) * 0.9, f.y + Math.random() * h * 0.9, (Math.random() - 0.5) * 0.5), vel: new THREE.Vector3(0, 2 + Math.random() * 1.5, 0), color: Math.random() < 0.3 ? '#ff5a3a' : e.color, life: 0.5, size: 0.62, size1: 0.06, opacity: 0.9 });
       } else if (e.kind === 'heal') {
         if (Math.random() < 0.5)
           this.emit({ tex: 'cross', pos: new THREE.Vector3(f.x + (Math.random() - 0.5) * 0.8, f.y + Math.random() * h, 0.4), vel: new THREE.Vector3(0, 1.2, 0), color: e.color, life: 0.8, size: 0.2, size1: 0.12 });

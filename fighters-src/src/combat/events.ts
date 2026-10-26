@@ -20,7 +20,9 @@ export type GameEventType =
   | 'knockdown'
   | 'getup'
   | 'ko'
-  | 'trap-set';
+  | 'trap-set'
+  | 'max-mode'
+  | 'guard-cancel';
 
 export interface GameEvent {
   type: GameEventType;
@@ -34,6 +36,12 @@ export interface GameEvent {
   damage?: number;
   combo?: number;
   counterHit?: boolean;
+  /** hit landed while the victim was recovering from a missed/blocked move */
+  punish?: boolean;
+  /** EX version of a special (two-button input) */
+  ex?: boolean;
+  /** 3-bar climax super */
+  climax?: boolean;
   heavy?: boolean;
   color?: string;
   vfx?: string;
