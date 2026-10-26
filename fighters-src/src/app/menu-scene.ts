@@ -110,7 +110,7 @@ export class MenuScene {
             const metal = ['fox', 'nyx', 'null', 'bastion'].includes(id) ? 0.3 : 0.06;
             model.traverse((o) => {
               const mesh = o as THREE.Mesh;
-              if (mesh.isMesh) mesh.material = new THREE.MeshStandardMaterial({ map, metalness: metal, roughness: 0.65 });
+              if (mesh.isMesh) mesh.material = new THREE.MeshStandardMaterial({ map, metalness: metal, roughness: 0.65, transparent: id !== 'fox' });
             });
             const raw = new THREE.Box3().setFromObject(model);
             const height = HUB_HEIGHT * (id === 'fox' ? 1.1 : 1);
@@ -284,16 +284,18 @@ export class MenuScene {
     const aspect = this.camera.aspect;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const phone = aspect < 0.8;
-    // the fighters keep the same (large) size on both screens; in the menu the row only slides
-    // down so the mode carousel sits above their heads
+    // first page: the whole line-up, large. Menu: the others step away and FOX stands alone,
+    // centre stage and bigger, between the menu column and the news column
     const share = 0.94;
-    const tall = phone ? 0.3 : 0.62;
-    const feetY = phone ? -0.7 - 0.26 * k : -0.62 - 0.38 * k;
-    // on a phone the row stays big and its outer fighters run off the screen edges
-    const dHeight = (HUB_HEIGHT * 1.1) / (2 * tanHalf * tall);
-    const d = phone ? dHeight : Math.max((this.rowHalf + 0.1) / (share * tanHalf * aspect), dHeight);
+    const tallA = phone ? 0.3 : 0.62;
+    const dA = phone ? (HUB_HEIGHT * 1.1) / (2 * tanHalf * tallA) : Math.max((this.rowHalf + 0.1) / (share * tanHalf * aspect), (HUB_HEIGHT * 1.1) / (2 * tanHalf * tallA));
+    const feetA = phone ? -0.7 : -0.62;
+    const dB = (HUB_HEIGHT * 1.1) / (2 * tanHalf * (phone ? 0.5 : 0.78));
+    const feetB = phone ? -0.62 : -0.97;
+    const d = dA + (dB - dA) * k;
+    const feetY = feetA + (feetB - feetA) * k;
     const cy = -feetY * d * tanHalf;
-    this.camera.position.set(this.pointer * 0.12, cy, d);
+    this.camera.position.set(this.pointer * 0.12 * (1 - k * 0.5), cy, d);
     this.camera.lookAt(0, cy, 0);
     // slow zoom and drift across the artwork so the world feels alive
     // first page: the key art; menu: the FOX world
@@ -314,8 +316,25 @@ export class MenuScene {
       r.rotation.y = -0.1 + Math.sin(this.time * 0.5 + m.phase) * 0.07 + this.pointer * 0.1 + (m.x < -0.2 ? 0.08 : m.x > 0.2 ? -0.08 : 0);
       const breathe = 1 + Math.sin(this.time * 1.6 + m.phase) * 0.008;
       r.scale.set(1, breathe, 1);
+      // in the menu everyone but FOX fades out of the scene
+      if (LINEUP[i] !== 'fox') {
+        const fade = Math.max(0, 1 - k * 1.8);
+        r.visible = fade > 0.01;
+        r.traverse((o) => {
+          const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if (mat && 'opacity' in mat) {
+            mat.opacity = fade;
+            mat.depthWrite = fade > 0.99;
+          }
+        });
+      } else {
+        r.rotation.y = r.rotation.y * (1 - k) + k * (Math.sin(this.time * 0.4) * 0.12 + this.pointer * 0.25);
+      }
       const sh = this.lineupGroup.getObjectByName(`shadow-${LINEUP[i]}`);
-      if (sh) sh.position.set(m.x, 0.01, r.position.z);
+      if (sh) {
+        sh.position.set(m.x, 0.01, r.position.z);
+        sh.visible = r.visible;
+      }
     });
     this.renderer.render(this.scene, this.camera);
   }
