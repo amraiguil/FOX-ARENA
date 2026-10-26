@@ -96,8 +96,9 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .press-start { justify-self: center; align-self: center; font: italic 800 clamp(1.2rem, 2.4vw, 1.8rem)/1 var(--display); font-stretch: 140%; color: var(--lime); padding: 14px 30px; animation: breathe 1.8s ease-in-out infinite; }
 .press-start:focus-visible { outline: none; }
 @keyframes breathe { 50% { opacity: 0.35; } }
-.title-screen[data-stage='attract'] { background: radial-gradient(ellipse at 50% 55%, transparent 0, color-mix(in srgb, var(--night) 60%, transparent) 75%); }
-.title-screen[data-stage='attract'] .title-brand { justify-self: center; text-align: center; align-self: end; }
+.title-screen[data-stage='attract'] { background: linear-gradient(180deg, color-mix(in srgb, var(--night) 70%, transparent) 0, transparent 34%, transparent 70%, color-mix(in srgb, var(--night) 80%, transparent) 100%); }
+.title-screen[data-stage='attract'] .title-brand { justify-self: center; text-align: center; align-self: start; }
+.title-screen[data-stage='attract'] .press-start { align-self: end; margin-bottom: 0; text-shadow: 0 2px 18px color-mix(in srgb, var(--night) 90%, transparent); }
 .title-screen[data-stage='attract'] .logo { align-items: center; }
 .title-screen[data-stage='attract'] .menu { display: none; }
 .title-screen[data-stage='menu'] .press-start { display: none; }
@@ -423,3 +424,6 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .cutin.climax .cutin-name { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .meter.maxmode .meter-track .mm { animation: none; } }
 .cmd-note { font-size: 0.75em; opacity: 0.75; margin: 0 0.4em; align-self: center; }
+@media (max-aspect-ratio: 4/5) {
+  .title-screen[data-stage='menu'] { background: linear-gradient(180deg, color-mix(in srgb, var(--night) 82%, transparent) 0, color-mix(in srgb, var(--night) 70%, transparent) 62%, transparent 78%, color-mix(in srgb, var(--night) 60%, transparent) 100%); }
+}
