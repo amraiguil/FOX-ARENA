@@ -65,8 +65,8 @@ export class App {
     this.audio.setVolume(this.settings.sfxVolume);
     this.audio.musicVolume = this.settings.musicVolume;
     const unlock = () => {
+      // no music on the menus: it only plays during fights
       this.audio.unlock();
-      if (this.settings.musicVolume > 0) this.audio.startMusic();
     };
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
@@ -215,6 +215,7 @@ export class App {
       };
       this.audio.setFighters([fs.setup.p1.id, fs.setup.p2.id]);
       this.audio.startAmbience();
+      if (this.settings.musicVolume > 0) this.audio.startMusic();
       fs.onEvents = (ev) => {
         for (const e of ev) {
           if (e.type === 'max-mode') this.audio.announcer('MAX MODE');
@@ -243,6 +244,7 @@ export class App {
   private endFight(): void {
     if (!this.fight) return;
     this.audio.stopAmbience();
+    this.audio.stopMusic();
     this.fight.dispose();
     this.fight = null;
     this.hud = null;
