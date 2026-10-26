@@ -50,11 +50,12 @@ export class MenuScene {
   private lineup: (LineupMember | null)[] = LINEUP.map(() => null);
   private lineupGroup = new THREE.Group();
   private lineupLights = new THREE.Group();
+  /** menu backdrop (FOX world) and first-page backdrop (key art) */
   private backdrop: THREE.Texture | null = null;
+  private keyArt: THREE.Texture | null = null;
   private lineupLoading = false;
   private rowHalf = 3.6;
   private pointer = 0;
-  private baseRepeat = new THREE.Vector2(1, 1);
 
   constructor(
     private readonly renderer: Renderer,
@@ -85,6 +86,14 @@ export class MenuScene {
         this.fitBackdrop();
       })
       .catch((e) => console.warn('title backdrop', e));
+    this.loader
+      .texture('assets/ui/fox-keyart.webp')
+      .then((t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        this.keyArt = t;
+        this.fitBackdrop();
+      })
+      .catch((e) => console.warn('key art', e));
     for (let i = 0; i < LINEUP.length; i += 2) {
       await Promise.all(
         LINEUP.slice(i, i + 2).map(async (id, k) => {
@@ -170,16 +179,18 @@ export class MenuScene {
 
   /** Cover-fit the backdrop image to the viewport (like CSS background-size: cover). */
   private fitBackdrop(): void {
-    const t = this.backdrop;
-    const img = t?.image as { width: number; height: number } | undefined;
-    if (!t || !img?.width) return;
-    const imgAspect = img.width / img.height;
-    const aspect = this.camera.aspect;
-    t.matrixAutoUpdate = true;
-    if (aspect > imgAspect) this.baseRepeat.set(1, imgAspect / aspect);
-    else this.baseRepeat.set(aspect / imgAspect, 1);
-    t.repeat.copy(this.baseRepeat);
-    t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2);
+    for (const t of [this.backdrop, this.keyArt]) {
+      const img = t?.image as { width: number; height: number } | undefined;
+      if (!t || !img?.width) continue;
+      const imgAspect = img.width / img.height;
+      const aspect = this.camera.aspect;
+      t.matrixAutoUpdate = true;
+      const base = (t.userData.base ??= new THREE.Vector2()) as THREE.Vector2;
+      if (aspect > imgAspect) base.set(1, imgAspect / aspect);
+      else base.set(aspect / imgAspect, 1);
+      t.repeat.copy(base);
+      t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2);
+    }
   }
 
   async setArena(def: ArenaDef = getArena('robinhood_castle')): Promise<void> {
@@ -285,10 +296,13 @@ export class MenuScene {
     this.camera.position.set(this.pointer * 0.12, cy, d);
     this.camera.lookAt(0, cy, 0);
     // slow zoom and drift across the artwork so the world feels alive
-    const t = this.backdrop;
-    if (t) {
+    // first page: the key art; menu: the FOX world
+    const t = stage === 'menu' ? this.backdrop : (this.keyArt ?? this.backdrop);
+    this.scene.background = t;
+    const base = t?.userData.base as THREE.Vector2 | undefined;
+    if (t && base) {
       const zoom = 0.96 + Math.sin(this.time * 0.07) * 0.015;
-      t.repeat.set(this.baseRepeat.x * zoom, this.baseRepeat.y * zoom);
+      t.repeat.set(base.x * zoom, base.y * zoom);
       const slack = 1 - t.repeat.x;
       t.offset.set(slack / 2 + Math.sin(this.time * 0.05) * slack * 0.35 + this.pointer * slack * 0.1, (1 - t.repeat.y) / 2);
     }
