@@ -496,3 +496,6 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .title-screen[data-stage='menu'] .title-foot { display: none; }
 .title-screen .mode-card .menu-hint { font-size: 0.82rem; line-height: 1.25; }
 @media (max-aspect-ratio: 4/5) { .title-screen[data-stage='menu'] .carousel { margin-top: 3vh; } }
+/* keep the first-page text readable over the bright daytime castle */
+.title-screen[data-stage='attract'] .tagline { color: var(--moon); text-shadow: 0 1px 2px var(--night), 0 0 14px var(--night), 0 0 26px var(--night); }
+.title-screen[data-stage='attract'] .press-start { background: color-mix(in srgb, var(--night) 70%, transparent); clip-path: var(--plate); padding: 12px 34px; }
