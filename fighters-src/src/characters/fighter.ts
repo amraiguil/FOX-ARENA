@@ -14,6 +14,7 @@ import {
   type ProjectileSpec,
 } from '../combat/types';
 import { isLegalTransition, type FState } from './fighter-state';
+import { buildClimax, buildRoll, buildShatter, CLIMAX_COST, EX_COST, GUARD_CANCEL_COST, MAX_MODE_COST, MAX_MODE_FRAMES, SHATTER_COST } from '../data/moves/universal';
 
 export interface ActiveMove {
   data: MoveData;
@@ -30,6 +31,10 @@ export interface ActiveMove {
   grabChecked: boolean;
   healed: boolean;
   teleported: boolean;
+  /** EX version (two-button special) */
+  ex?: boolean;
+  /** started by the Rush auto-combo */
+  rushStep?: number;
 }
 
 /** Everything a hit needs to know (from a strike, projectile or grab). */
@@ -132,7 +137,15 @@ export class Fighter {
   autoBlock: 'none' | 'all' | 'random' = 'none';
   /** set for super flash rendering */
   superFlash = 0;
+  /** frames of MAX Mode left (KOF-style powered-up state) */
+  maxMode = 0;
   private stats;
+  /** shared KOF-style system moves, built from this fighter's own data */
+  readonly shatterMove: MoveData;
+  readonly rollMove: MoveData;
+  readonly rollBackMove: MoveData;
+  readonly climaxMoves: MoveData[];
+  private rushList: MoveData[] | null = null;
 
   constructor(def: CharacterDef, index: 0 | 1) {
     this.def = def;
@@ -140,6 +153,15 @@ export class Fighter {
     this.stats = def.stats;
     this.maxHealth = def.stats.health;
     this.health = this.maxHealth;
+    this.shatterMove = buildShatter(def);
+    this.rollMove = buildRoll(def, false);
+    this.rollBackMove = buildRoll(def, true);
+    this.climaxMoves = def.supers.map((m) => buildClimax(def, m));
+  }
+
+  /** outgoing damage multiplier: MAX Mode +10%, EX specials +30% */
+  powerMul(): number {
+    return (this.maxMode > 0 ? 1.1 : 1) * (this.move?.ex ? 1.3 : 1);
   }
 
   /* ------------------------------------------------------------------ state */
@@ -171,6 +193,7 @@ export class Fighter {
     this.throwPartner = null;
     this.hitFlash = 0;
     this.superFlash = 0;
+    this.maxMode = 0;
     this.input.reset();
     if (!keepMeter) this.meter.reset();
   }
@@ -285,6 +308,7 @@ export class Fighter {
       this.extraBuffer = Math.min(24, this.extraBuffer + 1);
       return;
     }
+    if (this.maxMode > 0) this.maxMode--;
     this.stateFrame++;
     if (this.comboHits > 0 && (this.state === 'hitstun' || this.state === 'launched')) this.comboFrames++;
 
@@ -318,6 +342,7 @@ export class Fighter {
         this.updateAttack(ctx, opp);
         break;
       case 'blockstun':
+        if (this.tryGuardCancel(ctx, opp)) break;
         this.blockstun--;
         if (this.blockstun <= 0) {
           if (this.airborne) this.setState('air');
@@ -471,7 +496,7 @@ export class Fighter {
 
   /** All moves this fighter can use (for lookups) */
   allMoves(): MoveData[] {
-    return [...this.def.normals, ...this.def.specials, ...this.def.supers, this.def.throwMove];
+    return [...this.def.normals, ...this.def.specials, ...this.def.supers, this.def.throwMove, this.shatterMove, this.rollMove, this.rollBackMove, ...this.climaxMoves];
   }
 
   findMove(id: string): MoveData | undefined {
@@ -486,13 +511,101 @@ export class Fighter {
   private tryActions(ctx: FighterContext, opp: Fighter, inAir: boolean, cancelFrom?: ActiveMove): boolean {
     const allowSuper = !cancelFrom || !!cancelFrom.data.cancels.super;
     const allowSpecial = !cancelFrom || !!cancelFrom.data.cancels.special;
+    if (allowSuper && this.tryClimax(ctx, opp, inAir)) return true;
     if (allowSuper && this.trySpecialList(ctx, opp, this.def.supers, inAir)) return true;
-    if (allowSpecial && this.trySpecialList(ctx, opp, this.def.specials, inAir)) return true;
+    if (allowSpecial && this.trySpecialList(ctx, opp, this.def.specials, inAir, true)) return true;
+    if (!inAir && this.trySystem(ctx, opp, cancelFrom)) return true;
     if (!cancelFrom && !inAir && this.tryThrow(ctx, opp)) return true;
     return this.tryNormal(ctx, opp, inAir, cancelFrom);
   }
 
-  private trySpecialList(ctx: FighterContext, opp: Fighter, list: MoveData[], inAir: boolean): boolean {
+  /** Climax super: the super's motion with two buttons of its group, 3 bars. */
+  private tryClimax(ctx: FighterContext, opp: Fighter, inAir: boolean): boolean {
+    if (!ctx.infiniteMeter && !this.meter.canSpend(CLIMAX_COST)) return false;
+    for (const m of this.climaxMoves) {
+      if (inAir && !(m.air || m.anywhere)) continue;
+      if (!inAir && m.air && !m.anywhere) continue;
+      const group = m.button === 'K' || m.button === 'KK' ? 'K' : 'P';
+      if (!this.input.twoOf(group, this.buffer())) continue;
+      const btn = this.input.pressedInGroup(group, this.buffer());
+      if (!btn) continue;
+      if (!this.input.hasMotion(m.motion, this.facing, Math.max(0, this.input.freshPress(btn, this.buffer())))) continue;
+      this.input.consumeAll();
+      return this.startMove(ctx, m, 2, opp);
+    }
+    return false;
+  }
+
+  /** KOF-style system actions: MAX Mode (MP+MK), Shatter Strike (HP+HK), dodge roll (LK+MK). */
+  private trySystem(ctx: FighterContext, opp: Fighter, cancelFrom?: ActiveMove): boolean {
+    const B = this.buffer();
+    if (this.maxMode <= 0 && this.input.pair('MP', 'MK', B) && (!cancelFrom || cancelFrom.data.category === 'normal')) {
+      if (ctx.infiniteMeter || this.meter.spend(MAX_MODE_COST)) {
+        this.input.consumeAll();
+        this.maxMode = MAX_MODE_FRAMES;
+        this.superFlash = 20;
+        ctx.startSuperFreeze(this, 20);
+        ctx.emit({ type: 'max-mode', by: this.index, x: this.x, y: this.y + 1, color: this.def.color });
+        if (cancelFrom) this.toNeutral();
+        return true;
+      }
+    }
+    if (cancelFrom) return false;
+    if (this.input.pair('HP', 'HK', B) && (ctx.infiniteMeter || this.meter.canSpend(SHATTER_COST))) {
+      this.input.consumeAll();
+      return this.startMove(ctx, this.shatterMove, 2, opp);
+    }
+    if (this.input.pair('LK', 'MK', B)) {
+      this.input.consumeAll();
+      return this.startMove(ctx, this.holdingBack() ? this.rollBackMove : this.rollMove, 0, opp);
+    }
+    return false;
+  }
+
+  private holdingBack(): boolean {
+    const n = this.numpad;
+    return n === 4 || n === 1 || n === 7;
+  }
+
+  /** Guard cancel while blocking: Shatter Strike (HP+HK) or a guard-cancel roll (LK+MK, 1 bar). */
+  private tryGuardCancel(ctx: FighterContext, opp: Fighter): boolean {
+    if (this.airborne) return false;
+    const B = this.buffer();
+    const shatter = this.input.pair('HP', 'HK', B);
+    const roll = !shatter && this.input.pair('LK', 'MK', B);
+    if (!shatter && !roll) return false;
+    const cost = shatter ? SHATTER_COST : GUARD_CANCEL_COST;
+    if (!ctx.infiniteMeter && !this.meter.canSpend(cost)) return false;
+    this.input.consumeAll();
+    if (roll && !ctx.infiniteMeter) this.meter.spend(GUARD_CANCEL_COST);
+    this.blockstun = 0;
+    ctx.emit({ type: 'guard-cancel', by: this.index, x: this.x, y: 1, color: this.def.color });
+    return this.startMove(ctx, shatter ? this.shatterMove : this.holdingBack() ? this.rollBackMove : this.rollMove, shatter ? 2 : 0, opp);
+  }
+
+  /** KOF XV-style Rush: light punch repeatedly runs LP > MP > HP > a special > the super (with meter). */
+  private rushChain(): MoveData[] {
+    if (this.rushList) return this.rushList;
+    const n = (k: string) => this.def.normals.find((m) => m.id.endsWith(`.${k}`));
+    const ground = this.def.specials.filter((m) => !m.hidden && !m.air && m.meterCost === 0);
+    const special = ground.find((m) => m.category === 'advancing') ?? ground.find((m) => m.category === 'projectile') ?? ground[0];
+    const sup = this.def.supers.find((m) => !m.air);
+    this.rushList = [n('5LP'), n('5MP'), n('5HP'), special, sup].filter((m): m is MoveData => !!m);
+    return this.rushList;
+  }
+
+  private tryRush(ctx: FighterContext, opp: Fighter, mv: ActiveMove): boolean {
+    const step = mv.rushStep ?? 0;
+    if (step <= 0 || this.airborne) return false;
+    if (this.input.freshPress('LP', this.buffer()) < 0) return false;
+    const next = this.rushChain()[step];
+    if (!next) return false;
+    if (next.meterCost > 0 && !ctx.infiniteMeter && !this.meter.canSpend(next.meterCost)) return false;
+    this.input.consume('LP');
+    return this.startMove(ctx, next, next.category === 'normal' ? 0 : 1, opp, false, step + 1);
+  }
+
+  private trySpecialList(ctx: FighterContext, opp: Fighter, list: MoveData[], inAir: boolean, allowEx = false): boolean {
     for (const m of list) {
       if (m.hidden) continue;
       if (inAir && !(m.air || m.anywhere)) continue;
@@ -502,10 +615,16 @@ export class Fighter {
       const pressAgo = this.input.freshPress(btn, this.buffer());
       if (!this.input.hasMotion(m.motion, this.facing, Math.max(0, pressAgo))) continue;
       if (!ctx.infiniteMeter && !this.meter.canSpend(m.meterCost)) continue;
-      const strength = (btn === 'HP' || btn === 'HK' ? 2 : btn === 'MP' || btn === 'MK' ? 1 : 0) as 0 | 1 | 2;
+      // EX special: the same motion with two buttons of its group, half a bar (free in MAX Mode)
+      const group = m.button === 'P' || m.button === 'K' ? m.button : null;
+      const freeEx = ctx.infiniteMeter || this.maxMode > 0;
+      const ex = allowEx && !!group && this.input.twoOf(group, this.buffer()) && (freeEx || this.meter.canSpend(EX_COST + m.meterCost));
+      const strength = (ex || btn === 'HP' || btn === 'HK' ? 2 : btn === 'MP' || btn === 'MK' ? 1 : 0) as 0 | 1 | 2;
       this.input.consume(btn);
-      if (m.button === 'PP' || m.button === 'KK' || m.button === 'THROW') this.input.consumeAll();
-      return this.startMove(ctx, m, strength, opp);
+      if (ex || m.button === 'PP' || m.button === 'KK' || m.button === 'THROW') this.input.consumeAll();
+      const ok = this.startMove(ctx, m, strength, opp, ex);
+      if (ok && ex && !freeEx) this.meter.spend(EX_COST);
+      return ok;
     }
     return false;
   }
@@ -538,13 +657,14 @@ export class Fighter {
       }
       if (inAir && !cancelFrom && this.airAttacksUsed > 0) continue;
       this.input.consume(b);
-      return this.startMove(ctx, m, 0, opp);
+      // a standing light punch from neutral starts the Rush auto-combo
+      return this.startMove(ctx, m, 0, opp, false, !cancelFrom && !inAir && m.id.endsWith('.5LP') ? 1 : 0);
     }
     return false;
   }
 
   /** Validate and begin a move. Meter is spent exactly once here. */
-  startMove(ctx: FighterContext, m: MoveData, strength: 0 | 1 | 2, opp: Fighter): boolean {
+  startMove(ctx: FighterContext, m: MoveData, strength: 0 | 1 | 2, opp: Fighter, ex = false, rushStep = 0): boolean {
     if (m.meterCost > 0 && !ctx.infiniteMeter) {
       if (!this.meter.spend(m.meterCost)) return false;
     }
@@ -570,13 +690,16 @@ export class Fighter {
       grabChecked: false,
       healed: false,
       teleported: false,
+      ex,
+      rushStep,
     };
     this.meter.gain(m.meterGain * METER_RULES.whiffFraction);
-    ctx.emit({ type: 'move-start', by: this.index, x: this.x, y: this.y, moveId: m.id, sfx: m.sfx, vfx: m.vfx, color: m.color });
+    ctx.emit({ type: 'move-start', by: this.index, x: this.x, y: this.y, moveId: m.id, sfx: m.sfx, vfx: m.vfx, color: m.color, ex: ex || undefined });
     if (m.category === 'super') {
-      this.superFlash = 45;
-      ctx.startSuperFreeze(this, 45);
-      ctx.emit({ type: 'super', by: this.index, x: this.x, y: this.y + 1, moveId: m.id, color: m.color ?? this.def.color });
+      const climax = m.id.endsWith('_climax');
+      this.superFlash = climax ? 70 : 45;
+      ctx.startSuperFreeze(this, climax ? 70 : 45);
+      ctx.emit({ type: 'super', by: this.index, x: this.x, y: this.y + 1, moveId: m.id, color: m.color ?? this.def.color, climax: climax || undefined });
     }
     return true;
   }
@@ -659,6 +782,7 @@ export class Fighter {
           this.stateFrame = PREJUMP_FRAMES - 2;
           return;
         }
+        if (this.tryRush(ctx, opp, mv)) return;
         if (this.tryActions(ctx, opp, this.airborne, mv)) return;
       }
     }
@@ -875,6 +999,7 @@ export class Fighter {
       this.juggle = 0;
     }
     const counterHit = this.state === 'attack' && this.movePhase() !== 'recovery' && !inCombo;
+    const punish = this.state === 'attack' && this.movePhase() === 'recovery' && !inCombo;
     this.lastHitWasCounter = counterHit;
     const dmg = computeHitDamage({
       base: info.damage,
@@ -905,6 +1030,7 @@ export class Fighter {
       damage: dmg,
       combo: this.comboHits,
       counterHit,
+      punish,
       heavy: info.hitstop >= 12 || info.category === 'super',
       moveId: info.moveId,
       color: info.color,

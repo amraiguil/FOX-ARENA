@@ -21,7 +21,7 @@ export interface Announcement {
   text: string;
   sub?: string;
   frames: number;
-  kind: 'round' | 'fight' | 'ko' | 'time' | 'winner' | 'draw' | 'perfect' | 'info';
+  kind: 'round' | 'ready' | 'fight' | 'ko' | 'time' | 'winner' | 'draw' | 'perfect' | 'info';
 }
 
 export interface RoundResult {
@@ -76,7 +76,8 @@ export class MatchManager {
       this.goFight();
     } else {
       const final = this.wins[0] === this.cfg.roundsToWin - 1 && this.wins[1] === this.cfg.roundsToWin - 1;
-      this.announce({ text: final ? 'FINAL ROUND' : `ROUND ${this.round}`, frames: 70, kind: 'round' });
+      this.announce({ text: final ? 'FINAL ROUND' : `ROUND ${this.round}`, frames: 62, kind: 'round' });
+      this.announce({ text: 'READY', frames: 44, kind: 'ready' });
     }
   }
 
@@ -87,7 +88,7 @@ export class MatchManager {
       f.state = 'intro';
       f.setState('idle');
     }
-    if (!this.cfg.training) this.announce({ text: 'FIGHT!', frames: 40, kind: 'fight' });
+    if (!this.cfg.training) this.announce({ text: 'GO!', frames: 40, kind: 'fight' });
   }
 
   /** Restart the whole match with the same characters (rematch). */
@@ -119,7 +120,7 @@ export class MatchManager {
         if (a.health <= 0 || b.health <= 0) {
           this.phase = 'ko';
           this.phaseFrame = 0;
-          this.slowmo = 0.35;
+          this.slowmo = 0.22;
           this.announce({ text: 'K.O.', frames: 90, kind: 'ko' });
         } else if (this.timerFrames <= 0) {
           this.phase = 'timeover';
@@ -130,7 +131,8 @@ export class MatchManager {
       }
       case 'ko':
       case 'timeover': {
-        if (this.phaseFrame === 45) this.slowmo = 1;
+        if (this.phaseFrame === 30) this.slowmo = 0.45;
+        if (this.phaseFrame === 60) this.slowmo = 1;
         const ev = this.world.step([0, 0]);
         if (!this.roundDecided && this.phaseFrame >= 50) this.decideRound();
         if (this.phaseFrame === 70) this.poseWinner();

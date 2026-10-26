@@ -75,6 +75,7 @@ export class CombatSystem implements FighterContext {
     const x = baseX + spec.offset.x * owner.facing;
     const y = (spec.spawnAtOpponent ? 0 : owner.y) + spec.offset.y;
     const p = new Projectile(owner.index, spec, x, y, owner.facing, strength, owner.move?.data.id ?? 'projectile', speedMul);
+    p.powerMul = owner.powerMul();
     this.projectiles.push(p);
     this.emit({ type: spec.trap ? 'trap-set' : 'projectile-spawn', by: owner.index, x, y, moveId: p.moveId, color: spec.color, vfx: spec.visual });
   }
@@ -144,7 +145,7 @@ export class CombatSystem implements FighterContext {
       knockdown: !!d.knockdown,
       airUnblockable: !!d.airUnblockable,
       isProjectile: false,
-      attackMul: att.def.stats.attack,
+      attackMul: att.def.stats.attack * att.powerMul(),
       strengthBonus: d.strengthScaled ? STRENGTH_DAMAGE[s] : 0,
       meterGain: d.meterGain,
       color: d.color,
@@ -265,7 +266,7 @@ export class CombatSystem implements FighterContext {
         knockdown: !!s.knockdown,
         airUnblockable: false,
         isProjectile: true,
-        attackMul: owner.def.stats.attack,
+        attackMul: owner.def.stats.attack * p.powerMul,
         strengthBonus: STRENGTH_DAMAGE[p.strength] * (owner.findMove(p.moveId)?.strengthScaled ? 1 : 0),
         meterGain: 40,
         color: s.color,
@@ -289,6 +290,9 @@ export class CombatSystem implements FighterContext {
     const [a, b] = this.fighters;
     const skip = (f: Fighter) => f.state === 'throwing' || f.state === 'thrown' || f.state === 'knockdown' || f.state === 'defeat';
     if (skip(a) || skip(b)) return;
+    // a dodge roll passes through the opponent (KOF-style)
+    const rolling = (f: Fighter) => f.state === 'attack' && !!f.move && /\.roll(_back)?$/.test(f.move.data.id) && f.stateFrame <= 16;
+    if (rolling(a) || rolling(b)) return;
     const minDist = a.pushWidth() + b.pushWidth();
     const dx = b.x - a.x;
     if (Math.abs(dx) >= minDist) return;

@@ -147,7 +147,7 @@ await step('keyboard attacks deal damage through real hit detection', async () =
 await step('special move from its documented input (↓↘→ + P) fires a projectile', async () => {
   await inject(qcf(IN.HP, await fwdOf()));
   await injectedDone();
-  await until(() => window.__fox.debug.events.some((e) => e === 'move-start:0:fox.neon_bolt'), null, 30000);
+  await until(() => window.__fox.debug.events.some((e) => e === 'move-start:0:fox.neon_bolt'), null, 30000).catch(async (err) => { console.log('DBG', JSON.stringify(await page.evaluate(() => ({ ev: window.__fox.debug.events.slice(-15), st: window.__fox.match.fighters[0].state, x: window.__fox.match.fighters.map(f=>f.x) })))); throw err; });
   await until(() => window.__fox.debug.events.some((e) => e.startsWith('projectile-spawn:0')), null, 30000);
   await page.screenshot({ path: `${SHOTS}/e2e_06_special.png` });
 });

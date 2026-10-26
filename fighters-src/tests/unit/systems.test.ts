@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { numpadToBits } from '../../src/combat/input-buffer';
+import { IN, type Numpad } from '../../src/combat/types';
+import { CLIMAX_COST, MAX_MODE_FRAMES } from '../../src/data/moves/universal';
+import { place, run, world } from './helpers';
+
+const BACK_P2 = numpadToBits(4, -1);
+
+/** motion frames for P1 facing right, final direction pressed with `btn` */
+function motion(seq: Numpad[], btn: number): number[] {
+  const out: number[] = [];
+  seq.forEach((n, i) => {
+    out.push(numpadToBits(n, 1) | (i === seq.length - 1 ? btn : 0));
+    out.push(numpadToBits(n, 1));
+  });
+  out.push(0);
+  return out;
+}
+
+describe('KOF-style systems', () => {
+  it('Rush: mashing LP runs LP > MP > HP > special on hit', () => {
+    const w = world('fox', 'fox');
+    place(w, -0.45, 0.4);
+    const f: number[] = [];
+    for (let i = 0; i < 90; i += 4) f[i] = IN.LP;
+    const ev = run(w, 120, f);
+    const starts = ev.filter((e) => e.type === 'move-start' && e.by === 0).map((e) => e.moveId);
+    expect(starts.slice(0, 4)).toEqual(['fox.5LP', 'fox.5MP', 'fox.5HP', expect.stringMatching(/^fox\./)]);
+    expect(starts[3]).not.toMatch(/5[LMH]P/);
+    expect(ev.filter((e) => e.type === 'hit' && e.by === 0).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('Rush does not start from a whiffed jab', () => {
+    const w = world('fox', 'fox');
+    place(w, -3, 0);
+    const f: number[] = [];
+    for (let i = 0; i < 40; i += 4) f[i] = IN.LP;
+    const ev = run(w, 50, f);
+    const ids = ev.filter((e) => e.type === 'move-start' && e.by === 0).map((e) => e.moveId);
+    expect(ids.every((id) => id === 'fox.5LP')).toBe(true);
+  });
+
+  it('EX special: two punches spend half a bar and hit harder', () => {
+    const norm = world('fox', 'fox');
+    place(norm, -0.5, 0.4);
+    norm.fighters[0].meter.gain(1000);
+    const e1 = run(norm, 60, motion([6, 2, 3], IN.HP));
+    const ex = world('fox', 'fox');
+    place(ex, -0.5, 0.4);
+    ex.fighters[0].meter.gain(1000);
+    const e2 = run(ex, 60, motion([6, 2, 3], IN.HP | IN.MP));
+    const s1 = e1.find((e) => e.type === 'move-start' && e.by === 0)!;
+    const s2 = e2.find((e) => e.type === 'move-start' && e.by === 0)!;
+    expect(s1.moveId).toBe('fox.rising_tail');
+    expect(s2.moveId).toBe('fox.rising_tail');
+    expect(s2.ex).toBe(true);
+    expect(ex.fighters[0].meter.value).toBeLessThan(norm.fighters[0].meter.value);
+    const dmg = (ev: typeof e1) => ev.filter((e) => e.type === 'hit' && e.by === 0).reduce((a, e) => a + (e.damage ?? 0), 0);
+    expect(dmg(e2)).toBeGreaterThan(dmg(e1));
+  });
+
+  it('MAX Mode: MP+MK spends a bar, freezes the world and lasts 10 seconds', () => {
+    const w = world('fox', 'fox');
+    w.fighters[0].meter.gain(1000);
+    const ev = run(w, 5, [IN.MP | IN.MK]);
+    expect(ev.some((e) => e.type === 'max-mode' && e.by === 0)).toBe(true);
+    expect(w.fighters[0].meter.value).toBe(0);
+    expect(w.fighters[0].maxMode).toBeGreaterThan(MAX_MODE_FRAMES - 10);
+    expect(w.fighters[0].powerMul()).toBeCloseTo(1.1);
+    run(w, MAX_MODE_FRAMES + 60);
+    expect(w.fighters[0].maxMode).toBe(0);
+  });
+
+  it('MAX Mode does nothing without meter', () => {
+    const w = world('fox', 'fox');
+    const ev = run(w, 5, [IN.MP | IN.MK]);
+    expect(ev.some((e) => e.type === 'max-mode')).toBe(false);
+  });
+
+  it('Shatter Strike: HP+HK armors through a jab and launches', () => {
+    const w = world('fox', 'fox');
+    place(w, -0.5, 0.4);
+    w.fighters[0].meter.gain(1000);
+    const p2: number[] = [];
+    p2[6] = IN.LP;
+    const ev = run(w, 70, [IN.HP | IN.HK], p2);
+    expect(ev.some((e) => e.type === 'move-start' && e.moveId === 'fox.shatter')).toBe(true);
+    expect(ev.some((e) => e.type === 'armor' && e.target === 0)).toBe(true);
+    expect(ev.some((e) => e.type === 'hit' && e.by === 0 && e.moveId === 'fox.shatter')).toBe(true);
+    expect(w.fighters[0].meter.value).toBeLessThan(1000);
+  });
+
+  it('Dodge roll passes through a strike', () => {
+    const w = world('fox', 'fox');
+    place(w, -1.0, 0.4);
+    const p2: number[] = [];
+    p2[3] = IN.HP;
+    const ev = run(w, 50, [IN.LK | IN.MK], p2);
+    expect(ev.some((e) => e.type === 'move-start' && e.moveId === 'fox.roll')).toBe(true);
+    expect(ev.some((e) => e.type === 'hit' && e.target === 0)).toBe(false);
+  });
+
+  it('Guard cancel roll: LK+MK while blocking spends a bar and escapes blockstun', () => {
+    const w = world('fox', 'fox');
+    place(w, -0.45, 0.4);
+    w.fighters[1].meter.gain(1000);
+    const p2: number[] = Array(40).fill(BACK_P2);
+    p2[14] = BACK_P2 | IN.LK | IN.MK;
+    const p1: number[] = [];
+    p1[0] = IN.HP;
+    const ev = run(w, 40, p1, p2);
+    expect(ev.some((e) => e.type === 'block' && e.target === 1)).toBe(true);
+    expect(ev.some((e) => e.type === 'guard-cancel' && e.by === 1)).toBe(true);
+    expect(w.fighters[1].meter.value).toBeLessThan(200);
+  });
+
+  it('Climax super: super motion with two punches at 3 bars', () => {
+    const w = world('fox', 'fox');
+    place(w, -0.6, 0.4);
+    w.fighters[0].meter.gain(CLIMAX_COST);
+    const ev = run(w, 200, motion([2, 3, 6, 2, 3, 6], IN.HP | IN.MP));
+    const sup = ev.find((e) => e.type === 'super' && e.by === 0);
+    expect(sup?.moveId).toBe('fox.kitsune_overdrive_climax');
+    expect(sup?.climax).toBe(true);
+    expect(w.fighters[0].meter.value).toBe(0);
+    const climaxDmg = 1000 - w.fighters[1].health;
+    const n = world('fox', 'fox');
+    place(n, -0.6, 0.4);
+    n.fighters[0].meter.gain(CLIMAX_COST);
+    run(n, 200, motion([2, 3, 6, 2, 3, 6], IN.HP));
+    expect(climaxDmg).toBeGreaterThan(1000 - n.fighters[1].health);
+  });
+
+  it('Climax needs 3 bars; with 1 bar the same input gives the normal super', () => {
+    const w = world('fox', 'fox');
+    place(w, -0.6, 0.4);
+    w.fighters[0].meter.gain(1000);
+    const ev = run(w, 40, motion([2, 3, 6, 2, 3, 6], IN.HP | IN.MP));
+    expect(ev.find((e) => e.type === 'super')?.moveId).toBe('fox.kitsune_overdrive');
+  });
+});

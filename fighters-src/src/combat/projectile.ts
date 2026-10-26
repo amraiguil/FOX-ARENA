@@ -35,6 +35,8 @@ export class Projectile {
     this.hitsLeft = spec.hits;
     this.durability = spec.durability;
   }
+  /** damage multiplier captured at spawn (EX specials, MAX Mode) */
+  powerMul = 1;
 
   rect(out?: Rect): Rect {
     return boxToWorld({ x: 0, y: 0, w: this.spec.w, h: this.spec.h }, this.x, this.y, this.facing, out);
