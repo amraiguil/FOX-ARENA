@@ -14,6 +14,15 @@ Tests: `npx vitest run` (unit) and `node tests/e2e/run-e2e.mjs` (browser, after 
 Character rigging: `blender/scripts/prepare_character.py` with the landmark files in `blender/landmarks/`.
 Sounds were generated with ElevenLabs; the list of prompts is in `src/audio/sfx-manifest.ts` and the files are in `public/fighters/assets/audio/sfx/`.
 
+## Controls
+
+Player 1: arrow keys to move, U I O = light / medium / heavy punch, J K L = light / medium / heavy kick.
+Player 2 (versus on one keyboard): W A S D to move, numpad 4 5 6 / 1 2 3 to attack.
+
+- Specials: two arrows, then one attack key (for example down, forward + punch).
+- Super: U + I + O together (1 bar). Climax super: J + K + L together (3 bars).
+  The keys appear above the meter as soon as each one is available.
+
 ## Universal systems (KOF-style)
 
 Every fighter has these on top of their own specials and super (rules in `src/data/moves/universal.ts`, tests in `tests/unit/systems.test.ts`):
@@ -21,10 +30,10 @@ Every fighter has these on top of their own specials and super (rules in `src/da
 | System | Input | Cost |
 |---|---|---|
 | Rush auto-combo | tap LP repeatedly after a jab connects (LP > MP > HP > special > super) | super needs 1 bar |
-| EX special | special motion + two punches or two kicks | half a bar, free in MAX Mode |
+| EX special | special arrows + two punches or two kicks | half a bar, free in MAX Mode |
 | MAX Mode | MP + MK (also from a connected normal) | 1 bar, lasts 10 s, +10% damage |
 | Shatter Strike | HP + HK (also while blocking) | 1 bar, absorbs one hit |
 | Dodge roll | LK + MK, hold back to roll backwards | free (1 bar as a guard cancel while blocking) |
-| Climax super | super motion + two buttons | 3 bars, +60% damage |
+| Climax super | J + K + L | 3 bars, +60% damage |
 
-Announcer lines are optional files `public/assets/audio/sfx/ann_*.mp3` (round1, round2, final, ready, go, ko, timeover, perfect, maxmode, climax); without them the synthesized sting plays.
+Announcer lines are `public/assets/audio/sfx/ann_*.mp3`.

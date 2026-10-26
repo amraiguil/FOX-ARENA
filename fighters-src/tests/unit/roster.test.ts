@@ -3,8 +3,8 @@ import { REQUIRED_SLOTS, ROSTER, commandText, rosterReport, validateCharacter, v
 import type { CharacterDef } from '../../src/combat/types';
 
 describe('character roster validation', () => {
-  it('has all eight supplied characters', () => {
-    expect(ROSTER.map((c) => c.id)).toEqual(['fox', 'nyx', 'orin', 'bastion', 'mira', 'null', 'pip', 'owl']);
+  it('has all nine characters', () => {
+    expect(ROSTER.map((c) => c.id)).toEqual(['fox', 'nyx', 'orin', 'bastion', 'mira', 'null', 'pip', 'owl', 'vibe']);
   });
 
   it('every character passes validation', () => {
@@ -43,11 +43,11 @@ describe('character roster validation', () => {
   it('move list command text matches configured inputs', () => {
     const fox = ROSTER[0];
     const bolt = fox.specials.find((m) => m.id === 'fox.neon_bolt')!;
-    expect(commandText(bolt)).toBe('↓↘→ + P');
+    expect(commandText(bolt)).toBe('↓→ + P');
     const sup = fox.supers[0];
-    expect(commandText(sup)).toBe('↓↘→↓↘→ + P');
+    expect(commandText(sup)).toBe('LP+MP+HP');
     const bastion = ROSTER.find((c) => c.id === 'bastion')!;
-    expect(commandText(bastion.specials.find((m) => m.motion === 'charge46')!)).toBe('[←] → + P');
+    expect(commandText(bastion.specials.find((m) => m.motion === 'charge46')!)).toBe('←→ + P');
   });
 
   it('generates a roster report listing every character and move', () => {

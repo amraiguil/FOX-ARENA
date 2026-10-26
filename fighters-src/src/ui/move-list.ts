@@ -3,7 +3,7 @@ import { ROSTER } from '../characters/character-registry';
 import type { CharacterDef, MoveData } from '../combat/types';
 import { assetUrl } from '../engine/asset-loader';
 import { h, type MenuAction, type Screen } from './dom';
-import { buttonPair, commandGlyphs, glyphStrip } from './glyphs';
+import { buttonPair, chordGlyphs, chordKeys, commandGlyphs, glyphStrip } from './glyphs';
 
 const CATEGORY_LABEL: Record<string, string> = {
   projectile: 'Projectile',
@@ -63,6 +63,7 @@ export function moveList(startId: string, onClose: () => void): Screen {
         h(
           'section',
           {},
+          h('p.movelist-keys', {}, `Specials: two arrows, then one attack key. P = ${chordKeys('super').join(', ')} (punches) · K = ${chordKeys('climax').join(', ')} (kicks).`),
           h('h3', {}, 'Special moves'),
           h('ul.move-rows', {}, ...c.specials.filter((m) => !m.hidden).map((m) => moveRow(m, c))),
           h('h3', {}, 'Super'),
@@ -71,11 +72,11 @@ export function moveList(startId: string, onClose: () => void): Screen {
           h(
             'ul.move-rows',
             {},
-            ...c.supers.map((m) =>
+            ...c.supers.slice(0, 1).map((m) =>
               universalRow(
                 `${CLIMAX_NAMES[c.id] ?? 'Climax'}`,
-                h('span.cmd', {}, commandGlyphs(m), h('small.cmd-note', {}, 'with two buttons')),
-                `3 meter bars. The ${m.name} input with two ${m.button === 'K' || m.button === 'KK' ? 'kicks' : 'punches'}: a longer, invincible version that deals 60% more damage.`,
+                chordGlyphs('climax'),
+                `3 meter bars. All three kick keys together: a longer, invincible ${m.name} that deals 60% more damage.`,
               ),
             ),
           ),
@@ -93,7 +94,7 @@ export function moveList(startId: string, onClose: () => void): Screen {
             universalRow('Dash and backdash', h('span.cmd-pair', {}, glyphStrip([6, 6]), glyphStrip([4, 4])), 'The backdash is briefly invincible.'),
             universalRow('Super jump', glyphStrip([2, 8]), 'Higher and further than a normal jump.'),
             universalRow('Rush', h('span.cmd', {}, glyphStrip([], 'LP'), h('small.cmd-note', {}, 'repeatedly')), 'Auto combo: keep tapping LP after a jab connects for LP > MP > HP > a special, and the super if you have a bar.'),
-            universalRow('EX special', h('span.cmd', {}, h('small.cmd-note', {}, 'special motion +'), buttonPair('LP', 'MP')), 'Half a bar (free in MAX Mode). Same move with two punches or two kicks: stronger and 30% more damage.'),
+            universalRow('EX special', h('span.cmd', {}, h('small.cmd-note', {}, 'two arrows +'), buttonPair('LP', 'MP')), 'Half a bar (free in MAX Mode). Same move with two punches or two kicks: stronger and 30% more damage.'),
             universalRow('MAX Mode', buttonPair('MP', 'MK'), '1 bar. Ten seconds of +10% damage and free EX specials. Can be activated out of a connected normal.'),
             universalRow('Shatter Strike', buttonPair('HP', 'HK'), '1 bar. Absorbs one hit, then launches. Also works while blocking as a guard cancel.'),
             universalRow('Dodge roll', h('span.cmd-pair', {}, buttonPair('LK', 'MK'), buttonPair('LK', 'MK', [4])), 'Rolls through strikes and projectiles, forward or back. While blocking it is a guard cancel roll for 1 bar.'),

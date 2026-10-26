@@ -140,6 +140,50 @@ def nearest_bone_fill(ob, arm) -> int:
     return fixed
 
 
+def island_rigid_weights(ob, arm) -> int:
+    """Voxel / kit-bashed models made of separate box parts: bind every loose part rigidly to the
+    bone nearest its centre, so parts move as solid blocks (no stretching between boxes)."""
+    groups = {g.name: g for g in ob.vertex_groups}
+    for g in list(ob.vertex_groups):
+        ob.vertex_groups.remove(g)
+    groups = {}
+    segs = []
+    for b in arm.data.bones:
+        groups[b.name] = ob.vertex_groups.new(name=b.name)
+        segs.append((b.name, arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local))
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.verts.ensure_lookup_table()
+    seen = set()
+    count = 0
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        stack, comp = [v], []
+        seen.add(v.index)
+        while stack:
+            x = stack.pop()
+            comp.append(x.index)
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        c = Vector((0.0, 0.0, 0.0))
+        for i in comp:
+            c += ob.matrix_world @ bm.verts[i].co
+        c /= len(comp)
+        best, bd = None, 1e9
+        for name, a, t in segs:
+            d, _ = _seg_dist(c, a, t)
+            if d < bd:
+                best, bd = name, d
+        groups[best].add(comp, 1.0, "REPLACE")
+        count += 1
+    bm.free()
+    return count
+
+
 ARM_CHAIN = ("UpperArm", "LowerArm", "Hand")
 
 
@@ -301,12 +345,17 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     status = "auto"
-    try:
-        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-    except Exception as exc:  # heat solver can fail on non-manifold scans
-        status = f"auto-failed:{exc}"
+    if lm.get("weighting") == "islands":
+        status = "islands"
         bpy.ops.object.parent_set(type="ARMATURE_NAME")
-    fixed = nearest_bone_fill(ob, arm)
+        fixed = island_rigid_weights(ob, arm)
+    else:
+        try:
+            bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+        except Exception as exc:  # heat solver can fail on non-manifold scans
+            status = f"auto-failed:{exc}"
+            bpy.ops.object.parent_set(type="ARMATURE_NAME")
+        fixed = nearest_bone_fill(ob, arm)
     import os
     if os.environ.get("FOX_DUMP_BLEND"):
         bpy.ops.wm.save_as_mainfile(filepath=os.environ["FOX_DUMP_BLEND"])

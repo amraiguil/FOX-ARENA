@@ -11,9 +11,10 @@ import { MIRA } from '../data/characters/mira';
 import { NULL_CHAR } from '../data/characters/null';
 import { PIP } from '../data/characters/pip';
 import { OWL } from '../data/characters/owl';
+import { VIBE } from '../data/characters/vibe';
 
 /** The playable roster, in select-screen order. Add a character by adding its definition here. */
-export const ROSTER: CharacterDef[] = [FOX, NYX, ORIN, BASTION, MIRA, NULL_CHAR, PIP, OWL];
+export const ROSTER: CharacterDef[] = [FOX, NYX, ORIN, BASTION, MIRA, NULL_CHAR, PIP, OWL, VIBE];
 
 export function getCharacter(id: string): CharacterDef {
   const c = ROSTER.find((r) => r.id === id);
@@ -129,6 +130,7 @@ export function validateRoster(roster: CharacterDef[] = ROSTER): ValidationResul
 
 export function commandText(m: MoveData): string {
   if (m.button === 'THROW') return 'LP+LK (near)';
+  if (m.category === 'super') return m.id.endsWith('_climax') ? 'LK+MK+HK' : 'LP+MP+HP';
   const mo = motionLabel(m.motion);
   const dir = m.dir ? ({ 6: '→', 3: '↘', 4: '←', 2: '↓', 1: '↙', 7: '↖', 8: '↑', 9: '↗', 5: '' } as Record<number, string>)[m.dir] : '';
   const prefix = m.stance === 'air' || m.air ? '(air) ' : m.stance === 'crouch' ? '↓ + ' : '';

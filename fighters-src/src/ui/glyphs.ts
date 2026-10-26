@@ -1,4 +1,5 @@
-import { MOTIONS } from '../combat/input-buffer';
+import { motionSteps } from '../combat/input-buffer';
+import { DEFAULT_KEYS, keyLabel } from '../engine/input';
 import type { Button, ButtonGroup, MoveData, Numpad } from '../combat/types';
 import { h } from './dom';
 
@@ -27,13 +28,30 @@ function buttonChips(b: ButtonGroup): HTMLElement[] {
   }
 }
 
+/** The three keys of a super (punches) or climax super (kicks), as player 1's keyboard letters. */
+export function chordKeys(kind: 'super' | 'climax', keys = DEFAULT_KEYS[0]): string[] {
+  const btns: Button[] = kind === 'super' ? ['LP', 'MP', 'HP'] : ['LK', 'MK', 'HK'];
+  return btns.map((b) => keyLabel(keys[b][0] ?? b));
+}
+
+/** Three keys pressed together (super / climax). */
+export function chordGlyphs(kind: 'super' | 'climax'): HTMLElement {
+  const k = kind === 'super' ? 'p' : 'k';
+  const letters = chordKeys(kind);
+  const parts: HTMLElement[] = [];
+  letters.forEach((l, i) => {
+    if (i) parts.push(h('span.glyph-plus', { 'aria-hidden': 'true' }, '+'));
+    parts.push(h(`span.glyph.glyph-btn.glyph-${k}`, {}, l));
+  });
+  return h('span.cmd', { 'aria-label': `${letters.join(' + ')} together` }, ...parts);
+}
+
 /** Visual input command (arrows + buttons) for a move. */
 export function commandGlyphs(m: MoveData): HTMLElement {
+  if (m.category === 'super') return chordGlyphs(m.id.endsWith('_climax') ? 'climax' : 'super');
   const parts: HTMLElement[] = [];
   if (m.stance === 'air' || m.air) parts.push(h('span.glyph-note', {}, 'In air'));
-  if (m.motion === 'charge46') parts.push(dirChip(4, true), dirChip(6));
-  else if (m.motion === 'charge28') parts.push(dirChip(2, true), dirChip(8));
-  else if (m.motion !== 'none') for (const n of MOTIONS[m.motion]) parts.push(dirChip(n));
+  for (const n of motionSteps(m.motion)) parts.push(dirChip(n));
   if (m.dir) parts.push(dirChip(m.dir));
   else if (m.stance === 'crouch') parts.push(dirChip(2));
   parts.push(h('span.glyph-plus', { 'aria-hidden': 'true' }, '+'), ...buttonChips(m.button));
@@ -55,6 +73,6 @@ export function glyphStrip(dirs: Numpad[], button?: ButtonGroup, hold = false): 
 
 function describe(m: MoveData): string {
   const words: Record<Numpad, string> = { 1: 'down-back', 2: 'down', 3: 'down-forward', 4: 'back', 5: 'neutral', 6: 'forward', 7: 'up-back', 8: 'up', 9: 'up-forward' };
-  const dirs = m.motion === 'charge46' ? ['hold back', 'forward'] : m.motion === 'charge28' ? ['hold down', 'up'] : m.motion === 'none' ? [] : MOTIONS[m.motion].map((n) => words[n]);
+  const dirs = motionSteps(m.motion).map((n) => words[n]);
   return `${dirs.join(', ')}${dirs.length ? ', then ' : ''}${m.button === 'P' ? 'any punch' : m.button === 'K' ? 'any kick' : m.button}`;
 }
