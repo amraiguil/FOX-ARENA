@@ -41,7 +41,7 @@ function stats(c: CharacterDef): HTMLElement {
   return h('dl.stats', {}, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, cells(0.15 + v * 0.85))]));
 }
 
-export function characterSelect(mode: FightMode, defaults: { difficulty: Difficulty; arena: string }, hd: SelectHandlers): Screen {
+export function characterSelect(mode: FightMode, defaults: { difficulty: Difficulty; arena: string; focus?: string }, hd: SelectHandlers): Screen {
   let phase: 'p1' | 'p2' | 'setup' = 'p1';
   let p1: CharacterDef | null = null;
   let p2: CharacterDef | null = null;
@@ -264,9 +264,10 @@ export function characterSelect(mode: FightMode, defaults: { difficulty: Difficu
         lastFocus.focus();
         return;
       }
-      const first = roster.querySelector('.banner') as HTMLElement;
+      const start = ROSTER.find((c) => c.id === defaults.focus) ?? ROSTER[0];
+      const first = (roster.querySelector(`.banner[data-id="${start.id}"]`) ?? roster.querySelector('.banner')) as HTMLElement;
       first.focus();
-      hover(ROSTER[0]);
+      hover(start);
     },
     onAction(_a: MenuAction) {
       return false;

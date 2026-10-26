@@ -42,6 +42,8 @@ export class MenuScene {
   private loading: [string, string] = ['', ''];
   private time = 0;
   mode: 'title' | 'select' = 'title';
+  /** 0 = attract framing, 1 = menu framing (line-up lower, under the mode carousel) */
+  private menuBlend = 0;
   /** title-screen line-up */
   private lineup: (LineupMember | null)[] = LINEUP.map(() => null);
   private lineupGroup = new THREE.Group();
@@ -49,8 +51,6 @@ export class MenuScene {
   private backdrop: THREE.Texture | null = null;
   private lineupLoading = false;
   private rowHalf = 3.6;
-  /** smoothed camera framing (0 = centred line-up, 1 = line-up pushed right of the menu) */
-  private side = 0;
   private pointer = 0;
   private baseRepeat = new THREE.Vector2(1, 1);
 
@@ -252,26 +252,21 @@ export class MenuScene {
   }
 
   /** Title framing: the whole line-up fits the screen; once the menu opens it slides to the right of it. */
-  private renderTitle(dt: number, wide: boolean): void {
+  private renderTitle(dt: number, _wide: boolean): void {
     const stage = (document.querySelector('.title-screen') as HTMLElement | null)?.dataset.stage;
-    const menuOpen = stage === 'menu' && wide;
-    this.side += ((menuOpen ? 1 : 0) - this.side) * (1 - Math.exp(-dt * 5));
+    this.menuBlend += ((stage === 'menu' ? 1 : 0) - this.menuBlend) * (1 - Math.exp(-dt * 5));
+    const k = this.menuBlend;
     const aspect = this.camera.aspect;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const phone = aspect < 0.8;
-    // share of the screen width the row may use, where its centre sits, and where the feet line is
-    const share = phone ? 0.94 : 0.9 - 0.3 * this.side;
-    const centreX = phone ? 0 : 0.36 * this.side;
-    const feetY = phone ? -0.74 : -0.66 - 0.14 * this.side;
-    const half = this.rowHalf + 0.15;
-    // distance that fits the row's width, but never so close that fighters fill more than ~55% of the height
-    const dWidth = half / (share * tanHalf * aspect);
-    const dHeight = 2.4 / (2 * tanHalf * 0.55);
-    const d = Math.max(dWidth, dHeight);
+    // share of the screen width the row may use, the most of the height it may fill, and the feet line
+    const share = phone ? 0.94 : 0.9 - 0.06 * k;
+    const tall = 0.55 - 0.2 * k;
+    const feetY = phone ? -0.74 - 0.16 * k : -0.66 - 0.3 * k;
+    const d = Math.max((this.rowHalf + 0.15) / (share * tanHalf * aspect), 2.4 / (2 * tanHalf * tall));
     const cy = -feetY * d * tanHalf;
-    const cx = -centreX * d * tanHalf * aspect;
-    this.camera.position.set(cx + this.pointer * 0.12, cy, d);
-    this.camera.lookAt(cx, cy, 0);
+    this.camera.position.set(this.pointer * 0.12, cy, d);
+    this.camera.lookAt(0, cy, 0);
     // slow zoom and drift across the artwork so the world feels alive
     const t = this.backdrop;
     if (t) {
