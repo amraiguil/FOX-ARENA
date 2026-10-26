@@ -22,6 +22,22 @@ export interface PaintingSpec {
   /** world height of the backdrop plane (metres) and its distance behind the fighters */
   backdropHeight: number;
   backdropDistance: number;
+  /** daylight painting: sun instead of moonlight, brighter sky and reflections */
+  day?: boolean;
+}
+
+/** average colour of the painting's top rows, used for the sky behind the backdrop */
+function topColour(img: CanvasImageSource & { width: number; height: number }): THREE.Color {
+  const c = crop(img, 0, 0, img.width, 6, 64, 2);
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    r += d[i];
+    g += d[i + 1];
+    b += d[i + 2];
+  }
+  const n = d.length / 4;
+  return new THREE.Color().setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace);
 }
 
 function crop(img: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number, outW = w, outH = h): HTMLCanvasElement {
@@ -58,20 +74,21 @@ function keyGlow(c: HTMLCanvasElement): void {
   g.globalCompositeOperation = 'source-over';
 }
 
-function floorCanvas(): HTMLCanvasElement {
+function floorCanvas(day = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = 1024;
   const g = c.getContext('2d')!;
   let s = 99;
   const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  g.fillStyle = '#10151c';
+  g.fillStyle = day ? '#3b372f' : '#10151c';
   g.fillRect(0, 0, 1024, 1024);
   const n = 4;
   const t = 1024 / n;
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
-      const v = 34 + r() * 16;
-      g.fillStyle = `rgb(${v * 0.85},${v * 0.92},${v * 1.08})`;
+      // polished stone: dark blue-grey at night, warm sunlit grey in the day
+      const v = day ? 112 + r() * 30 : 34 + r() * 16;
+      g.fillStyle = day ? `rgb(${v * 1.04},${v},${v * 0.9})` : `rgb(${v * 0.85},${v * 0.92},${v * 1.08})`;
       g.fillRect(x * t + 3, y * t + 3, t - 6, t - 6);
       for (let k = 0; k < 60; k++) {
         g.fillStyle = `rgba(${r() > 0.5 ? '180,200,230' : '0,0,0'},${r() * 0.05})`;
@@ -123,19 +140,20 @@ export function buildPaintedArena(image: HTMLImageElement | ImageBitmap, spec: P
   back.position.set(0, H / 2 - 0.02, Z);
   group.add(back);
   // wet-floor reflection: the backdrop mirrored below the floor, seen through the glossy floor
-  const reflMat = track(new THREE.MeshBasicMaterial({ map: backTex, color: 0x6f7c90, fog: false, toneMapped: false }));
+  const day = !!spec.day;
+  const reflMat = track(new THREE.MeshBasicMaterial({ map: backTex, color: day ? 0xb4ada0 : 0x6f7c90, fog: false, toneMapped: false }));
   const refl = new THREE.Mesh(backGeo, reflMat);
   refl.scale.y = -1;
   refl.position.set(0, -H / 2 + 0.02, Z);
   group.add(refl);
   // sky colour behind everything (the painting's top edge colour)
-  const skyMat = track(new THREE.MeshBasicMaterial({ color: 0x0b1530, fog: false }));
+  const skyMat = track(new THREE.MeshBasicMaterial({ color: day ? topColour(image) : new THREE.Color(0x0b1530), fog: false, toneMapped: false }));
   const sky = new THREE.Mesh(track(new THREE.PlaneGeometry(W * extend * 1.5, H * 2)), skyMat);
   sky.position.set(0, H * 1.4, Z - 0.5);
   group.add(sky);
 
   /* ---------------- floor: real geometry with shadows */
-  const floorTex = track(new THREE.CanvasTexture(floorCanvas()));
+  const floorTex = track(new THREE.CanvasTexture(floorCanvas(day)));
   floorTex.colorSpace = THREE.SRGBColorSpace;
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
   const depth = spec.backdropDistance + 8;
@@ -143,7 +161,7 @@ export function buildPaintedArena(image: HTMLImageElement | ImageBitmap, spec: P
   floorTex.repeat.set(fw / 6.4, depth / 6.4);
   floorTex.anisotropy = 8;
   const floorMat = track(
-    new THREE.MeshStandardMaterial({ map: floorTex, color: 0xbfc8d8, roughness: 0.32, metalness: 0.25, transparent: true, opacity: 0.84, depthWrite: true }),
+    new THREE.MeshStandardMaterial({ map: floorTex, color: day ? 0xffffff : 0xbfc8d8, roughness: 0.32, metalness: 0.25, transparent: true, opacity: day ? 0.8 : 0.84, depthWrite: true }),
   );
   const floor = new THREE.Mesh(track(new THREE.PlaneGeometry(fw, depth)), floorMat);
   floor.rotation.x = -Math.PI / 2;
@@ -192,10 +210,11 @@ export function buildPaintedArena(image: HTMLImageElement | ImageBitmap, spec: P
   }
 
   /* ---------------- lighting matched to the painting */
-  const hemi = new THREE.HemisphereLight(0x8fb0e8, 0x0c1218, 1.05);
+  const hemi = day ? new THREE.HemisphereLight(0xdcecff, 0x4a4434, 1.6) : new THREE.HemisphereLight(0x8fb0e8, 0x0c1218, 1.05);
   group.add(hemi);
-  const moon = new THREE.DirectionalLight(0xc9dcff, 1.9);
-  moon.position.set(-4, 11, -6);
+  // moonlight at night, warm sun from the upper left in the daytime painting
+  const moon = day ? new THREE.DirectionalLight(0xfff0d2, 2.6) : new THREE.DirectionalLight(0xc9dcff, 1.9);
+  moon.position.set(day ? -6 : -4, day ? 14 : 11, day ? 4 : -6);
   moon.castShadow = quality === 'high';
   moon.shadow.mapSize.set(2048, 2048);
   Object.assign(moon.shadow.camera, { left: -stageHalfWidth - 2, right: stageHalfWidth + 2, top: 6, bottom: -4, near: 1, far: 40 });
@@ -209,7 +228,7 @@ export function buildPaintedArena(image: HTMLImageElement | ImageBitmap, spec: P
   // warm lantern rims from both sides, lime glow from the floor emblem
   const lights: THREE.PointLight[] = [];
   for (const sx of [-1, 1]) {
-    const l = new THREE.PointLight(warm, quality === 'high' ? 10 : 7, 12, 1.6);
+    const l = new THREE.PointLight(warm, (quality === 'high' ? 10 : 7) * (day ? 0.4 : 1), 12, 1.6);
     l.position.set(sx * 5.5, 2.6, -2.5);
     group.add(l);
     lights.push(l);
