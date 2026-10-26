@@ -1,3 +1,4 @@
+import { assetUrl } from '../engine/asset-loader';
 import { h, type MenuAction, type Screen } from './dom';
 
 export interface MainMenuHandlers {
@@ -33,7 +34,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
     h(
       'div.title-brand',
       {},
-      h('h1.logo', { 'aria-label': 'FOX FIGHTERS' }, h('span.logo-fox', {}, 'FOX'), h('span.logo-fighters', {}, 'FIGHTERS')),
+      h('h1.logo', {}, h('img.logo-img', { src: assetUrl('assets/ui/fox-fighters-logo.webp'), alt: 'FOX FIGHTERS', draggable: 'false' })),
       h('p.tagline', {}, 'Eight fighters. One castle gate.'),
     ),
     press,
