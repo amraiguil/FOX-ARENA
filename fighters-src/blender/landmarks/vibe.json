@@ -1,5 +1,5 @@
 {
-  "id": "vibe", "isolate_arms": false, "weighting": "islands", "digits": false,
+  "id": "vibe", "isolate_arms": false, "weighting": "islands",
   "hips": [0, 0.04, 0.215], "spine": [0, 0.04, 0.29], "chest": [0, 0.04, 0.38], "neck": [0, 0.05, 0.455],
   "head": [0, 0.05, 0.48], "head_top": [0, 0.05, 0.87],
   "clavicle_L": [0.05, 0.03, 0.41], "shoulder_L": [0.215, 0.02, 0.415], "elbow_L": [0.25, 0.02, 0.33],
