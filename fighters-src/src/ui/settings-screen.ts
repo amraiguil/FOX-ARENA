@@ -112,7 +112,7 @@ export function settingsScreen(s: Settings, input: InputManager, onChange: (s: S
         segmented<'on' | 'off'>('Show hitboxes', [['off', 'Off'], ['on', 'On']], () => (s.showHitboxes ? 'on' : 'off'), (v) => (s.showHitboxes = v === 'on')),
       );
     else if (tab === 'audio')
-      body.replaceChildren(slider('set-sfx', 'Sound effects', () => s.sfxVolume, (v) => (s.sfxVolume = v)), slider('set-music', 'Music', () => s.musicVolume, (v) => (s.musicVolume = v)), h('p.small', {}, 'All sounds are placeholders made in the browser until the real audio is added.'));
+      body.replaceChildren(slider('set-sfx', 'Sound effects', () => s.sfxVolume, (v) => (s.sfxVolume = v)));
     else if (tab === 'video')
       body.replaceChildren(
         segmented<'high' | 'low'>('Graphics', [['high', 'High, with shadows'], ['low', 'Fast']], () => s.quality, (v) => (s.quality = v)),
