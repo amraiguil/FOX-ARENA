@@ -19,8 +19,6 @@ export class RigInfo {
   height = 1;
   restAnkleY = 0.06;
   tailBones: string[] = [];
-  /** curl axes (bone-local) for the finger and toe bones, when the rig has them */
-  readonly digitAxis = new Map<string, THREE.Vector3>();
   hasWings = false;
   missingBones: string[] = [];
 
@@ -67,24 +65,6 @@ export class RigInfo {
       const pa = this.restWorldPos.get(a);
       const pc = this.restWorldPos.get(c);
       if (pa && pc) this.restDir.set(a, pc.clone().sub(pa).normalize());
-    }
-    // fingers curl toward the palm; toes point down. The palm is taken to face down-and-inward
-    // (true for both the A-pose and the T-pose source models).
-    for (const side of ['L', 'R'] as const) {
-      const inward = new THREE.Vector3(side === 'L' ? -1 : 1, 0, 0);
-      const digit = (bone: string, base: string, toward: THREE.Vector3) => {
-        const pb = this.restWorldPos.get(base);
-        const pd = this.restWorldPos.get(bone);
-        const q = this.restWorldQ.get(bone);
-        if (!pb || !pd || !q) return;
-        const d = pd.clone().sub(pb).normalize();
-        const n = toward.clone().sub(d.clone().multiplyScalar(toward.dot(d)));
-        if (n.lengthSq() < 1e-6) return;
-        const axis = new THREE.Vector3().crossVectors(d, n.normalize()).normalize();
-        this.digitAxis.set(bone, axis.applyQuaternion(q.clone().invert()));
-      };
-      digit(`Fingers_${side}`, `Hand_${side}`, new THREE.Vector3(0, -1, 0).add(inward).normalize());
-      digit(`Toe_${side}`, `Foot_${side}`, new THREE.Vector3(0, -1, 0));
     }
     const hips = this.bones.get('Hips');
     if (hips?.parent) {
@@ -313,21 +293,6 @@ export class AnimationController {
     // stop actions that have fully faded out
     for (const a of (this.mixer as unknown as { _actions: THREE.AnimationAction[] })._actions ?? []) {
       if (a !== this.current && a.isRunning() && a.getEffectiveWeight() <= 0.001) a.stop();
-    }
-  }
-
-  /**
-   * Hands and feet: after the clip is sampled, curl the fingers (0 = open hand, 1 = tight fist)
-   * and point the toes (radians, + = pointed). Rigs without finger / toe bones are unaffected.
-   */
-  private readonly tmpQ = new THREE.Quaternion();
-  setDigits(grip: number, toePoint: number): void {
-    for (const [name, axis] of this.rig.digitAxis) {
-      const b = this.rig.bones.get(name);
-      if (!b) continue;
-      const angle = name.startsWith('Fingers') ? grip * 1.75 : toePoint;
-      if (Math.abs(angle) < 1e-4) continue;
-      b.quaternion.multiply(this.tmpQ.setFromAxisAngle(axis, angle));
     }
   }
 

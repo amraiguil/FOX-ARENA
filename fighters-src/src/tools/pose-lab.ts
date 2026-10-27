@@ -39,7 +39,7 @@ async function main() {
   const placed: Array<{ pos: THREE.Vector3; text: string }> = [];
   for (let i = 0; i < items.length; i++) {
     const [name, fracStr] = items[i].split(':');
-    const obj = await loader.instance(`${qs.get('dir') ?? 'assets/characters'}/${charId}/${charId}.glb`);
+    const obj = await loader.instance(`assets/characters/${charId}/${charId}.glb`);
     const rig = new RigInfo(obj);
     const holder = new THREE.Group();
     const s = 1.8 / rig.height;
@@ -58,8 +58,6 @@ async function main() {
     if (def?.loop) frame = Number(fracStr ?? 0) * 90;
     ctl.play(name, frame, def?.loop ? { startup: 0, active: 0, recovery: 90 } : timing, !!def?.loop, mirror, 0);
     ctl.update(0);
-    const g = qs.get('grip');
-    if (g !== null) ctl.setDigits(Number(g), Number(qs.get('toe') ?? '0'));
     // ground snap like the game does
     if (ctl.snap) {
       obj.updateMatrixWorld(true);
