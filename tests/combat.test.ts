@@ -381,7 +381,7 @@ test('air hitstun can recover in midair with brief invulnerability and then land
   assert.equal(b.fighters[1].state, 'idle');
 });
 
-test('Monolith Hammerfall ground-bounces once and Avalanche Drive wall-bounces once', () => {
+test('Vibe (voxel) Hammerfall ground-bounces once and Avalanche Drive wall-bounces once', () => {
   const ground = battle({}, true); close(ground); tick(ground, 1, input(1, 0, 'HP'));
   tick(ground, 180);
   assert.equal(ground.drainEvents().filter(event => event.text === 'GROUND BOUNCE').length, 1);
@@ -401,13 +401,13 @@ test('FOX Orbit Fang delivers its advertised ground bounce', () => {
 });
 
 test('expanded roster fighters load independent move data and land a normal hit', () => {
-  assert.equal(CHARACTERS.length,12);
+  assert.equal(CHARACTERS.length,9);
   for(const character of CHARACTERS.slice(2)){
     const b=new Battle([character,CHARACTERS[0]],defaults());
     tick(b,145);close(b);const hp=b.fighters[1].health;
     tick(b,1,input(0,0,'LP'));tick(b,35);
     assert.ok(b.fighters[1].health<hp,`${character.id} must deal damage`);
-    assert.notEqual(character.moves,CHARACTERS[character.id==='cow'||character.id==='zombie'?1:0].moves);
+    assert.notEqual(character.moves,CHARACTERS[0].moves);
     assert.equal(character.moves.filter(m=>m.kind==='super').length,3);
   }
 });

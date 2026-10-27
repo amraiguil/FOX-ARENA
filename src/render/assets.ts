@@ -62,7 +62,7 @@ export class AssetManager {
 }
 
 function rigSurface(geometry:T.BufferGeometry,material:T.Material,profile:string):T.SkinnedMesh {
-  const voxel=['voxel','zombie','cow','red'].includes(profile);
+  const voxel=profile==='voxel';
   const suppliedProfiles:Record<string,{hip:number;chest:number;head:number;shoulder:number;elbow:number;hand:number;knee:number;armX:number;hipX:number}>={
    mira:{hip:.42,chest:.59,head:.72,shoulder:.62,elbow:.49,hand:.38,knee:.22,armX:.17,hipX:.09},
    orin:{hip:.35,chest:.60,head:.78,shoulder:.68,elbow:.51,hand:.40,knee:.18,armX:.23,hipX:.11},
