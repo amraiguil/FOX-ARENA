@@ -112,9 +112,9 @@ await step('round intro then fight phase with HUD', async () => {
 
 await step('keyboard movement moves player 1', async () => {
   const x0 = await fox(() => window.__fox.match.fighters[0].x);
-  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('KeyD');
   await wait(2500);
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('KeyD');
   const x1 = await fox(() => window.__fox.match.fighters[0].x);
   assert(Math.abs(x1 - x0) > 0.2, `did not move: ${x0} -> ${x1}`);
 });
@@ -128,14 +128,14 @@ await step('keyboard attacks deal damage through real hit detection', async () =
     const m = await fox(() => window.__fox.match);
     const d = Math.abs(m.fighters[0].x - m.fighters[1].x);
     if (d > 0.95) {
-      const k = m.fighters[0].x < m.fighters[1].x ? 'ArrowRight' : 'ArrowLeft';
+      const k = m.fighters[0].x < m.fighters[1].x ? 'KeyD' : 'KeyA';
       await page.keyboard.down(k);
       await wait(400);
       await page.keyboard.up(k);
     }
-    await page.keyboard.down('ArrowDown');
+    await page.keyboard.down('KeyS');
     await page.keyboard.press('KeyK'); // crouching medium kick (low)
-    await page.keyboard.up('ArrowDown');
+    await page.keyboard.up('KeyS');
     await wait(500);
     hit = (await events()).some((e) => e.startsWith('hit:0'));
   }
@@ -253,9 +253,9 @@ await step('two-player versus: player 2 keyboard controls work', async () => {
   await page.click('#start-fight');
   await until(() => window.__fox.match?.phase === 'fight', null, 180000);
   const x0 = await fox(() => window.__fox.match.fighters[1].x);
-  await page.keyboard.down('KeyD'); // player 2 moves with W A S D
+  await page.keyboard.down('ArrowRight'); // player 2 moves with the arrow keys
   await wait(2500);
-  await page.keyboard.up('KeyD');
+  await page.keyboard.up('ArrowRight');
   const x1 = await fox(() => window.__fox.match.fighters[1].x);
   assert(x1 > x0 + 0.2, `P2 did not move: ${x0} -> ${x1}`);
   await page.screenshot({ path: `${SHOTS}/e2e_11_versus.png` });

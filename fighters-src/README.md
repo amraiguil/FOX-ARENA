@@ -16,10 +16,10 @@ Sounds were generated with ElevenLabs; the list of prompts is in `src/audio/sfx-
 
 ## Controls
 
-Player 1: arrow keys to move, U I O = light / medium / heavy punch, J K L = light / medium / heavy kick.
-Player 2 (versus on one keyboard): W A S D to move, numpad 4 5 6 / 1 2 3 to attack.
+Player 1: Z Q S D to move (Z up, Q left, S down, D right, AZERTY positions; the same letters also work on QWERTY), U I O = light / medium / heavy punch, J K L = light / medium / heavy kick.
+Player 2 (versus on one keyboard): arrow keys to move, numpad 4 5 6 / 1 2 3 to attack.
 
-- Specials: two arrows, then one attack key (for example down, forward + punch).
+- Specials: two directions, then one attack key (for example S then D + punch).
 - Super: U + I + O together (1 bar). Climax super: J + K + L together (3 bars).
   The keys appear above the meter as soon as each one is available.
 

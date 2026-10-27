@@ -33,11 +33,13 @@ export type KeyMap = Record<Action, string[]>;
 
 export const DEFAULT_KEYS: [KeyMap, KeyMap] = [
   {
-    // player 1 moves with the arrow keys only; attacks on U I O (punches) and J K L (kicks)
-    up: ['ArrowUp'],
-    down: ['ArrowDown'],
-    left: ['ArrowLeft'],
-    right: ['ArrowRight'],
+    // player 1 moves with Z Q S D (AZERTY: Z up, Q left, S down, D right); attacks on U I O / J K L.
+    // Codes are physical key positions: on an AZERTY keyboard KeyW is the Z key and KeyA is the Q key.
+    // KeyZ / KeyQ are added so the same letters also work on a QWERTY keyboard.
+    up: ['KeyW', 'KeyZ'],
+    down: ['KeyS'],
+    left: ['KeyA', 'KeyQ'],
+    right: ['KeyD'],
     LP: ['KeyU'],
     MP: ['KeyI'],
     HP: ['KeyO'],
@@ -47,11 +49,11 @@ export const DEFAULT_KEYS: [KeyMap, KeyMap] = [
     start: ['Escape', 'Enter'],
   },
   {
-    // player 2 (versus on one keyboard): W A S D to move, numpad 4 5 6 / 1 2 3 to attack
-    up: ['KeyW'],
-    down: ['KeyS'],
-    left: ['KeyA'],
-    right: ['KeyD'],
+    // player 2 (versus on one keyboard): arrow keys to move, numpad 4 5 6 / 1 2 3 to attack
+    up: ['ArrowUp'],
+    down: ['ArrowDown'],
+    left: ['ArrowLeft'],
+    right: ['ArrowRight'],
     LP: ['Numpad4', 'Insert'],
     MP: ['Numpad5', 'Home'],
     HP: ['Numpad6', 'PageUp'],
@@ -174,9 +176,9 @@ export class InputManager {
   pollMenu(): Array<'up' | 'down' | 'left' | 'right' | 'confirm' | 'back'> {
     const out: Array<'up' | 'down' | 'left' | 'right' | 'confirm' | 'back'> = [];
     for (const code of this.pressedQueue) {
-      if (code === 'ArrowUp' || code === 'KeyW') out.push('up');
+      if (code === 'ArrowUp' || code === 'KeyW' || code === 'KeyZ') out.push('up');
       else if (code === 'ArrowDown' || code === 'KeyS') out.push('down');
-      else if (code === 'ArrowLeft' || code === 'KeyA') out.push('left');
+      else if (code === 'ArrowLeft' || code === 'KeyA' || code === 'KeyQ') out.push('left');
       else if (code === 'ArrowRight' || code === 'KeyD') out.push('right');
       else if (code === 'Enter' || code === 'KeyU' || code === 'KeyJ' || code === 'NumpadEnter') out.push('confirm');
       else if (code === 'Escape' || code === 'Backspace' || code === 'KeyI' || code === 'KeyK') out.push('back');
@@ -219,6 +221,17 @@ export class InputManager {
   }
 }
 
+/** The letter printed on the player's own keyboard for each key (filled in when the browser can tell). */
+const layoutLabels = new Map<string, string>();
+try {
+  const kb = (navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard;
+  void kb?.getLayoutMap?.().then((m) => m.forEach((v, k) => layoutLabels.set(k, v.toUpperCase()))).catch(() => undefined);
+} catch {
+  /* not available: fall back to the QWERTY name */
+}
+
 export function keyLabel(code: string): string {
+  const own = layoutLabels.get(code);
+  if (own && /^Key/.test(code)) return own;
   return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, '').replace('Numpad', 'Num ').replace('Space', 'Space');
 }
