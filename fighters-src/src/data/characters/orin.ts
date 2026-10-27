@@ -205,6 +205,8 @@ export const ORIN: CharacterDef = {
     hit_body: { clip: 'hit_to_body_01', from: 1, to: 32, fps: 24, speed: 2, inPlace: true },
     hit_high: { clip: 'hit_to_head', from: 1, to: 45, fps: 24, speed: 2, inPlace: true },
     defeat: { clip: 'defeat_03', from: 48, to: 134, fps: 24, speed: 1.3, inPlace: true },
+    // match start (round 1 intro, before GO!): arms up, cartwheel, land back in place
+    intro: { clip: 'flip', from: 8, to: 95, fps: 24, speed: 1.6, inPlace: true },
     victory: { clip: 'shovel', from: 1, to: 373, fps: 24, speed: 1, inPlace: true },
   },
   cpu: { preferredRange: 1.4, aggression: 0.6, zoning: 0.3, jumpiness: 0.15 },

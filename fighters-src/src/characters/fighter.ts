@@ -100,6 +100,8 @@ export class Fighter {
   vy = 0;
   facing: 1 | -1 = 1;
   state: FState = 'intro';
+  /** play the character's match-opening animation (round 1 only) during the intro */
+  matchIntro = false;
   stateFrame = 0;
   health: number;
   readonly maxHealth: number;
@@ -1175,6 +1177,7 @@ export class Fighter {
       }
       case 'idle':
       case 'intro':
+        if (this.matchIntro && this.def.bakedAnims?.intro) return { anim: 'intro', frame: this.stateFrame, length: 150, loop: false };
         return { anim: 'idle', frame: this.animClock, length: 90, loop: true };
       case 'crouch':
         return { anim: 'crouch', frame: Math.min(this.stateFrame, 6), length: 6, loop: false };

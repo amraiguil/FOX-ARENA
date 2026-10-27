@@ -67,6 +67,7 @@ export class MatchManager {
 
   private startRound(keepMeter: boolean): void {
     this.world.resetPositions(keepMeter);
+    for (const f of this.world.fighters) f.matchIntro = this.round === 1 && !this.cfg.training;
     this.timerFrames = this.cfg.roundSeconds * SIM_HZ;
     this.phase = 'intro';
     this.phaseFrame = 0;
