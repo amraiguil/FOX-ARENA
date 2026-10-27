@@ -8,6 +8,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"; ROOT="$(cd "$HERE/.." && pwd)"
 mkdir -p "$ROOT/public/assets/ui/portraits" "$HERE/validation/reports"
 while read -r folder stem id; do
   [ -z "$folder" ] && continue
+  case "$folder" in \#*) continue;; esac
   src=$(ls "$RAW/$folder"/*.fbx | head -1)
   mkdir -p "$ROOT/public/assets/characters/$id"
   echo "== $id <- $src"

@@ -39,7 +39,7 @@ async function main() {
   const placed: Array<{ pos: THREE.Vector3; text: string }> = [];
   for (let i = 0; i < items.length; i++) {
     const [name, fracStr] = items[i].split(':');
-    const obj = await loader.instance(`assets/characters/${charId}/${charId}.glb`);
+    const obj = await loader.instance(`${qs.get('dir') ?? 'assets/characters'}/${charId}/${charId}.glb`);
     const rig = new RigInfo(obj);
     const holder = new THREE.Group();
     const s = 1.8 / rig.height;
