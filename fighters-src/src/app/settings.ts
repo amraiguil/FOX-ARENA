@@ -14,8 +14,8 @@ export interface Settings {
   keysVersion?: number;
 }
 
-/** 2 = arrow-key movement, two-step specials, three-key supers */
-const KEYS_VERSION = 2;
+/** 3 = Z Q S D movement for player 1, arrows for player 2, two-step specials, three-key supers */
+const KEYS_VERSION = 3;
 
 const KEY = 'fox-fighters.settings.v1';
 

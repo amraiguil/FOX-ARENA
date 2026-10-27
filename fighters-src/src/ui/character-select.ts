@@ -245,7 +245,7 @@ export function characterSelect(mode: FightMode, defaults: { difficulty: Difficu
       'footer.select-foot',
       {},
       keyHints([
-        [['←', '→'], 'Browse'],
+        [['Q', 'D'], 'Browse'],
         [['Enter'], 'Choose'],
         [['Esc'], 'Back'],
       ]),

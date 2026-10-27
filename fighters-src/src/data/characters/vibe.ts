@@ -9,7 +9,7 @@ const COLOR = '#d4ff2a';
 
 /**
  * VIBE, the voxel hero: a small, square-built brawler who fights to a beat.
- * Every input is two arrows + one key; the super and climax are three-key chords like everyone else.
+ * Every special is two directions + one key; the super and climax are three-key chords like everyone else.
  */
 export const VIBE: CharacterDef = {
   id: ID,

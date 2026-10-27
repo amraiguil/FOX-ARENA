@@ -91,7 +91,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
               [['B'], 'Back'],
             ]
           : [
-              [['↑', '↓'], 'Move'],
+              [['Z', 'S'], 'Move'],
               [['Enter'], 'Select'],
               [['Esc'], 'Back'],
             ],
