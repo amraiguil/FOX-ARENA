@@ -166,6 +166,10 @@ export class FightScene {
         this.cam.punch(0.6);
       }
       if (ev.type === 'super' && ev.climax) this.cam.shake(0.18, 30);
+      if (ev.type === 'hit' && ev.vfx === 'quake') {
+        this.cam.shake(ev.heavy ? 0.16 : 0.1, ev.heavy ? 14 : 8);
+        if (ev.heavy) this.cam.punch(0.5);
+      }
     }
     if (events.length) this.onEvents(events);
     if (this.match.phase !== this.lastPhase) {
@@ -184,7 +188,8 @@ export class FightScene {
   render(dt: number): void {
     this.time += dt;
     const w = this.match.world;
-    const animDt = this.paused ? 0 : dt * this.match.slowmo;
+    // (a testing hold with no frames left freezes the visuals too, so screenshots catch short effects)
+    const animDt = this.paused || this.stepBudget === 0 ? 0 : dt * this.match.slowmo;
     this.syncViews(animDt);
     this.effects.syncProjectiles(w.projectiles, animDt);
     this.effects.update(animDt);

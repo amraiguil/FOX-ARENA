@@ -1,6 +1,7 @@
 import type { CharacterDef } from '../../combat/types';
 import { activeBox, box, projectile, special } from '../moves/builders';
 import { buildNormals, buildThrow } from '../moves/normals';
+import { CLIMAX_COST } from '../moves/universal';
 import { COMMON_MISSING } from './common';
 
 const ID = 'orin';
@@ -191,8 +192,39 @@ export const ORIN: CharacterDef = {
       ai: { role: 'finisher', minRange: 0, maxRange: 1.4, weight: 2 },
     }),
   ],
+  climax: special(ID, 'badger_cyclone_climax', {
+    name: 'Badger Cyclone',
+    description: 'CLIMAX (3 bars): ten cartwheels in three seconds. Every flip slams the opponent, and the last one launches them.',
+    category: 'super',
+    motion: '236236',
+    button: 'K',
+    startup: 10,
+    // 10 flips: 15 frames each plus a 4-frame impact pause per hit, about 3 seconds in all
+    active: 152,
+    recovery: 24,
+    meterCost: CLIMAX_COST,
+    damage: 48,
+    chip: 6,
+    hitstun: 30,
+    blockstun: 22,
+    hitstop: 8,
+    invuln: [{ from: 1, to: 40, kind: 'full' }],
+    movement: [{ from: 10, to: 162, vx: 0.02 }],
+    // the first hit lands as the legs come over in the first flip, then once per flip
+    hitboxes: [activeBox(19, 162, box(0.55, 0.95, 1.25, 1.8))],
+    hits: 10,
+    hitInterval: 15,
+    knockback: { x: 0.02, y: 0 },
+    pushback: 0.02,
+    finish: { knockback: { x: 0.09, y: 0.24 }, launch: true },
+    hidden: true,
+    anim: 'baked_cyclone',
+    vfx: 'quake',
+    color: COLOR,
+    ai: { role: 'finisher', minRange: 0, maxRange: 2.2, weight: 2 },
+  }),
   // procedural fallbacks, used only if the GLB is missing its animation clips
-  animations: { baked_cartwheel: 'sp_overhand', baked_combination: 'sp_kick_flurry' },
+  animations: { baked_cartwheel: 'sp_overhand', baked_combination: 'sp_kick_flurry', baked_cyclone: 'sp_kick_flurry' },
   // ORIN only: clips from his own animated FBX (badgerrr.zip, 24 fps, Blender frame numbers).
   // hitAt = the frame where the fist or boot is fully out; the clip is time-warped onto the hit frame.
   bakedAnims: {
@@ -205,6 +237,8 @@ export const ORIN: CharacterDef = {
     hit_body: { clip: 'hit_to_body_01', from: 1, to: 32, fps: 24, speed: 2, inPlace: true },
     hit_high: { clip: 'hit_to_head', from: 1, to: 45, fps: 24, speed: 2, inPlace: true },
     defeat: { clip: 'defeat_03', from: 48, to: 134, fps: 24, speed: 1.3, inPlace: true },
+    // Badger Cyclone climax: arms up (14-26), ten looped cartwheels (26-68) over the active frames, then land (68-90)
+    baked_cyclone: { clip: 'flip', from: 14, to: 90, fps: 24, loop: { from: 26, to: 68, count: 10 }, inPlace: true },
     // match start (round 1 intro, before GO!): arms up, cartwheel, land back in place
     intro: { clip: 'flip', from: 8, to: 95, fps: 24, speed: 1.6, inPlace: true },
     victory: { clip: 'shovel', from: 1, to: 373, fps: 24, speed: 1, inPlace: true },

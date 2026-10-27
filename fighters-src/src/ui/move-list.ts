@@ -72,13 +72,15 @@ export function moveList(startId: string, onClose: () => void): Screen {
           h(
             'ul.move-rows',
             {},
-            ...c.supers.slice(0, 1).map((m) =>
-              universalRow(
-                `${CLIMAX_NAMES[c.id] ?? 'Climax'}`,
-                chordGlyphs('climax'),
-                `3 meter bars. All three kick keys together: a longer, invincible ${m.name} that deals 60% more damage.`,
-              ),
-            ),
+            ...(c.climax
+              ? [universalRow(c.climax.name, chordGlyphs('climax'), `3 meter bars. All three kick keys together. ${c.climax.description.replace(/^CLIMAX \(3 bars\): /, '')}`)]
+              : c.supers.slice(0, 1).map((m) =>
+                  universalRow(
+                    `${CLIMAX_NAMES[c.id] ?? 'Climax'}`,
+                    chordGlyphs('climax'),
+                    `3 meter bars. All three kick keys together: a longer, invincible ${m.name} that deals 60% more damage.`,
+                  ),
+                )),
           ),
         ),
         h(

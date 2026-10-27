@@ -362,7 +362,19 @@ export class AnimationController {
     const dur = clip.duration;
     const total = timing.startup + timing.active + timing.recovery;
     let t: number;
-    if (def.hitAt?.length && timing.hitFrames?.length && total > 0) {
+    if (def.loop && total > 0) {
+      const lp = def.loop;
+      const s = Math.max(1, timing.startup);
+      const a = Math.max(1, timing.active);
+      const r = Math.max(1, timing.recovery);
+      let src: number;
+      if (frame <= s) src = def.from + ((lp.from - def.from) * frame) / s;
+      else if (frame < s + a) {
+        const u = ((frame - s) / a) * lp.count;
+        src = lp.from + (u - Math.floor(u)) * (lp.to - lp.from);
+      } else src = lp.to + ((def.to - lp.to) * Math.min(1, (frame - s - a) / r));
+      t = (src - def.from) / def.fps;
+    } else if (def.hitAt?.length && timing.hitFrames?.length && total > 0) {
       // piecewise-linear warp: move start -> from, each hit frame -> its contact frame, move end -> to
       const pts: Array<[number, number]> = [[0, 0]];
       def.hitAt.forEach((src, i) => {

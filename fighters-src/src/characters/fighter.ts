@@ -42,6 +42,8 @@ export interface HitInfo {
   attacker: 0 | 1;
   attackerX: number;
   moveId: string;
+  /** visual style of the move (hit effects can react to it) */
+  vfx?: string;
   category: MoveCategory;
   damage: number;
   chip: number;
@@ -158,7 +160,7 @@ export class Fighter {
     this.shatterMove = buildShatter(def);
     this.rollMove = buildRoll(def, false);
     this.rollBackMove = buildRoll(def, true);
-    this.climaxMoves = def.supers.map((m) => buildClimax(def, m));
+    this.climaxMoves = def.climax ? [def.climax] : def.supers.map((m) => buildClimax(def, m));
   }
 
   /** outgoing damage multiplier: MAX Mode +10%, EX specials +30% */
@@ -1059,6 +1061,7 @@ export class Fighter {
       heavy: info.hitstop >= 12 || info.category === 'super',
       moveId: info.moveId,
       color: info.color,
+      vfx: info.vfx,
     });
 
     if (this.health <= 0) {

@@ -137,11 +137,11 @@ export class CombatSystem implements FighterContext {
       hitstun: d.hitstun,
       blockstun: d.blockstun,
       hitstop,
-      knockback: d.knockback,
+      knockback: d.finish && lastHit ? d.finish.knockback : d.knockback,
       pushback: d.pushback,
       guard: d.guard,
       juggle: d.juggle,
-      launch: !!d.launch,
+      launch: !!d.launch || (!!d.finish?.launch && lastHit),
       knockdown: !!d.knockdown,
       airUnblockable: !!d.airUnblockable,
       isProjectile: false,
@@ -149,6 +149,7 @@ export class CombatSystem implements FighterContext {
       strengthBonus: d.strengthScaled ? STRENGTH_DAMAGE[s] : 0,
       meterGain: d.meterGain,
       color: d.color,
+      vfx: d.vfx,
       contact,
     };
   }

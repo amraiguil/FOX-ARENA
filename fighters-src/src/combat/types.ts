@@ -151,6 +151,8 @@ export interface MoveData {
   hitboxes: HitboxSpec[];
   /** number of hits allowed per move (multi-hit), default 1 */
   hits?: number;
+  /** multi-hit: the last hit uses this knockback and launches (earlier hits keep the victim in place) */
+  finish?: { knockback: { x: number; y: number }; launch?: boolean };
   /** frames between re-hits for multi-hit moves */
   hitInterval?: number;
   launch?: boolean;
@@ -230,6 +232,11 @@ export interface BakedAnim {
   hitAt?: number[];
   fit?: boolean;
   speed?: number;
+  /**
+   * attacks: play [from, loop.from] over startup, repeat [loop.from, loop.to] `count` times over the
+   * active frames, then [loop.to, to] over recovery
+   */
+  loop?: { from: number; to: number; count: number };
   /** remove the clip's horizontal root travel (the simulation moves the fighter) */
   inPlace?: boolean;
 }
@@ -267,6 +274,8 @@ export interface CharacterDef {
   supers: MoveData[];
   throwMove: MoveData;
   animations: AnimationMapping;
+  /** character-specific climax super (replaces the default powered-up copy of the first super) */
+  climax?: MoveData;
   /** logical animation name -> segment of the GLB's baked clip; overrides the procedural pose library */
   bakedAnims?: Record<string, BakedAnim>;
   /** per-character rest pose correction for the procedural animation library */

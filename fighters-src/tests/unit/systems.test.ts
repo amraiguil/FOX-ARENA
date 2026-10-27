@@ -156,4 +156,21 @@ describe('ORIN baked moves', () => {
     expect(ev.find((e) => e.type === 'move-start' && e.by === 0)?.moveId).toBe('orin.badger_combination');
     expect(ev.filter((e) => (e.type === 'hit' || e.type === 'block') && e.by === 0 && e.moveId === 'orin.badger_combination').length).toBe(3);
   });
+
+  it('Badger Cyclone climax: J+K+L at 3 bars, ten flips in three seconds, the last one launches', () => {
+    const w = world('orin', 'fox');
+    place(w, -0.8, 0.4);
+    w.fighters[0].meter.gain(CLIMAX_COST);
+    const ev = run(w, 360, [IN.LK | IN.MK | IN.HK]);
+    const sup = ev.find((e) => e.type === 'super' && e.by === 0);
+    expect(sup?.moveId).toBe('orin.badger_cyclone_climax');
+    const hits = ev.filter((e) => e.type === 'hit' && e.by === 0 && e.moveId === 'orin.badger_cyclone_climax');
+    expect(hits.length).toBe(10);
+    expect(hits.every((h) => h.vfx === 'quake')).toBe(true);
+    // ten hits spread over about three seconds of the move
+    expect(hits[9].frame - hits[0].frame).toBeGreaterThanOrEqual(150);
+    expect(hits[9].frame - hits[0].frame).toBeLessThanOrEqual(185);
+    expect(w.fighters[1].health).toBeLessThan(1000 - 300);
+    expect(w.fighters[0].meter.value).toBe(0);
+  });
 });

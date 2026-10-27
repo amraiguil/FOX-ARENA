@@ -262,6 +262,17 @@ export class Effects {
         this.emit({ tex: 'ring', pos, color: c, life: heavy ? 0.3 : 0.2, size: 0.2, size1: heavy ? 3 : 1.5 });
         this.burst(pos, c, heavy ? 26 : 12, heavy ? 12 : 7, heavy ? 0.75 : 0.45, heavy ? 0.4 : 0.3);
         if (ev.counterHit) this.emit({ tex: 'ring', pos, color: '#ffd35a', life: 0.4, size: 0.5, size1: 4.2 });
+        if (ev.vfx === 'quake') {
+          // heavy impact: red damage flare on the victim, a ground shockwave, flying debris and dust
+          const victim = ev.target !== undefined ? fighters[ev.target] : null;
+          const body = new THREE.Vector3(victim ? victim.x : ev.x, (victim ? victim.y : 0) + 1, 0.38);
+          this.emit({ tex: 'glow', pos: body, color: '#ff2a1a', life: 0.22, size: 2.2, size1: 3.2, opacity: 0.8 });
+          this.emit({ tex: 'star', pos: body, color: '#ff7a2a', life: 0.2, size: 1.4, size1: 3, spin: (Math.random() - 0.5) * 8 });
+          this.emit({ tex: 'ring', pos: new THREE.Vector3(ev.x, 0.08, 0.3), color: '#ffb347', life: 0.35, size: 0.4, size1: 3.6 });
+          this.burst(body, '#ff6a2a', 18, 10, 0.6, 0.35);
+          this.burst(new THREE.Vector3(ev.x, 0.15, 0.3), '#8a6a48', 14, 7, 0.55, 0.4);
+          this.dust(ev.x, '#9a8466', 10);
+        }
         break;
       }
       case 'block':
