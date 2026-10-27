@@ -48,6 +48,8 @@ export class FightScene {
   cpuHeld = false;
   dummy: DummyController | null = null;
   paused = false;
+  /** testing aid: when not null, the simulation only advances by this many more frames */
+  stepBudget: number | null = null;
   /** stats for the results screen */
   stats = { maxCombo: [0, 0] as [number, number], damage: [0, 0] as [number, number], supers: [0, 0] as [number, number], specials: [0, 0] as [number, number] };
   /** UI hooks */
@@ -129,6 +131,10 @@ export class FightScene {
   /** One fixed simulation step (60 Hz). */
   simulate(): void {
     if (this.paused) return;
+    if (this.stepBudget !== null) {
+      if (this.stepBudget <= 0) return;
+      this.stepBudget--;
+    }
     const inp = this.svc.input;
     let i0 = this.sources[0] ? this.sources[0].next() : inp.read(0);
     let i1 = this.sources[1] ? (this.cpuHeld ? 0 : this.sources[1].next()) : this.setup.mode === 'versus' ? inp.read(1) : 0;

@@ -109,6 +109,8 @@ export class AssetLoader {
   async instance(path: string, onBytes?: (frac: number) => void): Promise<THREE.Object3D> {
     const g = await this.loadGLTF(path, onBytes);
     const obj = cloneSkinned(g.scene);
+    // animation clips baked into the file (shared, read-only)
+    obj.userData.clips = g.animations;
     obj.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {

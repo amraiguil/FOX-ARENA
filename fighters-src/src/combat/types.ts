@@ -212,6 +212,28 @@ export interface CharacterStats {
   height: number;
 }
 
+/**
+ * A move cut from an animation baked into the character's GLB (frames of the source clip).
+ * `fit` stretches it over the move's frame data; otherwise it plays at `speed` x real time.
+ */
+export interface BakedAnim {
+  /** clip name in the GLB (exact, or the start of a long name); default: the first clip */
+  clip?: string;
+  /** source frames (Blender frame numbers) */
+  from: number;
+  to: number;
+  fps: number;
+  /**
+   * attacks: the source frame where each hit connects. The clip is time-warped so these frames
+   * land exactly on the move's hit frames (startup + 1, then every hitInterval).
+   */
+  hitAt?: number[];
+  fit?: boolean;
+  speed?: number;
+  /** remove the clip's horizontal root travel (the simulation moves the fighter) */
+  inPlace?: boolean;
+}
+
 export interface AnimationMapping {
   /** maps logical animation names to clip names available on the model */
   [logical: string]: string;
@@ -245,6 +267,8 @@ export interface CharacterDef {
   supers: MoveData[];
   throwMove: MoveData;
   animations: AnimationMapping;
+  /** logical animation name -> segment of the GLB's baked clip; overrides the procedural pose library */
+  bakedAnims?: Record<string, BakedAnim>;
   /** per-character rest pose correction for the procedural animation library */
   restAdjust?: Record<string, [number, number, number]>;
   cpu: CpuProfile;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ANIMS, resolvePose } from './pose-library';
+import type { BakedAnim } from '../combat/types';
 import type { AnimDef, KeyTime, LimbPose, Pose, Timing, V3 } from './pose-types';
 
 const DEG = Math.PI / 180;
@@ -221,6 +222,61 @@ export function animIsGroundSnapped(name: string): boolean {
 }
 
 /**
+ * Cut [from, to] (source frames) out of a baked clip. Only rotations are kept (plus the hips
+ * position) so the model's proportions stay as imported; with `inPlace` the hips' horizontal
+ * travel is removed, measured along the hips' parent "up" axis.
+ */
+export function cutBakedClip(src: THREE.AnimationClip, name: string, def: BakedAnim, root: THREE.Object3D): THREE.AnimationClip {
+  const keep = src.tracks.filter((t) => t.name.endsWith('.quaternion') || t.name === 'Hips.position');
+  // resample every track at each source frame of the cut (exported tracks can have sparse keys,
+  // and a plain frame-range cut would drop the keys either side of the range)
+  const times: number[] = [];
+  for (let f = def.from; f <= def.to; f++) times.push((f - def.from) / def.fps);
+  const tracks = keep.map((t) => {
+    const interp = t.createInterpolant();
+    const size = t.getValueSize();
+    const values: number[] = [];
+    for (let f = def.from; f <= def.to; f++) {
+      const v = interp.evaluate(f / def.fps);
+      for (let i = 0; i < size; i++) values.push(v[i]);
+    }
+    if (t.name.endsWith('.quaternion')) {
+      for (let i = 0; i < values.length; i += 4) {
+        const l = Math.hypot(values[i], values[i + 1], values[i + 2], values[i + 3]) || 1;
+        for (let j = 0; j < 4; j++) values[i + j] /= l;
+      }
+      return new THREE.QuaternionKeyframeTrack(t.name, times, values);
+    }
+    return new THREE.VectorKeyframeTrack(t.name, times, values);
+  });
+  const clip = new THREE.AnimationClip(name, (def.to - def.from) / def.fps, tracks);
+  const hips = clip.tracks.find((t) => t.name === 'Hips.position');
+  if (hips && def.inPlace) {
+    let hb: THREE.Object3D | undefined;
+    root.traverse((o) => {
+      if (o.name === 'Hips' && !hb) hb = o;
+    });
+    const up = new THREE.Vector3(0, 1, 0);
+    if (hb?.parent) {
+      root.updateMatrixWorld(true);
+      const inv = new THREE.Matrix3().setFromMatrix4(hb.parent.matrixWorld).invert();
+      up.applyMatrix3(inv).normalize();
+    }
+    const v = hips.values;
+    const p0 = new THREE.Vector3(v[0], v[1], v[2]);
+    const d = new THREE.Vector3();
+    for (let i = 0; i < v.length; i += 3) {
+      d.set(v[i], v[i + 1], v[i + 2]).sub(p0);
+      const h = d.dot(up);
+      v[i] = p0.x + up.x * h;
+      v[i + 1] = p0.y + up.y * h;
+      v[i + 2] = p0.z + up.z * h;
+    }
+  }
+  return clip;
+}
+
+/**
  * Drives a model's AnimationMixer from the simulation: the fighter state picks the
  * clip and the exact frame; the mixer only handles sampling and cross-fades.
  */
@@ -234,11 +290,18 @@ export class AnimationController {
   /** maps logical animation names to library names (from the character definition) */
   private readonly mapping: Record<string, string>;
   snap = true;
+  /** logical name -> clip cut from the model's own baked animation */
+  readonly baked = new Map<string, { clip: THREE.AnimationClip; def: BakedAnim }>();
 
-  constructor(root: THREE.Object3D, rig: RigInfo, mapping: Record<string, string> = {}) {
+  constructor(root: THREE.Object3D, rig: RigInfo, mapping: Record<string, string> = {}, baked: Record<string, BakedAnim> = {}) {
     this.mixer = new THREE.AnimationMixer(root);
     this.rig = rig;
     this.mapping = mapping;
+    const clips = (root.userData.clips ?? []) as THREE.AnimationClip[];
+    for (const [logical, def] of Object.entries(baked)) {
+      const src = def.clip ? clips.find((c) => c.name === def.clip) ?? clips.find((c) => c.name.startsWith(def.clip!)) : clips[0];
+      if (src) this.baked.set(logical, { clip: cutBakedClip(src, `baked:${logical}`, def, root), def });
+    }
   }
 
   /** Resolve a logical animation name to an existing library animation (with documented fallbacks). */
@@ -265,6 +328,11 @@ export class AnimationController {
    * @param timing for attacks: the move's frame data; otherwise {startup:0, active:0, recovery:length}
    */
   play(logical: string, frame: number, timing: Timing, loop: boolean, mirror: boolean, fadeFrames = 4): void {
+    const b = this.baked.get(logical);
+    if (b) {
+      this.playBaked(b.clip, b.def, frame, timing, fadeFrames);
+      return;
+    }
     const name = this.resolve(logical);
     const clip = this.clipFor(name, timing, mirror);
     const key = clip.name + '|' + clip.duration;
@@ -286,6 +354,46 @@ export class AnimationController {
     if (loop) t = ((t % dur) + dur) % dur;
     else t = Math.min(dur - 1e-4, Math.max(0, t));
     this.current!.time = t;
+  }
+
+  private playBaked(clip: THREE.AnimationClip, def: BakedAnim, frame: number, timing: Timing, fadeFrames: number): void {
+    this.switchTo(clip, false, fadeFrames, clip.name);
+    this.snap = false;
+    const dur = clip.duration;
+    const total = timing.startup + timing.active + timing.recovery;
+    let t: number;
+    if (def.hitAt?.length && timing.hitFrames?.length && total > 0) {
+      // piecewise-linear warp: move start -> from, each hit frame -> its contact frame, move end -> to
+      const pts: Array<[number, number]> = [[0, 0]];
+      def.hitAt.forEach((src, i) => {
+        const sim = timing.hitFrames![Math.min(i, timing.hitFrames!.length - 1)];
+        if (sim > pts[pts.length - 1][0]) pts.push([sim, (src - def.from) / def.fps]);
+      });
+      pts.push([Math.max(total, pts[pts.length - 1][0] + 1), dur]);
+      const k = pts.findIndex((p) => p[0] >= frame);
+      if (k <= 0) t = 0;
+      else {
+        const [f0, t0] = pts[k - 1];
+        const [f1, t1] = pts[k];
+        t = t0 + ((frame - f0) / (f1 - f0)) * (t1 - t0);
+      }
+      if (frame > pts[pts.length - 1][0]) t = dur;
+    } else t = def.fit && total > 0 ? (frame / total) * dur : (frame / 60) * (def.speed ?? 1);
+    this.current!.time = Math.min(dur - 1e-4, Math.max(0, t));
+  }
+
+  private switchTo(clip: THREE.AnimationClip, loop: boolean, fadeFrames: number, key: string): void {
+    if (key === this.currentKey) return;
+    const action = this.mixer.clipAction(clip);
+    action.reset();
+    action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+    action.clampWhenFinished = true;
+    action.timeScale = 0;
+    action.play();
+    if (this.current && fadeFrames > 0) this.current.crossFadeTo(action, fadeFrames / 60, false);
+    else if (this.current) this.current.stop();
+    this.current = action;
+    this.currentKey = key;
   }
 
   update(dt: number): void {

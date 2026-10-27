@@ -33,7 +33,7 @@ export class FighterView {
     model.scale.setScalar(this.scale);
     this.root.add(model);
     this.root.name = `fighter-${def.id}`;
-    this.anim = new AnimationController(model, this.rig, def.animations);
+    this.anim = new AnimationController(model, this.rig, def.animations, def.bakedAnims);
     this.footL = this.rig.bones.get('Foot_L');
     this.footR = this.rig.bones.get('Foot_R');
     this.accent = new THREE.Color(def.color);
@@ -62,10 +62,12 @@ export class FighterView {
     this.root.rotation.y = this.yaw;
 
     const a = f.animationState();
-    let timing = { startup: 0, active: 0, recovery: a.length };
+    let timing: { startup: number; active: number; recovery: number; hitFrames?: number[] } = { startup: 0, active: 0, recovery: a.length };
     if (f.state === 'attack' && f.move) {
       const d = f.move.data;
-      timing = { startup: d.startup, active: d.active, recovery: d.recovery };
+      const n = Math.max(1, d.hits ?? 1);
+      const hitFrames = Array.from({ length: n }, (_, i) => d.startup + 1 + i * (d.hitInterval ?? 0));
+      timing = { startup: d.startup, active: d.active, recovery: d.recovery, hitFrames };
     }
     const fade = f.state === 'attack' ? 2 : f.state === 'hitstun' || f.state === 'blockstun' ? 1 : 5;
     this.anim.play(a.anim, a.frame, timing, a.loop, f.facing === -1, fade);

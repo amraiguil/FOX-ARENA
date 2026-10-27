@@ -53,4 +53,6 @@ export interface Timing {
   startup: number;
   active: number;
   recovery: number;
+  /** frames (from 1) where hits connect, for clips that sync to them */
+  hitFrames?: number[];
 }

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { DummyMode } from '../ai/cpu-controller';
 import { AudioSystem } from '../audio/audio';
 import { ROSTER, validateRoster } from '../characters/character-registry';
@@ -439,6 +440,28 @@ export class App {
           if (app.fight) app.fight.cpuHeld = on;
         },
         roster: ROSTER.map((c: CharacterDef) => c.id),
+        /** testing aid: freeze the simulation (true) and advance it n frames at a time with step() */
+        hold(on: boolean) {
+          if (app.fight) app.fight.stepBudget = on ? 0 : null;
+        },
+        step(n: number) {
+          if (app.fight && app.fight.stepBudget !== null) app.fight.stepBudget += n;
+        },
+        get stepsLeft() {
+          return app.fight?.stepBudget ?? 0;
+        },
+        /** testing aid: where fighter i's model is drawn (world bounding box) and which clip plays */
+        viewInfo(i: 0 | 1) {
+          const v = app.fight?.views[i];
+          if (!v) return null;
+          const b = new THREE.Box3().setFromObject(v.model, true);
+          const mats: string[] = [];
+          v.model.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+            if (m) mats.push(`${m.type} t=${m.transparent} o=${m.opacity} dw=${m.depthWrite} side=${m.side} vis=${o.visible} at=${m.alphaTest}`);
+          });
+          return { min: b.min.toArray(), max: b.max.toArray(), scale: v.model.scale.x, visible: v.model.visible, baked: [...v.anim.baked.keys()], mats };
+        },
       },
     };
   }

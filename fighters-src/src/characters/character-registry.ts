@@ -41,7 +41,8 @@ export const REQUIRED_SLOTS: Array<{ slot: string; accepts: MoveCategory[] }> = 
 const VALID_MOTIONS = new Set(['none', 'charge46', 'charge28', ...Object.keys(MOTIONS)]);
 const VALID_BUTTONS = new Set<string>([...BUTTONS, 'P', 'K', 'PP', 'KK', 'THROW']);
 
-function animResolvable(name: string, mapping: Record<string, string>): boolean {
+function animResolvable(name: string, mapping: Record<string, string>, baked?: Record<string, unknown>): boolean {
+  if (baked && name in baked) return true;
   const mapped = mapping[name] ?? name;
   return !!ANIMS[mapped] || !!ANIMS[FALLBACKS[mapped] ?? ''];
 }
@@ -71,7 +72,7 @@ function validateMove(def: CharacterDef, m: MoveData, errors: string[], warnings
   const doesSomething =
     m.hitboxes.length > 0 || (m.projectiles?.length ?? 0) > 0 || !!m.grab || !!m.counter || !!m.heal || !!m.teleport || !!m.armor || (m.invuln?.length ?? 0) > 0 || (m.movement?.length ?? 0) > 0;
   if (!doesSomething) errors.push(`${where}: move has no gameplay effect`);
-  if (!animResolvable(m.anim, def.animations)) errors.push(`${where}: animation "${m.anim}" not found and has no fallback`);
+  if (!animResolvable(m.anim, def.animations, def.bakedAnims)) errors.push(`${where}: animation "${m.anim}" not found and has no fallback`);
   if (m.category !== 'normal' && m.category !== 'throw' && !m.hidden && !m.ai) errors.push(`${where}: missing CPU usage rule (ai)`);
   if (m.category === 'super' && m.meterCost <= 0) errors.push(`${where}: super must cost meter`);
   if (m.hidden && m.motion !== 'none') warnings.push(`${where}: hidden move has an input`);
@@ -108,7 +109,7 @@ export function validateCharacter(def: CharacterDef): ValidationResult {
     if (seen.has(key)) errors.push(`${def.id}: ${m.id} and ${seen.get(key)} share the same input`);
     seen.set(key, m.id);
   }
-  for (const a of REQUIRED_ANIMS) if (!animResolvable(a, def.animations)) errors.push(`${def.id}: required animation "${a}" unavailable`);
+  for (const a of REQUIRED_ANIMS) if (!animResolvable(a, def.animations, def.bakedAnims)) errors.push(`${def.id}: required animation "${a}" unavailable`);
   return { id: def.id, ok: errors.length === 0, errors, warnings };
 }
 

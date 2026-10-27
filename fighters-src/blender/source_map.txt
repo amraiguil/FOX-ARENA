@@ -1,6 +1,6 @@
 futuristic_fox futuristic_fox fox
 nyx_v2 nyx_v2 nyx
-# orin: rigged Mixamo source, imported with blender/scripts/import_mixamo.py (raw_assets/orin_v3)
+# orin: rigged + animated Mixamo source with 11 clips, imported with blender/scripts/import_mixamo.py <fbx> <glb> "" 0.8 all defeat_02 (raw_assets/orin_v5)
 bastion_v2 bastion_v2 bastion
 mira_v2 mira_v2 mira
 null_v2 null_v2 null

@@ -139,3 +139,21 @@ describe('KOF-style systems', () => {
     expect(ev.find((e) => e.type === 'super')?.moveId).toBe('fox.kitsune_overdrive');
   });
 });
+
+describe('ORIN baked moves', () => {
+  it('Badger Wheel: down, back + punch starts the cartwheel overhead', () => {
+    const w = world('orin', 'fox');
+    place(w, -1.6, 0.4);
+    const ev = run(w, 80, motion([2, 4], IN.MP));
+    expect(ev.find((e) => e.type === 'move-start' && e.by === 0)?.moveId).toBe('orin.badger_wheel');
+    expect(ev.some((e) => e.type === 'hit' && e.by === 0 && e.moveId === 'orin.badger_wheel')).toBe(true);
+  });
+
+  it('Badger Combination: back, down + kick lands three hits', () => {
+    const w = world('orin', 'fox');
+    place(w, -0.7, 0.4);
+    const ev = run(w, 90, motion([4, 2], IN.MK));
+    expect(ev.find((e) => e.type === 'move-start' && e.by === 0)?.moveId).toBe('orin.badger_combination');
+    expect(ev.filter((e) => (e.type === 'hit' || e.type === 'block') && e.by === 0 && e.moveId === 'orin.badger_combination').length).toBe(3);
+  });
+});
