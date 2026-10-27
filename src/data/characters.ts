@@ -114,7 +114,7 @@ export const CHARACTERS: CharacterDef[] = [
     animations, moves: foxMoves, hurtbox: { x: 0, y: 1.3, w: .86, h: 2.6 }, stats: { power: 3, speed: 5, range: 4 },
   },
   {
-    id: 'voxel', name: 'MONOLITH', title: 'THE LAST SENTINEL', archetype: 'POWER / ARMOR',
+    id: 'voxel', name: 'VIBE', title: 'THE VIBE HERO', archetype: 'POWER / ARMOR',
     description: 'Heavy pressure, armored approaches and seismic control. Slower movement trades mobility for crushing impact.',
     color: '#ff824c', accent: '#ffcf83', health: 1150, walkSpeed: 3.2, dashSpeed: 8.5,
     jumpVelocity: 8.6, gravity: 24.5, weight: 1.15, scale: 1, meterMax: 300,
@@ -138,9 +138,6 @@ function variant(id:string,name:string,title:string,base:number,color:string,hea
     animations:{...source.animations},hurtbox:{...source.hurtbox},stats:{power:power>1?5:3,speed:speed>4?5:3,range:4}};
 }
 CHARACTERS.push(
-  variant('zombie','ZOMBIE','THE NIGHT WALKER',1,'#50e6c5',1100,3.5,.95),
-  variant('cow','BULLWARK','THE VOXEL COW',1,'#c29cff',1200,3.0,1.04),
   variant('owl','STRIX','THE WINGED OWL',0,'#d9f58a',950,4.3,.96),
-  variant('red','REDLINE','THE CRIMSON SPARK',0,'#ff624b',1025,3.9,1.02),
   ...NEW_FIGHTERS,
 );
