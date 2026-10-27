@@ -34,11 +34,22 @@ BONES = [
     ("Shoulder_L", "Chest", "clavicle_L", "shoulder_L"),
     ("UpperArm_L", "Shoulder_L", "shoulder_L", "elbow_L"),
     ("LowerArm_L", "UpperArm_L", "elbow_L", "wrist_L"),
-    ("Hand_L", "LowerArm_L", "wrist_L", "hand_end_L"),
+    ("Hand_L", "LowerArm_L", "wrist_L", "palm_L"),
+    ("Fingers_L", "Hand_L", "palm_L", "finger_tip_L"),
     ("UpperLeg_L", "Hips", "hip_L", "knee_L"),
     ("LowerLeg_L", "UpperLeg_L", "knee_L", "ankle_L"),
-    ("Foot_L", "LowerLeg_L", "ankle_L", "toe_L"),
+    ("Foot_L", "LowerLeg_L", "ankle_L", "ball_L"),
+    ("Toe_L", "Foot_L", "ball_L", "toe_tip_L"),
 ]
+# bones left out when a landmark file sets "digits": false (blocky / voxel hands and feet)
+DIGIT_BONES = {"Fingers_L", "Fingers_R", "Toe_L", "Toe_R"}
+# derived landmarks: palm = where the fingers start, ball = where the toes start
+DERIVED = {
+    "palm": ("wrist", "hand_end", 0.45),
+    "finger_tip": ("wrist", "hand_end", 1.12),
+    "ball": ("ankle", "toe", 0.58),
+    "toe_tip": ("ankle", "toe", 1.1),
+}
 
 
 def mirror_name(n: str) -> str:
@@ -55,6 +66,14 @@ def full_bone_list():
 
 
 def landmark(lm: dict, key: str) -> Vector:
+    base = key[:-2] if key[-2:] in ("_L", "_R") else key
+    if base in DERIVED and key not in lm:
+        a, b, f = DERIVED[base]
+        side = key[-2:]
+        pa, pb = landmark(lm, a + side), landmark(lm, b + side)
+        if not lm.get("digits", True) and base in ("palm", "ball"):
+            f = 1.0  # no fingers / toes: the hand and foot bones run the whole length
+        return pa + (pb - pa) * f
     if key in lm:
         return Vector(lm[key])
     if key.endswith("_R"):
@@ -89,6 +108,8 @@ def build_armature(lm: dict, height: float):
     bpy.ops.object.mode_set(mode="EDIT")
     eb = arm_data.edit_bones
     for name, parent, h, t in full_bone_list():
+        if name in DIGIT_BONES and not lm.get("digits", True):
+            continue
         b = eb.new(name)
         b.head = landmark(lm, h) * height
         b.tail = landmark(lm, t) * height
@@ -184,7 +205,90 @@ def island_rigid_weights(ob, arm) -> int:
     return count
 
 
-ARM_CHAIN = ("UpperArm", "LowerArm", "Hand")
+def _smooth(e0: float, e1: float, x: float) -> float:
+    t = min(1.0, max(0.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+def sharpen_limbs(ob, arm, blend: float = 0.03) -> int:
+    """Give arms and legs real 'bones'.
+
+    Bone-heat weights spread each limb bone's influence along the whole limb and leave part
+    of the upper arm / thigh on the body, so elbows and knees bend like rubber hoses. Here:
+      1. inside every limb chain (upper arm > forearm > hand > fingers, thigh > shin > foot > toes)
+         each vertex is re-weighted rigidly to the segment it lies on, with a short linear blend
+         only within `blend` (fraction of height) of the elbow / knee / wrist / ankle, and a
+         tighter one at the knuckles and toes;
+      2. vertices that clearly belong to the limb (much closer to it than to the body or the
+         other limb) are handed to the limb entirely past the first third of the upper arm /
+         thigh, so the limb moves as a solid piece instead of being dragged by the chest / hips.
+    The shoulder and hip keep the heat solver's soft blend into the body.
+    """
+    height = max((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
+    r = blend * height
+    lm_digit_r = 0.035 * height
+    segs = bone_segments(arm)
+    groups = {g.name: g for g in ob.vertex_groups}
+    idx_name = {g.index: g.name for g in ob.vertex_groups}
+    chains = []
+    for side in ("L", "R"):
+        for ch in (("UpperArm", "LowerArm", "Hand", "Fingers"), ("UpperLeg", "LowerLeg", "Foot", "Toe")):
+            names = [f"{c}_{side}" for c in ch if f"{c}_{side}" in segs and f"{c}_{side}" in groups]
+            if len(names) >= 3:
+                chains.append(names)
+    changed = 0
+    for chain in chains:
+        chain_set = set(chain)
+        others = [n for n in segs if n not in chain_set]
+        dirs = [(segs[n][1] - segs[n][0]).normalized() for n in chain]
+        joints = []  # (point, plane normal, half width)
+        for k in range(1, len(chain)):
+            m = dirs[k - 1] + dirs[k]
+            nrm = m.normalized() if m.length > 1e-6 else dirs[k]
+            joints.append((segs[chain[k]][0], nrm, r * (0.5 if k == 3 else 1.0)))
+        a0, a1 = segs[chain[0]]
+        for v in ob.data.vertices:
+            w = {idx_name[g.group]: g.weight for g in v.groups if g.weight > 0}
+            total = sum(w.get(n, 0.0) for n in chain)
+            if total < 1e-4:
+                continue
+            p = ob.matrix_world @ v.co
+            ts = [min(1.0, max(0.0, 0.5 + (p - jp).dot(jn) / (2 * jr))) for jp, jn, jr in joints]
+            new = []
+            acc = 1.0
+            for k in range(len(chain)):
+                if k < len(ts):
+                    new.append(acc * (1.0 - ts[k]))
+                    acc *= ts[k]
+                else:
+                    new.append(acc)
+            # fingers / toes take only what is really on them: feathers, capes or sleeves hanging
+            # past the hand stay with the hand instead of flapping when the fist closes
+            if len(chain) == 4 and new[3] > 0:
+                dd, tt = _seg_dist(p, *segs[chain[3]])
+                if dd > lm_digit_r or tt >= 0.999:
+                    new[2] += new[3]
+                    new[3] = 0.0
+            # how firmly does this vertex belong to the limb?
+            d_chain = min(_seg_dist(p, *segs[n])[0] for n in chain)
+            d_other = min(_seg_dist(p, *segs[n])[0] for n in others) if others else 1e9
+            _, u = _seg_dist(p, a0, a1)
+            along = 1.0 if ts and ts[0] > 0.5 else _smooth(0.2, 0.45, u)
+            firm = along * (1.0 - _smooth(0.55, 0.8, d_chain / max(d_other, 1e-9)))
+            share = total + (1.0 - total) * firm
+            if share > total + 1e-4 and total < 0.9999:
+                scale = (1.0 - share) / (1.0 - total)
+                for g in v.groups:
+                    n = idx_name[g.group]
+                    if n not in chain_set and g.weight > 0:
+                        g.weight = g.weight * scale
+            for k, n in enumerate(chain):
+                groups[n].add([v.index], new[k] * share, "REPLACE")
+            changed += 1
+    return changed
+
+
+ARM_CHAIN = ("UpperArm", "LowerArm", "Hand", "Fingers")
 
 
 def _seg_dist(p, a, c):
@@ -207,11 +311,13 @@ def classify_arms(ob, arm, lm) -> list:
     a fraction of the character height, scaled per character by "arm_radius_scale") AND is
     clearly closer to the arm than to any body bone ("arm_ratio")."""
     height = max((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
-    radii = [r * lm.get("arm_radius_scale", 1.0) * height for r in lm.get("arm_radius", DEFAULT_ARM_RADIUS)]
+    base_r = list(lm.get("arm_radius", DEFAULT_ARM_RADIUS))
+    base_r += [base_r[-1]] * (len(ARM_CHAIN) - len(base_r))  # fingers share the hand's radius
+    radii = [r * lm.get("arm_radius_scale", 1.0) * height for r in base_r]
     ratio = lm.get("arm_ratio", 0.8)
     shoulder_t = lm.get("arm_shoulder_blend", 0.3)
     segs = bone_segments(arm)
-    arm_segs = [(f"{p}_{s}", radii[i]) for s in ("L", "R") for i, p in enumerate(ARM_CHAIN)]
+    arm_segs = [(f"{p}_{s}", radii[i]) for s in ("L", "R") for i, p in enumerate(ARM_CHAIN) if f"{p}_{s}" in segs]
     body = [n for n in segs if n not in {n for n, _ in arm_segs}]
     out = []
     for v in ob.data.vertices:
@@ -260,7 +366,7 @@ def isolate_arms(ob, arm, lm) -> dict:
 
     dl = bm.verts.layers.deform.verify()
     gidx = {g.name: g.index for g in ob.vertex_groups}
-    side_groups = {s: {gidx[f"{p}_{s}"] for p in ARM_CHAIN} for s in ("L", "R")}
+    side_groups = {s: {gidx[f"{p}_{s}"] for p in ARM_CHAIN if f"{p}_{s}" in gidx} for s in ("L", "R")}
     all_arm = side_groups["L"] | side_groups["R"]
     stats = {"arm_L": 0, "arm_R": 0, "body": 0, "blend": 0, "cut_edges": len(cut)}
     for v in bm.verts:
@@ -362,6 +468,9 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
     arm_stats = None
     if lm.get("isolate_arms", True):
         arm_stats = isolate_arms(ob, arm, lm)
+    sharpened = 0
+    if lm.get("weighting") != "islands" and lm.get("sharpen_limbs", True):
+        sharpened = sharpen_limbs(ob, arm, lm.get("limb_blend", 0.03))
     # limit to 4 influences and normalise (glTF / three.js skinning limit)
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
@@ -391,6 +500,7 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
         "verts": len(ob.data.vertices),
         "bones": [b.name for b in arm.data.bones],
         "weighting": status,
+        "sharpened_limb_verts": sharpened,
         "fallback_weighted_verts": fixed,
         "arm_isolation": arm_stats,
     }

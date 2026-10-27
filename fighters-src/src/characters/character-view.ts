@@ -70,6 +70,7 @@ export class FighterView {
     const fade = f.state === 'attack' ? 2 : f.state === 'hitstun' || f.state === 'blockstun' ? 1 : 5;
     this.anim.play(a.anim, a.frame, timing, a.loop, f.facing === -1, fade);
     this.anim.update(freeze ? 0 : dt);
+    this.updateDigits(f, a.anim, dt, freeze);
 
     // keep the lowest foot on the floor for grounded poses (crouches, lunges)
     let want = 0;
@@ -105,6 +106,31 @@ export class FighterView {
       }
       this.model.visible = alpha > 0;
     }
+  }
+
+  private grip = 0.55;
+  private toe = 0;
+  private digitClock = Math.random() * 10;
+  /** Fists for punches and guards, open hands for palm / casting specials and when hurt, toes pointed on kicks. */
+  private updateDigits(f: Fighter, anim: string, dt: number, freeze: boolean): void {
+    if (!this.anim || !this.rig.digitAxis.size) return;
+    if (!freeze) this.digitClock += dt;
+    let grip = 0.55 + Math.sin(this.digitClock * 2.1) * 0.06; // relaxed, slightly flexing guard
+    let toe = 0;
+    const mv = f.state === 'attack' ? f.move : null;
+    const open = /palms|heal|book|bow|gust|parry|wing|flap|counter|vanish|trap|rain/.test(anim);
+    if (mv) {
+      const kick = /K/.test(mv.data.button) || /kick|slide|hop|dive|swoop|tornado/.test(anim);
+      grip = open ? 0.12 : 1;
+      if (kick && f.movePhase() !== 'recovery') toe = 0.45;
+    } else if (f.state === 'blockstun' || anim.startsWith('block')) grip = 0.95;
+    else if (f.state === 'hitstun' || f.state === 'launched' || f.state === 'knockdown' || f.state === 'defeat') grip = 0.15;
+    else if (f.state === 'air' || f.state === 'prejump') toe = 0.3;
+    else if (anim.startsWith('victory')) grip = 1;
+    const k = freeze ? 0 : 1 - Math.exp(-dt * 25);
+    this.grip += (grip - this.grip) * k;
+    this.toe += (toe - this.toe) * k;
+    this.anim.setDigits(this.grip, this.toe);
   }
 
   dispose(): void {
