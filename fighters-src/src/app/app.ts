@@ -215,8 +215,7 @@ export class App {
         if (!this.audio.announcer(a.text)) this.audio.play('announce');
       };
       this.audio.setFighters([fs.setup.p1.id, fs.setup.p2.id]);
-      // castle ambience only: the generated drone-and-drums placeholder music was removed (it was harsh)
-      this.audio.startAmbience();
+      // no background loop in fights: both the generated drone music and the castle ambience were removed on request
       fs.onEvents = (ev) => {
         for (const e of ev) {
           if (e.type === 'max-mode') this.audio.announcer('MAX MODE');
