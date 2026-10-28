@@ -75,7 +75,7 @@ export class FighterView {
 
     // keep the lowest foot on the floor for grounded poses (crouches, lunges)
     let want = 0;
-    if (this.anim.snap && f.y <= 0.0001 && this.footL && this.footR) {
+    if (this.anim.snap && !this.def.rigidBody && f.y <= 0.0001 && this.footL && this.footR) {
       this.model.position.y = this.snapOffset;
       this.model.updateMatrixWorld(true);
       const yl = this.footL.getWorldPosition(this.tmp).y;
@@ -86,6 +86,7 @@ export class FighterView {
     }
     this.snapOffset += (want - this.snapOffset) * Math.min(1, dt * 30);
     this.model.position.y = this.snapOffset;
+    if (this.def.rigidBody) this.rigidMotion(f);
 
     // flashes: hit (white), super (character colour), invulnerable fades
     const hit = f.hitFlash > 0 ? f.hitFlash / 8 : 0;
@@ -107,6 +108,40 @@ export class FighterView {
       }
       this.model.visible = alpha > 0;
     }
+  }
+
+  /**
+   * Solid, unjointed characters cannot swing a limb, so the whole body shows the move: it leans and
+   * lunges toward the opponent on every attack (peaking on the hit frames), hops on specials, and
+   * rocks back when hit. Visual only: the simulation (hitboxes, positions) is unchanged.
+   */
+  private rigidMotion(f: Fighter): void {
+    let lean = 0; // radians, + = toward the opponent
+    let push = 0; // metres toward the opponent
+    let lift = 0; // metres up
+    if (f.state === 'attack' && f.move) {
+      const d = f.move.data;
+      const fr = f.move.frame;
+      const total = d.startup + d.active + d.recovery;
+      const heavy = d.category !== 'normal' || (d.tier ?? 1) >= 3;
+      const amp = heavy ? 1.35 : (d.tier ?? 1) >= 2 ? 1.1 : 0.85;
+      let k: number;
+      if (fr <= d.startup) k = -0.35 * Math.sin((fr / Math.max(1, d.startup)) * Math.PI); // wind-up: rock back
+      else if (fr <= d.startup + d.active) k = 1;
+      else k = Math.max(0, 1 - (fr - d.startup - d.active) / Math.max(1, d.recovery));
+      if (fr > d.startup && (d.hits ?? 1) > 1) k *= 0.75 + 0.25 * Math.abs(Math.sin(((fr - d.startup) / Math.max(1, d.hitInterval ?? 4)) * Math.PI));
+      lean = 0.38 * amp * k;
+      push = 0.16 * amp * Math.max(0, k);
+      if (heavy && d.category !== 'normal') lift = 0.12 * Math.max(0, Math.sin((Math.min(fr, total) / total) * Math.PI));
+    } else if (f.state === 'hitstun' || f.state === 'blockstun') {
+      const t = Math.min(1, f.stateFrame / 4);
+      const back = f.state === 'hitstun' ? 0.32 : 0.14;
+      lean = -back * (f.stateFrame < 4 ? t : Math.max(0, 1 - (f.stateFrame - 4) / 14));
+    }
+    // the model faces +Z in its own space: tipping about X leans it forward / back
+    this.model.rotation.x = lean;
+    this.model.position.z = push;
+    this.model.position.y += lift;
   }
 
   dispose(): void {

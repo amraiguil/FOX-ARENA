@@ -40,7 +40,7 @@ export const VIBE: CharacterDef = {
     width: 0.33,
     height: H,
   },
-  normals: buildNormals({ charId: ID, height: H, reach: 0.92, power: 1, speed: 1, chain: 'standard', color: COLOR, names: { '5LP': 'Pixel Jab', '5MP': 'Pixel Hook', '5HP': 'Power Straight', '5HK': 'Front Kick', '6MP': 'Block Drop', '2HP': 'Level Up' } }),
+  normals: buildNormals({ charId: ID, height: H, reach: 0.92, power: 1, speed: 1, chain: 'standard', color: COLOR, names: { '6MP': 'Block Drop', '2HP': 'Level Up' } }),
   throwMove: buildThrow(ID, 'Pixel Suplex', 118, COLOR),
   specials: [
     special(ID, 'pixel_burst', {
@@ -109,28 +109,6 @@ export const VIBE: CharacterDef = {
       color: COLOR,
       ai: { role: 'approach', minRange: 1.5, maxRange: 4.5, weight: 2 },
     }),
-    special(ID, 'beat_combination', {
-      name: 'Beat Combination',
-      description: 'A three-hit boxing combination: straight, hook and a finishing straight.',
-      category: 'advancing',
-      motion: '421',
-      button: 'K',
-      startup: 8,
-      active: 32,
-      recovery: 18,
-      damage: 36,
-      hitstun: 22,
-      hits: 3,
-      hitInterval: 15,
-      movement: [{ from: 6, to: 40, vx: 0.018 }],
-      hitboxes: [activeBox(9, 40, box(0.55, 0.85, 0.7, 0.5))],
-      knockback: { x: 0.02, y: 0.05 },
-      pushback: 0.04,
-      anim: 'baked_combination',
-      vfx: 'sparks',
-      color: COLOR,
-      ai: { role: 'punish', minRange: 0, maxRange: 1.4, weight: 2 },
-    }),
     special(ID, 'rewind', {
       name: 'Rewind',
       description: 'Fully invincible blink 2.2 m backwards, like scrubbing the track back.',
@@ -178,21 +156,11 @@ export const VIBE: CharacterDef = {
       ai: { role: 'finisher', minRange: 0, maxRange: 3.2, weight: 2 },
     }),
   ],
-  // procedural fallback, used only if the GLB is missing its animation clips
-  animations: { baked_combination: 'sp_kick_flurry' },
-  // ORIN's clips (badgerrr.zip, 24 fps) retargeted onto VIBE's rig by blender/scripts/retarget_clips.py;
-  // no flip and no shovel. hitAt = the frame where the fist or boot is fully out.
-  bakedAnims: {
-    lp: { clip: 'box_01', from: 8, to: 34, fps: 24, hitAt: [15], inPlace: true },
-    mp: { clip: 'box_03', from: 9, to: 34, fps: 24, hitAt: [16], inPlace: true },
-    hp: { clip: 'box_02', from: 40, to: 68, fps: 24, hitAt: [56], inPlace: true },
-    hk: { clip: 'front_kick_02', from: 6, to: 34, fps: 24, hitAt: [24], inPlace: true },
-    baked_combination: { clip: 'make him do a combination', from: 44, to: 110, fps: 24, hitAt: [52, 67, 97], inPlace: true },
-    hit_body: { clip: 'hit_to_body_01', from: 1, to: 32, fps: 24, speed: 2, inPlace: true },
-    hit_high: { clip: 'hit_to_head', from: 1, to: 45, fps: 24, speed: 2, inPlace: true },
-    defeat: { clip: 'defeat_03', from: 48, to: 134, fps: 24, speed: 1.3, inPlace: true },
-  },
+  animations: {},
+  // a solid cube character: the model is NOT jointed (every vertex follows the hips), so moves read
+  // as whole-body leans, lunges and hops; foot snapping is off because there are no real feet
+  rigidBody: true,
   cpu: { preferredRange: 2.2, aggression: 0.62, zoning: 0.35, jumpiness: 0.3 },
   missingAssets: [...COMMON_MISSING],
-  sourceAsset: 'yellow_voxel_character_3d_model.glb (Tripo voxel mesh), rigged by region with ORIN\'s clips retargeted',
+  sourceAsset: 'blocky_yellow_character_3d_model.zip (Tripo FBX), one solid piece, not jointed',
 };

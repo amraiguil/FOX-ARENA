@@ -1,5 +1,5 @@
 {
-  "id": "vibe", "isolate_arms": false, "weighting": "regions",
+  "id": "vibe", "isolate_arms": false, "weighting": "rigid",
   "hips": [0, 0.0, 0.215], "spine": [0, 0.0, 0.29], "chest": [0, 0.0, 0.37], "neck": [0, 0.0, 0.44],
   "head": [0, 0.02, 0.46], "head_top": [0, 0.02, 0.84],
   "clavicle_L": [0.06, 0.0, 0.40], "shoulder_L": [0.2, 0.0, 0.40], "elbow_L": [0.32, 0.0, 0.40],

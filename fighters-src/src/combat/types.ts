@@ -274,6 +274,8 @@ export interface CharacterDef {
   supers: MoveData[];
   throwMove: MoveData;
   animations: AnimationMapping;
+  /** solid, unjointed model (e.g. a cube character): skip foot-to-floor snapping */
+  rigidBody?: boolean;
   /** character-specific climax super (replaces the default powered-up copy of the first super) */
   climax?: MoveData;
   /** logical animation name -> segment of the GLB's baked clip; overrides the procedural pose library */

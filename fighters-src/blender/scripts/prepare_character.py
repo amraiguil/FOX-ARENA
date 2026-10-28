@@ -399,7 +399,18 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
         ob.matrix_world = mw
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
+    if lm.get("yaw_deg"):
+        # sources modelled turned to one side: turn them to face -Y (the game's forward) first
+        ob.rotation_euler.z += math.radians(lm["yaw_deg"])
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if lm.get("yaw_deg"):
+        # re-centre on the ground under the body after the turn
+        vs = [v.co for v in ob.data.vertices]
+        cx = (min(v.x for v in vs) + max(v.x for v in vs)) / 2
+        cy = (min(v.y for v in vs) + max(v.y for v in vs)) / 2
+        for v in ob.data.vertices:
+            v.co.x -= cx
+            v.co.y -= cy
     height = max((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
     regions = split_into_regions(ob, lm) if lm.get("weighting") == "regions" else None
     decimate(ob, int(target_tris), weld=regions is None)
@@ -411,7 +422,16 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     status = "auto"
-    if lm.get("weighting") == "regions":
+    if lm.get("weighting") == "rigid":
+        # a single solid object (e.g. a cube character): the whole mesh follows the hips bone and
+        # nothing bends; the skeleton only exists so the game can move and tilt the body
+        status = "rigid"
+        bpy.ops.object.parent_set(type="ARMATURE_NAME")
+        for g in list(ob.vertex_groups):
+            ob.vertex_groups.remove(g)
+        ob.vertex_groups.new(name="Hips").add([v.index for v in ob.data.vertices], 1.0, "REPLACE")
+        fixed = 0
+    elif lm.get("weighting") == "regions":
         status = "regions"
         bpy.ops.object.parent_set(type="ARMATURE_NAME")  # keeps the region vertex groups
         fixed = 0
