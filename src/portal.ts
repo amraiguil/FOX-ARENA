@@ -60,7 +60,6 @@ export class Portal{
     <p class="electric-description electric-enter" style="--delay:180ms">${esc(this.settings.tagline)}</p>
     <div class="electric-actions electric-enter" style="--delay:270ms">${this.link('game','ENTER THE ARENA <span aria-hidden="true">↗</span>','electric-play')}<button class="electric-explore" data-action="explore">Explore FOX <span aria-hidden="true">↓</span></button></div>
    </div>
-   <div class="arena-sticker electric-enter" style="--delay:360ms"><small>MEET YOUR NEXT MAIN</small><b>${fighters.length}</b><span>FIGHTERS / 2 ARENAS</span></div>
    <div class="hero-fighter-label"><span class="live-dot"></span><div><b>FOX</b></div><span class="hero-live-label">LIVE 3D</span></div>
    <div class="hero-roster" aria-label="Meet the fighters, with FOX in the middle"><small>FOX &amp; THE NEW GUARD</small><div>${heroLineup.map(({fighter:f,index})=>`<button data-fighter="${index}" aria-label="Meet ${f.name}">${f.name}<span aria-hidden="true">↗</span></button>`).join('')}</div></div>
    <div class="hero-cast-fallback" aria-hidden="true">${heroLineup.map(({fighter:f})=>`<img src="/characters/${f.id}/portrait-v1.png" data-character="${f.id}" alt=""/>`).join('')}</div>
