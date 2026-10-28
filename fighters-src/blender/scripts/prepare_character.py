@@ -10,7 +10,7 @@ Takes ONE original FBX (read-only), and produces a browser-ready, rigged GLB cop
   6. render a portrait PNG
 
 Usage:
-  python -I prepare_character.py <src.fbx> <landmarks.json> <out.glb> <portrait.png> [target_tris]
+  python -I prepare_character.py <src.fbx|src.glb> <landmarks.json> <out.glb> <portrait.png> [target_tris]
 
 The original FBX and textures are never written.
 """
@@ -63,7 +63,7 @@ def landmark(lm: dict, key: str) -> Vector:
     return Vector(lm[key])
 
 
-def decimate(ob, target_tris: int) -> None:
+def decimate(ob, target_tris: int, weld: bool = True) -> None:
     me = ob.data
     me.calc_loop_triangles()
     tris = len(me.loop_triangles)
@@ -73,6 +73,8 @@ def decimate(ob, target_tris: int) -> None:
         mod.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = ob
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    if not weld:
+        return  # region-split models keep their joint cuts open (welding would re-join the blocks)
     # weld vertices split by the decimator / UV seams so skin weights stay continuous
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -138,6 +140,61 @@ def nearest_bone_fill(ob, arm) -> int:
         groups[best].add([v.index], 1.0, "REPLACE")
         fixed += 1
     return fixed
+
+
+def _region_of(p, lm) -> str:
+    """Body region (= bone name) of a point, for blocky T-pose models (see split_into_regions)."""
+    L = lambda k: Vector(lm[k])  # noqa: E731
+    side = "L" if p.x >= 0 else "R"
+    ax = abs(p.x)
+    if ax >= L("shoulder_L").x and p.z < L("head").z:
+        return ("UpperArm_" if ax < L("elbow_L").x else "LowerArm_" if ax < L("wrist_L").x else "Hand_") + side
+    if p.z >= L("head").z - 0.01:
+        return "Head"
+    if p.z < L("hip_L").z:
+        return ("UpperLeg_" if p.z >= L("knee_L").z else "LowerLeg_" if p.z >= L("ankle_L").z else "Foot_") + side
+    return "Hips" if p.z < L("spine").z else "Spine" if p.z < L("chest").z else "Chest"
+
+
+def split_into_regions(ob, lm) -> dict:
+    """Blocky (voxel) models built as ONE connected mesh in a T-pose: cut the mesh at every joint
+    (shoulder, elbow, wrist, neck, waist, hips, knees, ankles) and bind each block rigidly to its bone with a vertex group. Must run BEFORE decimation so no triangle can
+    span two blocks. Returns vertex counts per region."""
+    L = lambda k: Vector(lm[k])  # noqa: E731
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    # weld texture-seam duplicates first: only real joint cuts may stay open (UVs live on loops, so
+    # the texture is unaffected)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    planes = []
+    for x in (L("shoulder_L").x, L("elbow_L").x, L("wrist_L").x):
+        planes += [((x, 0, 0), (1, 0, 0)), ((-x, 0, 0), (1, 0, 0))]
+    for z in (L("head").z - 0.01, L("hip_L").z, L("knee_L").z, L("ankle_L").z, L("spine").z, L("chest").z):
+        planes.append(((0, 0, z), (0, 0, 1)))
+    planes.append(((0, 0, 0), (1, 0, 0)))  # left / right legs
+    for co, no in planes:
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
+    region = {f: _region_of(f.calc_center_median(), lm) for f in bm.faces}
+    cut = [e for e in bm.edges if len(e.link_faces) == 2 and region[e.link_faces[0]] != region[e.link_faces[1]]]
+    bmesh.ops.split_edges(bm, edges=cut)
+    # (no caps: most cuts lie on block faces, where caps would z-fight with the surface)
+    bm.faces.ensure_lookup_table()
+    vreg = {}
+    for f in bm.faces:
+        r = region.get(f) or _region_of(f.calc_center_median(), lm)
+        for v in f.verts:
+            vreg[v.index] = r
+    bm.to_mesh(ob.data)
+    bm.free()
+    for g in list(ob.vertex_groups):
+        ob.vertex_groups.remove(g)
+    buckets = {}
+    for i, r in vreg.items():
+        buckets.setdefault(r, []).append(i)
+    for r, idx in buckets.items():
+        ob.vertex_groups.new(name=r).add(idx, 1.0, "REPLACE")
+    return {r: len(i) for r, i in buckets.items()}
 
 
 def island_rigid_weights(ob, arm) -> int:
@@ -296,7 +353,7 @@ def prep_textures(max_size: int = 1024) -> None:
             im.scale(max_size, max_size)
 
 
-def render_portrait(path: str, height: float, focus_z: float) -> None:
+def render_portrait(path: str, height: float, focus_z: float, scale: float = 0.62) -> None:
     scn = bpy.context.scene
     scn.render.engine = "CYCLES"
     scn.cycles.samples = 16
@@ -310,7 +367,7 @@ def render_portrait(path: str, height: float, focus_z: float) -> None:
     scn.world.node_tree.nodes["Background"].inputs[1].default_value = 1.4
     cam_data = bpy.data.cameras.new("pcam")
     cam_data.type = "ORTHO"
-    cam_data.ortho_scale = 0.62 * height
+    cam_data.ortho_scale = scale * height
     cam = bpy.data.objects.new("pcam", cam_data)
     scn.collection.objects.link(cam)
     scn.camera = cam
@@ -329,14 +386,23 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
     with open(lm_path) as f:
         lm = json.load(f)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.fbx(filepath=src)
+    if src.lower().endswith((".glb", ".gltf")):
+        bpy.ops.import_scene.gltf(filepath=src)
+    else:
+        bpy.ops.import_scene.fbx(filepath=src)
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     ob = meshes[0]
+    # glTF imports parent the mesh under empties; keep its world transform and drop the parents
+    if ob.parent is not None:
+        mw = ob.matrix_world.copy()
+        ob.parent = None
+        ob.matrix_world = mw
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     height = max((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
-    decimate(ob, int(target_tris))
+    regions = split_into_regions(ob, lm) if lm.get("weighting") == "regions" else None
+    decimate(ob, int(target_tris), weld=regions is None)
     prep_textures(1024)
 
     arm = build_armature(lm, 1.0)  # landmarks are already in source units (height ~1)
@@ -345,7 +411,11 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     status = "auto"
-    if lm.get("weighting") == "islands":
+    if lm.get("weighting") == "regions":
+        status = "regions"
+        bpy.ops.object.parent_set(type="ARMATURE_NAME")  # keeps the region vertex groups
+        fixed = 0
+    elif lm.get("weighting") == "islands":
         status = "islands"
         bpy.ops.object.parent_set(type="ARMATURE_NAME")
         fixed = island_rigid_weights(ob, arm)
@@ -396,7 +466,7 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
     }
     print("PREP_REPORT " + json.dumps(report))
     if portrait:
-        render_portrait(portrait, height, lm.get("portrait_focus_z", 0.8))
+        render_portrait(portrait, height, lm.get("portrait_focus_z", 0.8), lm.get("portrait_scale", 0.62))
 
 
 if __name__ == "__main__":
