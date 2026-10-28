@@ -1,7 +1,6 @@
 /** Shared public fighter identities; the portal does not need the combat engine. */
 export const ROSTER=[
  {id:'fox',name:'FOX',title:'THE NEON PHANTOM',archetype:'RUSH / TECHNICAL',cardColor:'#d3ef9c',description:'Speed, aerial chains and energy pressure. Find an opening and stay one step ahead.'},
- {id:'voxel',name:'VIBE',title:'THE VIBE HERO',archetype:'RHYTHM / RUSHDOWN',cardColor:'#d4ff2a',description:'Fight to the beat with a Pixel Burst, a Drop the Beat uppercut, a Glitch Dash and a Rewind step.'},
  {id:'owl',name:'STRIX',title:'THE WINGED OWL',archetype:'RUSH / TECHNICAL',cardColor:'#dddcc5',description:'A nimble fighter with a wide wingspan. Use fast movement to create an opening.'},
  {id:'mira',name:'MIRA',title:'THE FIELD DOCTOR',archetype:'PRECISION / CONTROL',cardColor:'#c2ece7',description:'Control the midrange with Pulse Injection, create space with Triage Step, and launch with Emergency Lift.'},
  {id:'nyx',name:'NYX',title:'THE NIGHT RAVEN',archetype:'RUSH / MIX-UP',cardColor:'#c6bfea',description:'Close the gap with Raven Dive. Mix a low Talon Sweep with an overhead Nightfall Wing and chain fast claw strikes.'},

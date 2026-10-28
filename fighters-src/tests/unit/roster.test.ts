@@ -3,8 +3,8 @@ import { REQUIRED_SLOTS, ROSTER, commandText, rosterReport, validateCharacter, v
 import type { CharacterDef } from '../../src/combat/types';
 
 describe('character roster validation', () => {
-  it('has all nine characters', () => {
-    expect(ROSTER.map((c) => c.id)).toEqual(['fox', 'nyx', 'orin', 'bastion', 'mira', 'null', 'pip', 'owl', 'vibe']);
+  it('has all eight characters', () => {
+    expect(ROSTER.map((c) => c.id)).toEqual(['fox', 'nyx', 'orin', 'bastion', 'mira', 'null', 'pip', 'owl']);
   });
 
   it('every character passes validation', () => {
