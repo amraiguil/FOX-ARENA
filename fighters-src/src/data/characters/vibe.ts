@@ -162,5 +162,5 @@ export const VIBE: CharacterDef = {
   rigidBody: true,
   cpu: { preferredRange: 2.2, aggression: 0.62, zoning: 0.35, jumpiness: 0.3 },
   missingAssets: [...COMMON_MISSING],
-  sourceAsset: 'blocky_yellow_character_3d_model.zip (Tripo FBX), one solid piece, not jointed',
+  sourceAsset: 'yellow_voxel_character_3d_model.glb (Tripo voxel mesh), arms swung down, one solid piece, not jointed',
 };

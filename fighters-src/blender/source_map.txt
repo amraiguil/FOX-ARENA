@@ -6,4 +6,4 @@ mira_v2 mira_v2 mira
 null_v2 null_v2 null
 pip_v2 pip_v2 pip
 winged_owl winged_owl owl
-# vibe: blocky_yellow_character_3d_model.zip, one solid piece, not jointed (landmarks/vibe_v3.json: "rigid", turned 38 deg to face forward) (raw_assets/vibe_v3)
+# vibe: yellow_voxel_character_3d_model.glb, one solid piece with its arms swung down (landmarks/vibe_v2.json: "rigid" + "arms_down") (raw_assets/vibe_v2)

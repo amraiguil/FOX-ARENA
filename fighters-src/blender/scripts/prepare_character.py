@@ -142,6 +142,60 @@ def nearest_bone_fill(ob, arm) -> int:
     return fixed
 
 
+def arms_down(ob, lm) -> int:
+    """Reshape a T-pose model so its arms hang at its sides (a one-off edit of the mesh, not a rig):
+    every face of the arms (sideways past the shoulders, below the head) is detached and swung 90
+    degrees down around the underside of the shoulder, then lifted to tuck under the head."""
+    import math as _m
+    from mathutils import Matrix
+    cfg = lm["arms_down"]
+    sh_x = Vector(lm["shoulder_L"]).x
+    head_z = Vector(lm["head"]).z
+    pivot_z = cfg.get("pivot_z", Vector(lm["shoulder_L"]).z - 0.05)
+    lift = cfg.get("lift", 0.0)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    # cut exactly at the shoulder lines so no face straddles arm and body
+    for x in (sh_x, -sh_x):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0))
+    arm_faces = {"L": set(), "R": set()}
+    # half-width of the head, measured just above its lower edge: anything under the head that is no
+    # wider than it belongs to the head
+    head_hw = max((abs(v.co.x) for v in bm.verts if head_z + 0.01 < v.co.z < head_z + 0.08), default=0.0) + 0.003
+    # front-to-back depth of the arms, measured out past the head
+    arm_ys = [v.co.y for v in bm.verts if abs(v.co.x) > head_hw + 0.01 and v.co.z < head_z]
+    arm_y = (min(arm_ys), max(arm_ys)) if arm_ys else (-1.0, 1.0)
+    for f in bm.faces:
+        c = f.calc_center_median()
+        # (downward faces above the shoulder, and thin side strips at the head's lower edge, belong to
+        # the head, not the arm)
+        sh_z = Vector(lm["shoulder_L"]).z
+        head_rim = abs(c.x) <= head_hw and (
+            (f.normal.z < -0.9 and c.z > sh_z)
+            or (abs(f.normal.z) < 0.5 and c.z > head_z - 0.015)
+            or not (arm_y[0] - 0.004 <= c.y <= arm_y[1] + 0.004)
+        )
+        if abs(c.x) >= sh_x and c.z < head_z - 0.004 and not head_rim:
+            arm_faces["L" if c.x > 0 else "R"].add(f)
+    moved = 0
+    for side, faces in arm_faces.items():
+        if not faces:
+            continue
+        edges = {e for f in faces for e in f.edges if any(lf not in faces for lf in e.link_faces)}
+        bmesh.ops.split_edges(bm, edges=list(edges))
+        verts = {v for f in faces for v in f.verts}
+        sx = sh_x if side == "L" else -sh_x
+        ang = _m.radians(90 if side == "L" else -90)
+        rot = Matrix.Translation((sx, 0, pivot_z + lift)) @ Matrix.Rotation(ang, 4, "Y") @ Matrix.Translation((-sx, 0, -pivot_z))
+        for v in verts:
+            v.co = rot @ v.co
+        moved += len(verts)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return moved
+
+
 def _region_of(p, lm) -> str:
     """Body region (= bone name) of a point, for blocky T-pose models (see split_into_regions)."""
     L = lambda k: Vector(lm[k])  # noqa: E731
@@ -411,6 +465,8 @@ def main(src, lm_path, out_glb, portrait, target_tris=45000):
         for v in ob.data.vertices:
             v.co.x -= cx
             v.co.y -= cy
+    if lm.get("arms_down"):
+        print("ARMS_DOWN moved", arms_down(ob, lm))
     height = max((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
     regions = split_into_regions(ob, lm) if lm.get("weighting") == "regions" else None
     decimate(ob, int(target_tris), weld=regions is None)
