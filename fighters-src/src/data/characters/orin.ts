@@ -194,7 +194,7 @@ export const ORIN: CharacterDef = {
   ],
   climax: special(ID, 'badger_cyclone_climax', {
     name: 'Badger Cyclone',
-    description: 'CLIMAX (3 bars): ten cartwheels in three seconds. Every flip slams the opponent, and the last one launches them.',
+    description: 'CLIMAX (2 bars): ten cartwheels in three seconds. Every flip slams the opponent, and the last one launches them.',
     category: 'super',
     motion: '236236',
     button: 'K',

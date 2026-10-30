@@ -114,7 +114,7 @@ describe('KOF-style systems', () => {
     expect(w.fighters[1].meter.value).toBeLessThan(200);
   });
 
-  it('Climax super: all three kicks together at 3 bars', () => {
+  it('Climax super: all three kicks together at 2 bars', () => {
     const w = world('fox', 'fox');
     place(w, -0.6, 0.4);
     w.fighters[0].meter.gain(CLIMAX_COST);
@@ -157,7 +157,7 @@ describe('ORIN baked moves', () => {
     expect(ev.filter((e) => (e.type === 'hit' || e.type === 'block') && e.by === 0 && e.moveId === 'orin.badger_combination').length).toBe(3);
   });
 
-  it('Badger Cyclone climax: J+K+L at 3 bars, ten flips in three seconds, the last one launches', () => {
+  it('Badger Cyclone climax: J+K+L at 2 bars, ten flips in three seconds, the last one launches', () => {
     const w = world('orin', 'fox');
     place(w, -0.8, 0.4);
     w.fighters[0].meter.gain(CLIMAX_COST);
@@ -187,5 +187,17 @@ describe('ORIN baked moves', () => {
     const e2 = run(b, 220, [IN.LK | IN.MK | IN.HK]);
     expect(e2.find((e) => e.type === 'super' && e.by === 0)?.moveId).toBe('nova.talon_dive_climax');
     expect(e2.filter((e) => e.type === 'hit' && e.by === 0 && e.moveId === 'nova.talon_dive_climax').length).toBe(4);
+  });
+
+  it('Climax needs exactly 2 bars: fires at 2, not at 1', () => {
+    const one = world('fox', 'fox');
+    place(one, -0.6, 0.4);
+    one.fighters[0].meter.gain(1999);
+    expect(run(one, 40, [IN.LK | IN.MK | IN.HK]).some((e) => e.type === 'super' && e.climax)).toBe(false);
+    const two = world('fox', 'fox');
+    place(two, -0.6, 0.4);
+    two.fighters[0].meter.gain(2000);
+    expect(run(two, 40, [IN.LK | IN.MK | IN.HK]).some((e) => e.type === 'super' && e.climax)).toBe(true);
+    expect(two.fighters[0].meter.value).toBe(0);
   });
 });

@@ -40,7 +40,7 @@ export interface GameEvent {
   punish?: boolean;
   /** EX version of a special (two-button input) */
   ex?: boolean;
-  /** 3-bar climax super */
+  /** 2-bar climax super */
   climax?: boolean;
   heavy?: boolean;
   color?: string;

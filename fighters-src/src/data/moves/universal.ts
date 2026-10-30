@@ -5,7 +5,7 @@ import type { CharacterDef, MoveData } from '../../combat/types';
  * they use that fighter's animations, reach and colour.
  *  - Shatter Strike (HP+HK, 1 bar): absorbs one hit, crumples the opponent; usable while blocking
  *  - Dodge roll (LK+MK; hold back to roll away): brief strike/projectile invincibility
- *  - Climax super (super motion + two buttons, 3 bars): a stronger version of the fighter's super
+ *  - Climax super (all three kicks, 2 bars): a stronger version of the fighter's super
  */
 export const CLIMAX_NAMES: Record<string, string> = {
   fox: 'Nine-Tail Eclipse',
@@ -25,7 +25,7 @@ export const GUARD_CANCEL_COST = 1000;
 export const MAX_MODE_COST = 1000;
 export const MAX_MODE_FRAMES = 600;
 export const EX_COST = 500;
-export const CLIMAX_COST = 3000;
+export const CLIMAX_COST = 2000;
 
 function baseHeavy(def: CharacterDef): MoveData {
   return def.normals.find((m) => m.id.endsWith('.5HP')) ?? def.normals.find((m) => m.button === 'HP') ?? def.normals[0];
@@ -116,7 +116,7 @@ export function buildClimax(def: CharacterDef, s: MoveData): MoveData {
     ...s,
     id: `${s.id}_climax`,
     name: CLIMAX_NAMES[def.id] ?? `${s.name} Climax`,
-    description: `CLIMAX (3 bars): ${s.name} at full power. Same motion as the super, with two buttons.`,
+    description: `CLIMAX (2 bars): ${s.name} at full power. Same motion as the super, with two buttons.`,
     damage: Math.round(s.damage * 1.6),
     projectiles: s.projectiles?.map((p) => ({ ...p, damage: Math.round(p.damage * 1.6) })),
     meterCost: CLIMAX_COST,

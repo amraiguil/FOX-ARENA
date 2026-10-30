@@ -59,7 +59,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
         {},
         h('li', {}, 'Rush combos, EX specials and MAX Mode'),
         h('li', {}, 'Shatter Strike, dodge rolls and guard cancels'),
-        h('li', {}, '3-bar Climax supers for every fighter'),
+        h('li', {}, '2-bar Climax supers for every fighter'),
         h('li', {}, 'Robinhood Castle in daylight'),
       ),
       h('button.news-cta', { 'data-nav': true, onclick: hd.training }, 'Try them in Training'),

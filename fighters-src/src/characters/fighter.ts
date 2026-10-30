@@ -529,8 +529,8 @@ export class Fighter {
     return this.tryNormal(ctx, opp, inAir, cancelFrom);
   }
 
-  /** Climax super: the super's motion with two buttons of its group, 3 bars. */
-  /** Climax super: all three kicks together (J+K+L by default), 3 bars. */
+  /** Climax super: the super's motion with two buttons of its group, 2 bars. */
+  /** Climax super: all three kicks together (J+K+L by default), 2 bars. */
   private tryClimax(ctx: FighterContext, opp: Fighter, inAir: boolean): boolean {
     if (!ctx.infiniteMeter && !this.meter.canSpend(CLIMAX_COST)) return false;
     if (!this.input.allThree('K', this.buffer())) return false;

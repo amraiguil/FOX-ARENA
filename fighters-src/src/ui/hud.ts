@@ -1,5 +1,5 @@
 import { keyLabel, type KeyMap } from '../engine/input';
-import { MAX_MODE_FRAMES } from '../data/moves/universal';
+import { CLIMAX_COST, MAX_MODE_FRAMES } from '../data/moves/universal';
 import type { GameEvent } from '../combat/events';
 import { METER_PER_LEVEL } from '../combat/meter-system';
 import { assetUrl } from '../engine/asset-loader';
@@ -59,7 +59,7 @@ export class Hud {
       const meterEl = h(`div.meter.meter-${i}`, { style: `--c:${f.def.color}` }, meterLvl, h('div.meter-track', {}, meter, h('b.mm'), h('i'), h('i')));
       side.dataset.meter = '';
       side.append(meterEl);
-      // humans see which three keys fire the super (1 bar) and the climax super (3 bars)
+      // humans see which three keys fire the super (1 bar) and the climax super (2 bars)
       const human = i === 0 || opts.versus;
       let prompt: HTMLElement | null = null;
       if (human && opts.keys) {
@@ -174,7 +174,7 @@ export class Hud {
       if (s.prompt) {
         const inf = m.world.infiniteMeter;
         s.prompt.classList.toggle('super-ready', inf || lvl >= 1);
-        s.prompt.classList.toggle('climax-ready', inf || lvl >= 3);
+        s.prompt.classList.toggle('climax-ready', inf || f.meter.value >= CLIMAX_COST);
       }
       meterBox.classList.toggle('maxmode', f.maxMode > 0);
       if (f.maxMode > 0) meterBox.style.setProperty('--mm', (f.maxMode / MAX_MODE_FRAMES).toFixed(3));

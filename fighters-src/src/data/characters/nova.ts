@@ -156,7 +156,7 @@ export const NOVA: CharacterDef = {
   ],
   climax: special(ID, 'talon_dive_climax', {
     name: 'Talon Dive',
-    description: 'CLIMAX (3 bars): dives headfirst into the opponent, then finishes with a three-punch boxing combination.',
+    description: 'CLIMAX (2 bars): dives headfirst into the opponent, then finishes with a three-punch boxing combination.',
     category: 'super',
     motion: '236236',
     button: 'K',
