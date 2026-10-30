@@ -16,6 +16,7 @@ export const CLIMAX_NAMES: Record<string, string> = {
   null: 'Blood Moon',
   pip: 'Sherwood Rain',
   owl: 'Final Chapter',
+  nova: 'Talon Dive',
   vibe: 'Mic Drop',
 };
 

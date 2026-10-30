@@ -197,9 +197,8 @@ export class MatchManager {
         w.stateFrame = 0;
       }
     }
-    if (l.state !== 'defeat' && l.health > 0) {
-      // time-over loser stays standing
-    }
+    // the loser plays its "lose" clip, if the character has one (after falling, when knocked out)
+    l.losePose = true;
     this.announce({ text: `${w.def.displayName} WINS`, frames: 80, kind: 'winner' });
   }
 

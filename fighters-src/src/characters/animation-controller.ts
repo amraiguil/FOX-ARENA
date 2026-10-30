@@ -227,18 +227,26 @@ export function animIsGroundSnapped(name: string): boolean {
  * travel is removed, measured along the hips' parent "up" axis.
  */
 export function cutBakedClip(src: THREE.AnimationClip, name: string, def: BakedAnim, root: THREE.Object3D): THREE.AnimationClip {
-  const keep = src.tracks.filter((t) => t.name.endsWith('.quaternion') || t.name === 'Hips.position');
+  return cutBakedSequence([{ src, from: def.from, to: def.to }], name, def, root);
+}
+
+/** Like cutBakedClip, for several clip segments joined back to back (frames renumbered from 0). */
+export function cutBakedSequence(parts: Array<{ src: THREE.AnimationClip; from: number; to: number }>, name: string, def: BakedAnim, root: THREE.Object3D): THREE.AnimationClip {
+  const keep = parts[0].src.tracks.filter((t) => t.name.endsWith('.quaternion') || t.name === 'Hips.position');
   // resample every track at each source frame of the cut (exported tracks can have sparse keys,
   // and a plain frame-range cut would drop the keys either side of the range)
-  const times: number[] = [];
-  for (let f = def.from; f <= def.to; f++) times.push((f - def.from) / def.fps);
+  const samples: Array<[number, number]> = []; // [part index, source frame]
+  parts.forEach((p, i) => {
+    for (let f = p.from; f <= p.to; f++) samples.push([i, f]);
+  });
+  const times = samples.map((_, k) => k / def.fps);
   const tracks = keep.map((t) => {
-    const interp = t.createInterpolant();
+    const interps = parts.map((p) => (p.src.tracks.find((x) => x.name === t.name) ?? t).createInterpolant());
     const size = t.getValueSize();
     const values: number[] = [];
-    for (let f = def.from; f <= def.to; f++) {
-      const v = interp.evaluate(f / def.fps);
-      for (let i = 0; i < size; i++) values.push(v[i]);
+    for (const [i, f] of samples) {
+      const v = interps[i].evaluate(f / def.fps);
+      for (let j = 0; j < size; j++) values.push(v[j]);
     }
     if (t.name.endsWith('.quaternion')) {
       for (let i = 0; i < values.length; i += 4) {
@@ -249,7 +257,7 @@ export function cutBakedClip(src: THREE.AnimationClip, name: string, def: BakedA
     }
     return new THREE.VectorKeyframeTrack(t.name, times, values);
   });
-  const clip = new THREE.AnimationClip(name, (def.to - def.from) / def.fps, tracks);
+  const clip = new THREE.AnimationClip(name, (samples.length - 1) / def.fps, tracks);
   const hips = clip.tracks.find((t) => t.name === 'Hips.position');
   if (hips && def.inPlace) {
     let hb: THREE.Object3D | undefined;
@@ -298,8 +306,17 @@ export class AnimationController {
     this.rig = rig;
     this.mapping = mapping;
     const clips = (root.userData.clips ?? []) as THREE.AnimationClip[];
+    const find = (n?: string) => (n ? clips.find((c) => c.name === n) ?? clips.find((c) => c.name.startsWith(n)) : clips[0]);
     for (const [logical, def] of Object.entries(baked)) {
-      const src = def.clip ? clips.find((c) => c.name === def.clip) ?? clips.find((c) => c.name.startsWith(def.clip!)) : clips[0];
+      if (def.parts) {
+        const parts = def.parts.map((p) => ({ src: find(p.clip)!, from: p.from, to: p.to }));
+        if (parts.some((p) => !p.src)) continue;
+        const n = parts.reduce((a, p) => a + p.to - p.from + 1, 0);
+        const seqDef = { ...def, from: 0, to: n - 1 };
+        this.baked.set(logical, { clip: cutBakedSequence(parts, `baked:${logical}`, seqDef, root), def: seqDef });
+        continue;
+      }
+      const src = find(def.clip);
       if (src) this.baked.set(logical, { clip: cutBakedClip(src, `baked:${logical}`, def, root), def });
     }
   }

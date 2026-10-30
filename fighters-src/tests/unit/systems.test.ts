@@ -173,4 +173,19 @@ describe('ORIN baked moves', () => {
     expect(w.fighters[1].health).toBeLessThan(1000 - 300);
     expect(w.fighters[0].meter.value).toBe(0);
   });
+
+  it('NOVA: Storm Kick super on U+I+O, Talon Dive climax lands four hits on J+K+L', () => {
+    const a = world('nova', 'fox');
+    place(a, -0.8, 0.4);
+    a.fighters[0].meter.gain(1000);
+    const e1 = run(a, 90, [IN.LP | IN.MP | IN.HP]);
+    expect(e1.find((e) => e.type === 'super' && e.by === 0)?.moveId).toBe('nova.storm_kick');
+    expect(e1.some((e) => e.type === 'hit' && e.by === 0 && e.moveId === 'nova.storm_kick')).toBe(true);
+    const b = world('nova', 'fox');
+    place(b, -1.2, 0.4);
+    b.fighters[0].meter.gain(CLIMAX_COST);
+    const e2 = run(b, 220, [IN.LK | IN.MK | IN.HK]);
+    expect(e2.find((e) => e.type === 'super' && e.by === 0)?.moveId).toBe('nova.talon_dive_climax');
+    expect(e2.filter((e) => e.type === 'hit' && e.by === 0 && e.moveId === 'nova.talon_dive_climax').length).toBe(4);
+  });
 });

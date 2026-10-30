@@ -221,6 +221,11 @@ export interface CharacterStats {
 export interface BakedAnim {
   /** clip name in the GLB (exact, or the start of a long name); default: the first clip */
   clip?: string;
+  /**
+   * several clip segments played back to back (e.g. a dive then a punch combo); from / to / hitAt
+   * then count frames along the joined sequence, starting at 0
+   */
+  parts?: Array<{ clip: string; from: number; to: number }>;
   /** source frames (Blender frame numbers) */
   from: number;
   to: number;

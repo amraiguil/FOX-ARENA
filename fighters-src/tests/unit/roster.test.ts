@@ -4,7 +4,7 @@ import type { CharacterDef } from '../../src/combat/types';
 
 describe('character roster validation', () => {
   it('has all eight characters', () => {
-    expect(ROSTER.map((c) => c.id)).toEqual(['fox', 'nyx', 'orin', 'bastion', 'mira', 'null', 'pip', 'owl']);
+    expect(ROSTER.map((c) => c.id)).toEqual(['fox', 'nyx', 'orin', 'bastion', 'mira', 'null', 'pip', 'nova']);
   });
 
   it('every character passes validation', () => {

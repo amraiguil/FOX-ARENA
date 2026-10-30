@@ -7,3 +7,4 @@ null_v2 null_v2 null
 pip_v2 pip_v2 pip
 winged_owl winged_owl owl
 # vibe: yellow_voxel_character_3d_model.glb, one solid piece with its arms swung down (landmarks/vibe_v2.json: "rigid" + "arms_down") (raw_assets/vibe_v2)
+# nova: Mixamo-rigged FBX with 7 clips, imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all (raw_assets/nova)

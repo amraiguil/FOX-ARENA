@@ -150,7 +150,7 @@ def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop=""):
     zs = [(o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices]
     height = max(zs) - min(zs)
     for o in meshes:
-        o.name = "orin_Mesh"
+        o.name = os.path.basename(out_glb).split(".")[0] + "_Mesh"
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
         filepath=out_glb,
@@ -169,6 +169,17 @@ def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop=""):
     )
     print("MIXAMO_REPORT", {"bones": len(arm.data.bones), "missing": missing, "verts": sum(len(o.data.vertices) for o in meshes), "height": round(height, 3)})
     if portrait:
+        # portrait in the rest pose, not whatever pose the last evaluated clip left behind
+        if arm.animation_data:
+            arm.animation_data.action = None
+            for tr in arm.animation_data.nla_tracks:
+                tr.mute = True
+        for pbone in arm.pose.bones:
+            pbone.location = (0, 0, 0)
+            pbone.rotation_quaternion = (1, 0, 0, 0)
+            pbone.rotation_euler = (0, 0, 0)
+            pbone.scale = (1, 1, 1)
+        bpy.context.view_layer.update()
         render_portrait(portrait, height, focus_z)
 
 

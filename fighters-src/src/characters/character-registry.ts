@@ -10,10 +10,10 @@ import { BASTION } from '../data/characters/bastion';
 import { MIRA } from '../data/characters/mira';
 import { NULL_CHAR } from '../data/characters/null';
 import { PIP } from '../data/characters/pip';
-import { OWL } from '../data/characters/owl';
+import { NOVA } from '../data/characters/nova';
 
 /** The playable roster, in select-screen order. Add a character by adding its definition here. */
-export const ROSTER: CharacterDef[] = [FOX, NYX, ORIN, BASTION, MIRA, NULL_CHAR, PIP, OWL];
+export const ROSTER: CharacterDef[] = [FOX, NYX, ORIN, BASTION, MIRA, NULL_CHAR, PIP, NOVA];
 
 export function getCharacter(id: string): CharacterDef {
   const c = ROSTER.find((r) => r.id === id);

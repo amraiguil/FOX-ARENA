@@ -104,6 +104,9 @@ export class Fighter {
   state: FState = 'intro';
   /** play the character's match-opening animation (round 1 only) during the intro */
   matchIntro = false;
+  /** lost the round: plays the character's "lose" clip (if it has one) */
+  losePose = false;
+  private loseFrames = 0;
   stateFrame = 0;
   health: number;
   readonly maxHealth: number;
@@ -189,6 +192,8 @@ export class Fighter {
     this.facing = facing;
     this.state = 'intro';
     this.stateFrame = 0;
+    this.losePose = false;
+    this.loseFrames = 0;
     this.health = this.maxHealth;
     this.move = null;
     this.hitstun = this.blockstun = this.hitstop = this.airHitstun = 0;
@@ -314,6 +319,7 @@ export class Fighter {
     }
     if (this.maxMode > 0) this.maxMode--;
     this.stateFrame++;
+    if (this.losePose) this.loseFrames++;
     if (this.comboHits > 0 && (this.state === 'hitstun' || this.state === 'launched')) this.comboFrames++;
 
     switch (this.state) {
@@ -1168,6 +1174,7 @@ export class Fighter {
 
   /** Which logical animation should be playing, and how far through it (frames). */
   animationState(): { anim: string; frame: number; length: number; loop: boolean } {
+    if (this.losePose && this.state !== 'defeat' && this.def.bakedAnims?.lose) return { anim: 'lose', frame: this.loseFrames, length: 90, loop: false };
     const s = this.state;
     switch (s) {
       case 'attack': {
@@ -1214,7 +1221,10 @@ export class Fighter {
       case 'victory':
         return { anim: 'victory', frame: this.stateFrame, length: 90, loop: false };
       case 'defeat':
+        // characters with a "lose" clip fall first, then play it
+        if (this.def.bakedAnims?.lose && this.y <= 0 && this.stateFrame >= 50) return { anim: 'lose', frame: this.stateFrame - 50, length: 90, loop: false };
         return { anim: this.y > 0 ? 'launched' : 'defeat', frame: this.stateFrame, length: 40, loop: false };
+
     }
   }
 }

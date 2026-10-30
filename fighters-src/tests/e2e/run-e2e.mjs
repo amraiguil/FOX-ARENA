@@ -229,7 +229,7 @@ await step('training mode: infinite timer, dummy behaviour switch, hitbox overla
   await page.click('#menu-training');
   await until(() => window.__fox.screen === 'select');
   await page.locator('.banner[data-id="pip"]').click();
-  await page.locator('.banner[data-id="owl"]').click();
+  await page.locator('.banner[data-id="nova"]').click();
   await page.click('#start-fight');
   await until(() => window.__fox.screen === 'fight', null, 180000);
   const t = await page.locator('.timer').textContent();
