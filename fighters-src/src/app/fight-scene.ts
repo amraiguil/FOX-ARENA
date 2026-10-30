@@ -189,10 +189,12 @@ export class FightScene {
     this.time += dt;
     const w = this.match.world;
     // (a testing hold with no frames left freezes the visuals too, so screenshots catch short effects)
-    const animDt = this.paused || this.stepBudget === 0 ? 0 : dt * this.match.slowmo;
+    const animDt = this.paused ? 0 : dt * this.match.slowmo;
+    // a testing hold freezes effects (so screenshots catch them) but lets pose blends settle
+    const fxDt = this.stepBudget === 0 ? 0 : animDt;
     this.syncViews(animDt);
-    this.effects.syncProjectiles(w.projectiles, animDt);
-    this.effects.update(animDt);
+    this.effects.syncProjectiles(w.projectiles, fxDt);
+    this.effects.update(fxDt);
     this.effects.drawHitboxes(w.fighters, w.projectiles);
     this.arena.update(this.time);
     this.cam.update(this.cameraTargets(), dt);

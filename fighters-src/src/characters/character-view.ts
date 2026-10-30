@@ -22,6 +22,9 @@ export class FighterView {
   private readonly accent: THREE.Color;
   private opacity = 1;
   private readonly flashColor = new THREE.Color(1, 0.95, 0.85);
+  /** a spread of skinned vertices used to keep the whole body above the floor */
+  private readonly floorSamples: Array<{ mesh: THREE.SkinnedMesh; index: number }> = [];
+  private floorLift = 0;
 
   constructor(
     readonly def: CharacterDef,
@@ -44,6 +47,12 @@ export class FighterView {
         mat.transparent = false;
         this.materials.push(mat);
         this.baseEmissive.push(mat.emissive.clone());
+        const sk = o as THREE.SkinnedMesh;
+        if (sk.isSkinnedMesh) {
+          const n = sk.geometry.attributes.position.count;
+          const step = Math.max(1, Math.floor(n / 400));
+          for (let i = 0; i < n; i += step) this.floorSamples.push({ mesh: sk, index: i });
+        }
       }
     });
   }
@@ -87,6 +96,7 @@ export class FighterView {
     this.snapOffset += (want - this.snapOffset) * Math.min(1, dt * 30);
     this.model.position.y = this.snapOffset;
     if (this.def.rigidBody) this.rigidMotion(f);
+    this.keepAboveFloor(f, dt);
 
     // flashes: hit (white), super (character colour), invulnerable fades
     const hit = f.hitFlash > 0 ? f.hitFlash / 8 : 0;
@@ -142,6 +152,38 @@ export class FighterView {
     this.model.rotation.x = lean;
     this.model.position.z = push;
     this.model.position.y += lift;
+  }
+
+  /**
+   * Whole-body floor guard: whatever the pose (lying after a knockdown, a dive, an imported clip),
+   * no part of the body may sink below the floor. Lifts the model by how far its lowest sampled
+   * skinned vertex is under y = 0 (only on the ground; airborne fighters are left alone).
+   */
+  private keepAboveFloor(f: Fighter, dt: number): void {
+    let need = 0;
+    if (f.y <= 0.02 && this.floorSamples.length) {
+      this.model.position.y += this.floorLift;
+      this.model.updateMatrixWorld(true);
+      let minY = Infinity;
+      const v = this.tmp;
+      let last: THREE.SkinnedMesh | null = null;
+      for (const s of this.floorSamples) {
+        if (s.mesh !== last) {
+          s.mesh.skeleton.update();
+          last = s.mesh;
+        }
+        v.fromBufferAttribute(s.mesh.geometry.attributes.position as THREE.BufferAttribute, s.index);
+        s.mesh.applyBoneTransform(s.index, v);
+        v.applyMatrix4(s.mesh.matrixWorld);
+        if (v.y < minY) minY = v.y;
+      }
+      this.model.position.y -= this.floorLift;
+      // lift needed on top of the current lift so the lowest point sits on the floor
+      need = Math.max(0, this.floorLift - minY);
+    }
+    // rise immediately (never visibly sink), settle back gently
+    this.floorLift = need > this.floorLift ? need : this.floorLift + (need - this.floorLift) * Math.min(1, dt * 8);
+    this.model.position.y += this.floorLift;
   }
 
   dispose(): void {

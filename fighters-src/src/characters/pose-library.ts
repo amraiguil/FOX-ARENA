@@ -156,8 +156,9 @@ export const POSES: Record<string, Pose> = {
     head: [12, 25, 0],
     armL: { upper: [0.9, -0.1, 0.35], lower: [0.7, -0.3, 0.6] },
     armR: { upper: [-0.9, -0.1, 0.35], lower: [-0.7, -0.3, 0.6] },
-    legL: { upper: [0.15, -0.95, 0.15], lower: [0.15, -0.98, -0.1] },
-    legR: { upper: [-0.1, -0.85, 0.5], lower: [-0.1, -0.98, -0.25] },
+    // limb directions are in model space: lying on the back, the legs run forward along the floor
+    legL: { upper: [0.12, 0.02, 1], lower: [0.1, -0.06, 1] },
+    legR: { upper: [-0.1, 0.45, 0.9], lower: [-0.08, -0.55, 0.85] },
     tail: [-10, 0, 0],
     wing: [0, -40, -10],
   },
