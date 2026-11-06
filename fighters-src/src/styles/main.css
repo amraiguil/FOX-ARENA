@@ -180,23 +180,87 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .select-foot { grid-area: foot; display: flex; justify-content: center; }
 
 /* ------------------------------------------------------------- VS loading */
-.versus-loading { overflow: hidden; background: var(--night); padding: 0; }
-.vs-half { position: absolute; inset: 0; background: linear-gradient(120deg, color-mix(in srgb, var(--c) 45%, var(--night)) 0, var(--night-2) 70%); }
-.vs-0 { clip-path: polygon(0 0, 57% 0, 43% 100%, 0 100%); animation: vsLeft 0.5s cubic-bezier(0.2, 0.9, 0.2, 1); }
-.vs-1 { clip-path: polygon(57% 0, 100% 0, 100% 100%, 43% 100%); background: linear-gradient(300deg, color-mix(in srgb, var(--c) 45%, var(--night)) 0, var(--night-2) 70%); animation: vsRight 0.5s cubic-bezier(0.2, 0.9, 0.2, 1); }
-@keyframes vsLeft { from { transform: translateX(-30%); } }
-@keyframes vsRight { from { transform: translateX(30%); } }
-.vs-half img { position: absolute; bottom: 0; height: 86%; width: auto; max-width: none; object-fit: contain; -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 22%, #000 80%, transparent), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(0deg, transparent 0, #000 22%, #000 80%, transparent), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-composite: intersect; }
-.vs-0 img { left: 8%; }
-.vs-1 img { right: 8%; }
-.vs-text { position: absolute; top: 9%; display: flex; flex-direction: column; max-width: 48%; }
-.vs-text-0 { left: var(--edge); animation: vsLeft 0.5s cubic-bezier(0.2, 0.9, 0.2, 1); }
-.vs-text-1 { right: var(--edge-r); align-items: flex-end; text-align: right; animation: vsRight 0.5s cubic-bezier(0.2, 0.9, 0.2, 1); }
-.vs-who { margin: 0; font-weight: 600; color: var(--moon-dim); }
-.vs-name { margin: 0; font: italic 900 clamp(2.2rem, 5.6vw, 5.4rem)/0.95 var(--display); font-stretch: 150%; color: var(--moon); text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); }
-.vs-title { margin: 6px 0 0; font-weight: 600; color: var(--c); }
-.vs-mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) skewX(-12deg); font: italic 900 clamp(4rem, 12vw, 9rem)/1 var(--display); font-stretch: 150%; color: var(--night); -webkit-text-stroke: 3px var(--lime); }
+.versus-loading { overflow: hidden; background: #140b07; padding: 0; }
+/* ---- VS splash: dark forge metal, crossed beams, brush banners, burning VS ---- */
+.vs2 { --vs-red: #e8141c; --vs-blue: #1f8bff; --ember: #ff8a1e; animation: vs2Shake 0.45s 0.62s both; }
+@keyframes vs2Shake { 0%, 100% { transform: none; } 20% { transform: translate(-7px, 5px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(2px, -1px); } }
+.vs2-bg { position: absolute; inset: 0; overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 50% 108%, #ff8a2a 0, #c4420e 22%, #5a1a08 46%, transparent 70%),
+    radial-gradient(70% 60% at 0 0, rgba(190, 20, 14, 0.55), transparent 70%),
+    radial-gradient(70% 60% at 100% 0, rgba(40, 70, 140, 0.35), transparent 70%),
+    radial-gradient(60% 60% at 50% 40%, #2a1a14 0, #140b07 75%);
+}
+.vs2-plate { position: absolute; inset: 0; opacity: 0.22; mix-blend-mode: overlay;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 18px, rgba(255, 255, 255, 0.5) 18px 20px, transparent 20px 38px),
+    repeating-linear-gradient(-45deg, transparent 0 18px, rgba(0, 0, 0, 0.6) 18px 20px, transparent 20px 38px);
+  -webkit-mask-image: radial-gradient(70% 70% at 50% 45%, #000, transparent); mask-image: radial-gradient(70% 70% at 50% 45%, #000, transparent); }
+.vs2-beam { position: absolute; left: 50%; top: 50%; width: clamp(90px, 13vw, 220px); height: 190vmax; margin: -95vmax 0 0 calc(clamp(90px, 13vw, 220px) / -2);
+  background: linear-gradient(90deg, #0b0705 0, #3b2c24 12%, #6e5a4c 30%, #3a2b22 50%, #5d4b3e 72%, #2a1d17 88%, #0b0705 100%);
+  box-shadow: 0 0 40px 10px rgba(0, 0, 0, 0.7); opacity: 0.9; }
+.vs2-beam::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 46px, rgba(0, 0, 0, 0.55) 46px 50px, rgba(255, 190, 140, 0.18) 50px 52px, transparent 52px 98px); }
+.vs2-beam-a { transform: rotate(38deg); animation: vs2BeamA 0.55s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.vs2-beam-b { transform: rotate(-38deg); animation: vs2BeamB 0.55s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes vs2BeamA { from { transform: rotate(38deg) translateY(-60vmax); } }
+@keyframes vs2BeamB { from { transform: rotate(-38deg) translateY(60vmax); } }
+.vs2-crest { position: absolute; left: 50%; top: -1vh; width: clamp(220px, 34vw, 560px); transform: translateX(-50%); fill: #2b211c; stroke: #8f7766; stroke-width: 3; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.8)); opacity: 0.95; }
+/* fighters */
+.vs2-fighter { position: absolute; top: 17vh; height: 125vh; width: 54vw; display: flex; align-items: flex-start; }
+.vs2-f0 { left: -2vw; justify-content: flex-start; animation: vs2InL 0.6s 0.08s cubic-bezier(0.15, 0.9, 0.2, 1) both; }
+.vs2-f1 { right: -2vw; justify-content: flex-end; animation: vs2InR 0.6s 0.08s cubic-bezier(0.15, 0.9, 0.2, 1) both; }
+.vs2-fighter img { position: relative; height: 122vh; width: auto; max-width: 56vw; object-fit: contain; object-position: top; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)) drop-shadow(0 18px 40px rgba(0, 0, 0, 0.65)); }
+.vs2-f0 img { margin-left: 4vw; }
+.vs2-f1 img { margin-right: 4vw; transform: scaleX(-1); }
+.vs2-aura { position: absolute; top: 4vh; width: 70%; height: 70%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 55%, transparent), transparent); filter: blur(30px); opacity: 0.55; }
+.vs2-f0 .vs2-aura { left: 6%; }
+.vs2-f1 .vs2-aura { right: 6%; }
+@keyframes vs2InL { from { transform: translateX(-45vw) skewX(-8deg); opacity: 0; } 70% { opacity: 1; } }
+@keyframes vs2InR { from { transform: translateX(45vw) skewX(8deg); opacity: 0; } 70% { opacity: 1; } }
+/* name banners */
+.vs2-banner { position: absolute; top: clamp(10px, 4vh, 48px); width: min(46vw, 760px); height: clamp(64px, 11vh, 120px); display: flex; align-items: center; }
+.vs2-b0 { left: 0; padding-left: clamp(24px, 7vw, 140px); animation: vs2InL 0.5s 0.2s cubic-bezier(0.15, 0.9, 0.2, 1) both; }
+.vs2-b1 { right: 0; justify-content: flex-end; padding-right: clamp(24px, 7vw, 140px); animation: vs2InR 0.5s 0.2s cubic-bezier(0.15, 0.9, 0.2, 1) both; }
+.vs2-brush { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35)); }
+.vs2-name { position: relative; font: 900 clamp(2rem, 6.2vw, 5.6rem)/1 var(--display); font-stretch: 75%; letter-spacing: 0.02em; color: #120806; transform: skewX(-6deg); text-shadow: 2px 2px 0 rgba(255, 255, 255, 0.18); }
+.vs2-sub { position: absolute; top: 100%; margin: 6px 0 0; font: 600 clamp(0.75rem, 1.4vw, 1rem)/1.2 var(--ui); color: #f4e6d8; text-shadow: 0 2px 6px #000; white-space: nowrap; }
+.vs2-sub b { color: #fff; }
+.vs2-b0 .vs2-sub { left: clamp(24px, 7vw, 140px); }
+.vs2-b1 .vs2-sub { right: clamp(24px, 7vw, 140px); }
+/* burning VS */
+.vs2-vs { position: absolute; left: 50%; top: 47%; display: flex; align-items: flex-start; transform: translate(-50%, -50%); font: italic 900 clamp(7rem, 26vw, 22rem)/0.8 var(--display); font-stretch: 80%; pointer-events: none; animation: vs2Slam 0.42s 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.vs2-vs span { display: block; color: transparent;
+  background:
+    radial-gradient(circle, #ffd36a 0 1.4px, transparent 2.4px) 0 0 / 23px 19px,
+    radial-gradient(circle, #ff9b2a 0 1px, transparent 2px) 9px 7px / 31px 27px,
+    radial-gradient(circle, #ffe08a 0 2px, transparent 3px) 4px 13px / 57px 43px,
+    linear-gradient(180deg, #210402 0, #5e0b05 45%, #a51c08 80%, #e2420e 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: clamp(2px, 0.35vw, 5px) #ff7a18;
+  filter: drop-shadow(0 0 6px #ff6a10) drop-shadow(0 0 22px rgba(255, 90, 10, 0.75)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85)); animation: vs2Burn 1.6s 0.9s ease-in-out infinite alternate; }
+.vs2-s { margin: 0.32em 0 0 -0.12em; }
+@keyframes vs2Slam { from { transform: translate(-50%, -50%) scale(3.2); opacity: 0; filter: brightness(3); } 60% { opacity: 1; } to { transform: translate(-50%, -50%) scale(1); filter: none; } }
+@keyframes vs2Burn { to { filter: drop-shadow(0 0 9px #ff8a20) drop-shadow(0 0 34px rgba(255, 120, 20, 0.95)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85)); } }
+/* embers */
+.vs2-embers { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.vs2-embers i { position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: #ffb347; box-shadow: 0 0 8px 2px #ff6a10; animation: vs2Ember var(--d) var(--t) linear infinite; }
+@keyframes vs2Ember { from { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } to { transform: translate(var(--w), -95vh); opacity: 0; } }
 .vs-foot { position: absolute; left: 0; right: 0; bottom: max(24px, 4vh); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.vs2-foot { z-index: 2; }
+.vs2-foot .vs-stage { color: #ffe2c2; text-shadow: 0 2px 8px #000; }
+.vs2 .load-bar { background: rgba(0, 0, 0, 0.55); }
+.vs2 .load-bar-fill { background: linear-gradient(90deg, #ff5a10, #ffc24a); }
+.vs2 .load-label { color: #f1d6bd; text-shadow: 0 1px 4px #000; }
+@media (orientation: portrait) {
+  .vs2-fighter { top: auto; bottom: 10vh; height: 68vh; width: 62vw; align-items: flex-end; }
+  .vs2-fighter img { height: 66vh; max-width: 64vw; object-position: bottom; }
+  .vs2-f1 { bottom: 22vh; }
+  .vs2-banner { width: 62vw; }
+  .vs2-b1 { top: calc(clamp(10px, 4vh, 48px) + clamp(64px, 11vh, 120px) + 34px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs2, .vs2 *, .vs2-vs { animation: none !important; }
+  .vs2-embers { display: none; }
+}
 .vs-stage { margin: 0; font: italic 800 1.1rem/1 var(--display); font-stretch: 130%; }
 .load-bar { width: min(70vw, 28rem); height: 4px; background: var(--night-3); transform: skewX(-12deg); }
 .load-bar-fill { height: 100%; background: var(--lime); transform-origin: left; transform: scaleX(0); transition: transform 0.2s; }
@@ -365,7 +429,6 @@ body.ready #boot { opacity: 0; pointer-events: none; }
   .movelist-tab span { display: none; }
   .movelist > .close { top: auto; bottom: 16px; }
   .meter { width: 42vw; }
-  .vs-name { font-size: 2rem; }
 }
 @media (max-height: 560px) {
   .menu-hint, .arena-desc, .side-style, .tagline, .title-foot { display: none; }

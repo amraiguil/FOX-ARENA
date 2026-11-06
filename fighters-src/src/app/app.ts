@@ -4,13 +4,14 @@ import { AudioSystem } from '../audio/audio';
 import { ROSTER, validateRoster } from '../characters/character-registry';
 import type { CharacterDef } from '../combat/types';
 import { getArena } from '../data/arenas/arenas';
-import { AssetLoader, AssetLoadError, assetUrl } from '../engine/asset-loader';
+import { AssetLoader, AssetLoadError } from '../engine/asset-loader';
 import { GameLoop } from '../engine/game-loop';
 import { InputManager } from '../engine/input';
 import { Renderer } from '../engine/renderer';
 import { characterSelect, type SelectResult } from '../ui/character-select';
 import { h, navigate, type Screen } from '../ui/dom';
 import { Hud } from '../ui/hud';
+import { versusScreen } from '../ui/versus-screen';
 import { mainMenu } from '../ui/main-menu';
 import { moveList } from '../ui/move-list';
 import { pauseMenu } from '../ui/pause-menu';
@@ -174,20 +175,7 @@ export class App {
     this.screen = 'loading';
     const bar = h('div.load-bar-fill', {});
     const label = h('p.load-label', {}, 'Loading fighters');
-    const half = (c: typeof r.p1, i: 0 | 1) => h(`div.vs-half.vs-${i}`, { style: `--c:${c.color}` }, h('img', { src: assetUrl(c.portraitPath ?? ''), alt: '' }));
-    const nameplate = (c: typeof r.p1, i: 0 | 1, who: string) =>
-      h(`div.vs-text.vs-text-${i}`, { style: `--c:${c.color}` }, h('p.vs-who', {}, who), h('p.vs-name', {}, c.displayName), h('p.vs-title', {}, c.title));
-    const p2who = mode === 'versus' ? 'Player 2' : mode === 'training' ? 'Training dummy' : `CPU, ${r.difficulty}`;
-    const vs = h(
-      'section.screen.versus-loading',
-      {},
-      half(r.p1, 0),
-      half(r.p2, 1),
-      nameplate(r.p1, 0, 'Player 1'),
-      nameplate(r.p2, 1, p2who),
-      h('div.vs-mark', { 'aria-hidden': 'true' }, 'VS'),
-      h('div.vs-foot', {}, h('p.vs-stage', {}, r.arena.name), h('div.load-bar', { role: 'progressbar', 'aria-label': 'Loading' }, bar), label),
-    );
+    const vs = versusScreen(r.p1, r.p2, mode === 'versus' ? 'Player 2' : mode === 'training' ? 'Training dummy' : `CPU, ${r.difficulty}`, r.arena.name, bar, label);
     this.push({ el: vs });
     try {
       // the VS splash is a deliberate beat: hold it for at least 1.8 s even when models are cached
