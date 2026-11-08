@@ -22,6 +22,8 @@ export interface Announcement {
   sub?: string;
   frames: number;
   kind: 'round' | 'ready' | 'fight' | 'ko' | 'time' | 'winner' | 'draw' | 'perfect' | 'info';
+  /** a pause in the announcement queue: nothing is shown or spoken */
+  silent?: boolean;
 }
 
 export interface RoundResult {
@@ -46,6 +48,8 @@ export class MatchManager {
   results: RoundResult[] = [];
   matchWinner: 0 | 1 | 'draw' | null = null;
   announcements: Announcement[] = [];
+  /** frames of the current round's intro phase */
+  introLength = 150;
   /** slow-motion factor requested by the match (render side may use it) */
   slowmo = 1;
   private roundDecided = false;
@@ -76,6 +80,15 @@ export class MatchManager {
     if (this.cfg.training) {
       this.goFight();
     } else {
+      // round 1 waits for the longest match-intro clip (e.g. a dance), up to 5 s, before ROUND 1 / READY
+      this.introLength = this.cfg.introFrames;
+      if (this.round === 1) {
+        for (const f of this.world.fighters) {
+          const c = f.def.bakedAnims?.intro;
+          if (c) this.introLength = Math.max(this.introLength, Math.min(300, Math.ceil((((c.to - c.from) / c.fps) * 60) / (c.speed ?? 1))));
+        }
+        if (this.introLength > this.cfg.introFrames) this.announce({ text: '', frames: this.introLength - this.cfg.introFrames, kind: 'info', silent: true });
+      }
       const final = this.wins[0] === this.cfg.roundsToWin - 1 && this.wins[1] === this.cfg.roundsToWin - 1;
       this.announce({ text: final ? 'FINAL ROUND' : `ROUND ${this.round}`, frames: 62, kind: 'round' });
       // a drawn-out "Readyyyy..." (about 2 s) runs right up to GO!
@@ -89,6 +102,8 @@ export class MatchManager {
     for (const f of this.world.fighters) {
       f.state = 'intro';
       f.setState('idle');
+      // the match-intro clip is over: from here on the fighter idles normally
+      f.matchIntro = false;
     }
     if (!this.cfg.training) this.announce({ text: 'GO!', frames: 40, kind: 'fight' });
   }
@@ -108,7 +123,7 @@ export class MatchManager {
     switch (this.phase) {
       case 'intro': {
         const ev = this.world.step([0, 0]);
-        if (this.phaseFrame >= this.cfg.introFrames) this.goFight();
+        if (this.phaseFrame >= this.introLength) this.goFight();
         return ev;
       }
       case 'fight': {
@@ -197,6 +212,7 @@ export class MatchManager {
         w.stateFrame = 0;
       }
     }
+    w.matchWin = this.wins[last.winner] >= this.cfg.roundsToWin;
     // the loser plays its "lose" clip, if the character has one (after falling, when knocked out)
     l.losePose = true;
     this.announce({ text: `${w.def.displayName} WINS`, frames: 80, kind: 'winner' });

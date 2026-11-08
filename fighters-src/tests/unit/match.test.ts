@@ -106,4 +106,28 @@ describe('round and match management', () => {
     for (let i = 0; i < 200; i++) m.step([0, 0]);
     expect(m.phase).toBe('fight');
   });
+
+  it('round 1 waits for a long match-intro clip (MIRA dance), then clears the intro flag at GO', () => {
+    const m = new MatchManager(getCharacter('mira'), getCharacter('fox'));
+    expect(m.introLength).toBeGreaterThan(150);
+    expect(m.introLength).toBeLessThanOrEqual(300);
+    expect(m.announcements[0].silent).toBe(true);
+    expect(m.announcements[1].text).toBe('ROUND 1');
+    let n = 0;
+    while (m.phase === 'intro') (m.step([0, 0]), n++);
+    expect(n).toBe(m.introLength);
+    expect(m.world.fighters.every((f) => !f.matchIntro)).toBe(true);
+  });
+
+  it('the round that wins the match is flagged, so a match-win clip plays instead of the round-win clip', () => {
+    const m = new MatchManager(getCharacter('mira'), getCharacter('fox'));
+    koRound(m, 1);
+    expect(m.world.fighters[0].matchWin).toBe(false);
+    koRound(m, 1);
+    for (let i = 0; i < 200 && m.phase !== 'match-end'; i++) m.step([0, 0]);
+    const w = m.world.fighters[0];
+    expect(w.matchWin).toBe(true);
+    expect(w.state).toBe('victory');
+    expect(w.animationState().anim).toBe('victory_match');
+  });
 });

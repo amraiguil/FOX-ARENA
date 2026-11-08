@@ -244,6 +244,10 @@ export interface BakedAnim {
   loop?: { from: number; to: number; count: number };
   /** remove the clip's horizontal root travel (the simulation moves the fighter) */
   inPlace?: boolean;
+  /** loop the clip for as long as the state lasts (stances, runs) */
+  repeat?: boolean;
+  /** remove the clip's steady rise or fall (e.g. running up stairs, looped in place) but keep its bounce */
+  noRise?: boolean;
 }
 
 export interface AnimationMapping {

@@ -167,7 +167,24 @@ export const MIRA: CharacterDef = {
     }),
   ],
   animations: {},
+  // clips from MIRA's own FBX (Mixamo-rigged Tripo model, 24 fps). hitAt = the frame where the fist is fully out.
+  bakedAnims: {
+    // her normal fighting position: the kickboxing guard from the kicks-and-boxing combination clip,
+    // frames 36-180 (starts and ends in the same guard, so it loops cleanly)
+    idle: { clip: 'make him do a combination', from: 36, to: 180, fps: 24, repeat: true, inPlace: true },
+    // boxing: box_03 left jab (f16); box_02 right hook (f43) and right straight (f54)
+    lp: { clip: 'box_03', from: 8, to: 30, fps: 24, hitAt: [16], inPlace: true },
+    mp: { clip: 'box_02', from: 36, to: 50, fps: 24, hitAt: [43], inPlace: true },
+    hp: { clip: 'box_02', from: 45, to: 67, fps: 24, hitAt: [54], inPlace: true },
+    dash: { clip: 'run', from: 0, to: 30, fps: 24, fit: true, inPlace: true },
+    // start of every match: dance_04 (its main part, played a little faster)
+    intro: { clip: 'dance_04', from: 30, to: 210, fps: 24, speed: 1.5, inPlace: true },
+    // each round she wins: the heart pose (held at the end)
+    victory: { clip: 'heart_pose', from: 0, to: 100, fps: 24, speed: 1.2, inPlace: true },
+    // the round that wins the match: running up stairs, looped on the spot
+    victory_match: { clip: 'run_upstairs', from: 0, to: 19, fps: 24, repeat: true, inPlace: true, noRise: true },
+  },
   cpu: { preferredRange: 2.2, aggression: 0.65, zoning: 0.35, jumpiness: 0.35 },
   missingAssets: [...COMMON_MISSING],
-  sourceAsset: 'mira_doctor_3d_model.zip (Tripo FBX, static mesh)',
+  sourceAsset: 'tripo_convert_e43352b6 (MIRA, Mixamo-rigged Tripo FBX with 8 animations)',
 };

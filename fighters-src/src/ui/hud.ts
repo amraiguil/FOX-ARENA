@@ -219,6 +219,10 @@ export class Hud {
     }
     if (m.announcements.length && this.announceTimer <= 0) {
       const a = m.announcements.shift()!;
+      if (a.silent) {
+        this.announceTimer = a.frames;
+        return;
+      }
       this.announce.textContent = a.text;
       this.announce.dataset.kind = a.kind;
       this.announce.classList.remove('show');

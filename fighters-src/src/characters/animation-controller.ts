@@ -281,6 +281,15 @@ export function cutBakedSequence(parts: Array<{ src: THREE.AnimationClip; from: 
       v[i + 2] = p0.z + up.z * h;
     }
   }
+  if (hips && def.noRise) {
+    // subtract the straight-line climb from the first to the last frame, so a looped climb stays level
+    const v = hips.values;
+    const n = v.length / 3 - 1;
+    if (n > 0) {
+      const d = [v[n * 3] - v[0], v[n * 3 + 1] - v[1], v[n * 3 + 2] - v[2]];
+      for (let k = 0; k <= n; k++) for (let j = 0; j < 3; j++) v[k * 3 + j] -= (d[j] * k) / n;
+    }
+  }
   return clip;
 }
 
@@ -407,6 +416,9 @@ export class AnimationController {
         t = t0 + ((frame - f0) / (f1 - f0)) * (t1 - t0);
       }
       if (frame > pts[pts.length - 1][0]) t = dur;
+    } else if (def.repeat) {
+      t = (frame / 60) * (def.speed ?? 1);
+      t = ((t % dur) + dur) % dur;
     } else t = def.fit && total > 0 ? (frame / total) * dur : (frame / 60) * (def.speed ?? 1);
     this.current!.time = Math.min(dur - 1e-4, Math.max(0, t));
   }

@@ -106,6 +106,8 @@ export class Fighter {
   matchIntro = false;
   /** lost the round: plays the character's "lose" clip (if it has one) */
   losePose = false;
+  /** this round's win also won the match: plays the "victory_match" clip if the character has one */
+  matchWin = false;
   private loseFrames = 0;
   stateFrame = 0;
   health: number;
@@ -193,6 +195,7 @@ export class Fighter {
     this.state = 'intro';
     this.stateFrame = 0;
     this.losePose = false;
+    this.matchWin = false;
     this.loseFrames = 0;
     this.health = this.maxHealth;
     this.move = null;
@@ -1219,6 +1222,7 @@ export class Fighter {
       case 'thrown':
         return { anim: 'thrown', frame: this.throwFrame, length: THROW_TOTAL, loop: false };
       case 'victory':
+        if (this.matchWin && this.def.bakedAnims?.victory_match) return { anim: 'victory_match', frame: this.stateFrame, length: 90, loop: true };
         return { anim: 'victory', frame: this.stateFrame, length: 90, loop: false };
       case 'defeat':
         // characters with a "lose" clip fall first, then play it
