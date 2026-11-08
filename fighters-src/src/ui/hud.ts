@@ -22,9 +22,9 @@ interface Side {
   comboTimer: number;
 }
 
-/** Face crop of the fighter's high-quality showcase render (falls back to the small portrait). */
+/** The fighter's painted face portrait (falls back to the small render portrait). */
 function faceImg(id: string, portrait: string): HTMLElement {
-  const img = h('img.hud-face-img', { src: assetUrl(`assets/ui/showcase/${id}.webp`), alt: '' }) as HTMLImageElement;
+  const img = h('img.hud-face-img', { src: assetUrl(`assets/ui/faces/${id}.webp`), alt: '' }) as HTMLImageElement;
   img.addEventListener('error', () => {
     img.src = assetUrl(portrait);
     img.classList.add('fallback');
