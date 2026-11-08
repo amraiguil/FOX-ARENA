@@ -88,6 +88,24 @@ await step('settings open and close; move list tabs switch', async () => {
   assert((await fox(() => window.__fox.stackDepth)) === 1, 'overlay did not close');
 });
 
+await step('player login, player page and daily reward; menu shows the live wallet', async () => {
+  await page.click('#menu-player');
+  await until(() => document.querySelector('#login-name') !== null);
+  await page.fill('#login-name', 'E2E Tester');
+  await page.click('#login-go');
+  await until(() => document.querySelector('#pp-coins') !== null);
+  assert((await page.locator('#pp-coins').textContent()) === '500', 'new player should start with 500 coins');
+  assert((await page.locator('#pp-gems').textContent()) === '10', 'new player should start with 10 gems');
+  await page.click('#player-daily');
+  await until(() => document.querySelector('#pp-coins')?.textContent === '600');
+  assert((await page.locator('#pp-gems').textContent()) === '15', 'daily reward should add 5 gems');
+  assert(await page.locator('#player-daily').isDisabled(), 'daily reward should only be claimable once a day');
+  await page.screenshot({ path: `${SHOTS}/e2e_03b_player.png` });
+  await page.click('#player-close');
+  assert((await fox(() => window.__fox.stackDepth)) === 1, 'player page did not close');
+  assert((await page.locator('#menu-coins-value').textContent()) === '600', 'menu wallet not updated');
+});
+
 await step('character select with keyboard, CPU on easy, start match', async () => {
   await page.click('#menu-cpu');
   await until(() => window.__fox.screen === 'select');
@@ -206,6 +224,9 @@ await step('best of three completes and the results screen appears', async () =>
   await until(() => window.__fox.screen === 'results', null, 180000);
   const name = await page.locator('.results-name').textContent();
   assert(name === 'FOX', 'winner should be FOX, got ' + name);
+  assert((await page.locator('#reward-coins').textContent()) !== null, 'match reward missing on the results screen');
+  const prof = await fox(() => JSON.parse(localStorage.getItem('fox-fighters.profiles.v1')).profiles[0]);
+  assert(prof.matches === 1 && prof.wins === 1 && prof.losses === 0 && prof.coins > 600, 'match not recorded: ' + JSON.stringify(prof));
   await page.screenshot({ path: `${SHOTS}/e2e_09_results.png` });
 });
 

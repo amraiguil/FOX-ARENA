@@ -1,3 +1,4 @@
+import { today, xpForLevel, type Profiles } from '../app/profile';
 import { assetUrl } from '../engine/asset-loader';
 import { h, type MenuAction, type Screen } from './dom';
 
@@ -7,6 +8,9 @@ export interface MainMenuHandlers {
   training(): void;
   moveLists(id?: string): void;
   settings(): void;
+  /** player page (or the login screen when nobody is logged in) */
+  player(): void;
+  login(): void;
 }
 
 let attractShown = false;
@@ -23,7 +27,7 @@ export function keyHints(pairs: Array<[string[], string]>): HTMLElement {
  * Menu stage (shooter-lobby layout): logo and a stacked text menu on the left, FOX standing in the
  * middle of the scene, and a news column on the right.
  */
-export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Screen {
+export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean; profiles: Profiles }): Screen {
   const big = (id: string, label: string, hint: string, run: () => void) =>
     h('button.menu-item.lobby-item', { 'data-nav': true, id, onclick: run, title: hint }, h('span.menu-label', {}, label), h('span.menu-hint', {}, hint));
   const small = (id: string, label: string, run: () => void, cls = '') =>
@@ -69,8 +73,12 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
     ),
   );
 
-  const lobby = foxLobby(hd, () => backToAttract());
-  const art = foxArtMenu(hd);
+  const lobby = foxLobby(hd, opts.profiles, () => backToAttract());
+  const art = foxArtMenu(hd, opts.profiles);
+  const offProfiles = opts.profiles.onChange(() => {
+    lobby.dispatchEvent(new Event('profile'));
+    art.dispatchEvent(new Event('profile'));
+  });
 
   const press = h('button.press-start', { 'data-nav': true, id: 'press-start' }, opts.gamepad ? 'Press any button' : 'Press any key');
   const el = h(
@@ -160,6 +168,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
     },
     dispose() {
       window.removeEventListener('keydown', onKey, true);
+      offProfiles();
     },
   };
 }
@@ -177,6 +186,7 @@ const ICON: Record<string, string> = {
   home: 'M3 11l9-7 9 7M6 9v11h12V9',
   news: 'M3 10v4h3l7 4V6L6 10zM16 9c1.5 1 1.5 5 0 6M18.5 7c3 2 3 8 0 10',
   chevron: 'M9 5l7 7-7 7',
+  gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-4-6-4-6-1s6 1 6 1zM12 7c2-4 6-4 6-1s-6 1-6 1z',
 };
 
 function icon(name: string, cls = 'fx-ico'): SVGElement {
@@ -196,7 +206,19 @@ function icon(name: string, cls = 'fx-ico'): SVGElement {
  * menu column on the left, news cards on the right, quick buttons bottom right and a news ticker.
  * Every button opens a real part of the game.
  */
-function foxLobby(hd: MainMenuHandlers, toTitle: () => void): HTMLElement {
+const fmtNum = (n: number) => n.toLocaleString('en-US');
+
+/** Daily reward from a menu button: claims it, or explains why it cannot. */
+function claimDailyFrom(profiles: Profiles, hd: MainMenuHandlers, say: (msg: string) => void): void {
+  if (!profiles.active) {
+    hd.login();
+    return;
+  }
+  const got = profiles.claimDaily();
+  say(got ? `Daily reward: +${got.coins} coins, +${got.gems} gems` : 'Daily reward already claimed. Come back tomorrow');
+}
+
+function foxLobby(hd: MainMenuHandlers, profiles: Profiles, toTitle: () => void): HTMLElement {
   const row = (id: string, ico: string, label: string, sub: string, run: () => void, extra = '') =>
     h(`button.fx-row${extra}`, { 'data-nav': true, id, onclick: run }, icon(ico), h('span.fx-row-text', {}, h('b', {}, label), h('small', {}, sub)), extra ? icon('chevron', 'fx-ico fx-chev') : null);
   const fullscreen = () => {
@@ -205,11 +227,38 @@ function foxLobby(hd: MainMenuHandlers, toTitle: () => void): HTMLElement {
   };
   const quick = (id: string, ico: string, label: string, run: () => void) => h('button.fx-quick', { 'data-nav': true, id, onclick: run, 'aria-label': label }, icon(ico), h('span', {}, label));
   const show = (id: string) => h('img', { src: assetUrl(`assets/ui/showcase/${id}.webp`), alt: '', draggable: 'false' });
-  return h(
+  const avatar = h('img.fx-avatar', { src: assetUrl('assets/ui/faces/fox.webp'), alt: '' }) as HTMLImageElement;
+  const pname = h('b', {}, 'Guest');
+  const psub = h('small', {}, 'Tap to log in');
+  const player = h('button.fx-player', { 'data-nav': true, id: 'm-menu-player', onclick: hd.player, 'aria-label': 'Player profile' }, h('span.fx-avatar-wrap', {}, avatar), h('span.fx-player-text', {}, pname, psub));
+  const coins = h('b', { id: 'm-menu-coins' }, '0');
+  const gems = h('b', { id: 'm-menu-gems' }, '0');
+  const wallet = h('button.fx-wallet', { 'data-nav': true, onclick: hd.player, 'aria-label': 'Coins and gems' }, h('span.pp-coin', { 'aria-hidden': 'true' }, '$'), coins, h('span.pp-gem', { 'aria-hidden': 'true' }), gems);
+  const toast = h('div.art-soon', { role: 'status', 'aria-live': 'polite' });
+  let toastT = 0;
+  const say = (msg: string) => {
+    toast.textContent = msg;
+    toast.classList.remove('show');
+    void toast.offsetWidth;
+    toast.classList.add('show');
+    clearTimeout(toastT);
+    toastT = window.setTimeout(() => toast.classList.remove('show'), 2200);
+  };
+  const render = () => {
+    const p = profiles.active;
+    avatar.src = assetUrl(`assets/ui/faces/${p?.avatar ?? 'fox'}.webp`);
+    pname.textContent = p ? p.name : 'Guest';
+    psub.textContent = p ? `Lv.${p.level} · ${p.wins} W / ${p.losses} L` : 'Tap to log in';
+    coins.textContent = fmtNum(p?.coins ?? 0);
+    gems.textContent = fmtNum(p?.gems ?? 0);
+  };
+  render();
+  const root = h(
     'div.fx-lobby',
     { style: `--bg:url('${assetUrl('assets/ui/menu-bg.webp')}')` },
     h('img.fx-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v3.webp'), alt: 'FOX FIGHTERS', draggable: 'false' }),
-    h('div.fx-player', {}, h('span.fx-avatar-wrap', {}, h('img.fx-avatar', { src: assetUrl('assets/ui/showcase/fox.webp'), alt: '' })), h('span.fx-player-text', {}, h('b', {}, 'Player 1'), h('small', {}, '8 fighters ready'))),
+    player,
+    wallet,
     h('div.fx-top', {}, quick('menu-top-moves', 'book', 'Moves', () => hd.moveLists()), quick('menu-top-settings', 'gear', 'Settings', hd.settings), quick('menu-top-full', 'full', 'Fullscreen', fullscreen)),
     h(
       'nav.fx-menu',
@@ -241,7 +290,12 @@ function foxLobby(hd: MainMenuHandlers, toTitle: () => void): HTMLElement {
     ),
     h('div.fx-quickbar', {}, quick('menu-q-moves', 'book', 'Moves', () => hd.moveLists()), quick('menu-q-settings', 'gear', 'Settings', hd.settings), quick('menu-q-full', 'full', 'Fullscreen', fullscreen), quick('menu-title', 'home', 'Title', toTitle)),
     h('div.fx-news', {}, icon('news', 'fx-ico fx-news-ico'), h('b', {}, 'News'), h('span', {}, 'NOVA has joined the roster, and Climax supers now cost 2 bars. Let\'s battle!')),
+    toast,
   );
+  root.addEventListener('profile', render);
+  // the quickbar gets a daily-reward button next to the others
+  root.querySelector('.fx-quickbar')?.prepend(quick('m-menu-daily', 'gift', 'Daily', () => claimDailyFrom(profiles, hd, say)));
+  return root;
 }
 
 /* ------------------------------------------------------------------ menu art (wide screens) */
@@ -254,17 +308,19 @@ const ART_H = 941;
  * The main menu exactly as designed: the supplied artwork fills the screen and every painted button
  * on it is a real button. Parts of the design the game does not have yet say "Coming soon".
  */
-function foxArtMenu(hd: MainMenuHandlers): HTMLElement {
+function foxArtMenu(hd: MainMenuHandlers, profiles: Profiles): HTMLElement {
   const soon = h('div.art-soon', { role: 'status', 'aria-live': 'polite' });
   let soonT = 0;
-  const comingSoon = (what: string) => () => {
-    soon.textContent = `${what}: coming soon`;
+  const say = (msg: string, ms = 1800) => {
+    soon.textContent = msg;
     soon.classList.remove('show');
     void soon.offsetWidth;
     soon.classList.add('show');
     clearTimeout(soonT);
-    soonT = window.setTimeout(() => soon.classList.remove('show'), 1800);
+    soonT = window.setTimeout(() => soon.classList.remove('show'), ms);
   };
+  const comingSoon = (what: string) => () => say(`${what}: coming soon`);
+  const live = artLive(profiles);
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -299,21 +355,64 @@ function foxArtMenu(hd: MainMenuHandlers): HTMLElement {
     hot('menu-shop', 'Shop', [25, 552, 422, 628], comingSoon('Shop'), '.art-slant'),
     hot('menu-leaderboard', 'Leaderboard', [25, 640, 418, 715], comingSoon('Leaderboard'), '.art-slant'),
     hot('menu-events', 'Events', [25, 725, 410, 800], comingSoon('Events'), '.art-slant'),
-    hot('menu-player', 'Player profile', [425, 15, 730, 92], comingSoon('Player profile')),
-    hot('menu-coins', 'Coins', [862, 18, 1052, 62], comingSoon('Coins')),
-    hot('menu-gems', 'Gems', [1085, 18, 1257, 62], comingSoon('Gems')),
+    live.el,
+    hot('menu-player', 'Player profile', [425, 15, 730, 92], hd.player),
+    hot('menu-coins', 'Coins', [862, 18, 1052, 62], hd.player),
+    hot('menu-gems', 'Gems', [1085, 18, 1257, 62], hd.player),
     hot('menu-trophy', 'Trophies', [1358, 14, 1428, 70], comingSoon('Trophies')),
     hot('menu-mail', 'Mail', [1438, 14, 1510, 70], comingSoon('Mail')),
     hot('menu-settings', 'Settings', [1518, 14, 1590, 70], hd.settings),
     hot('menu-full', 'Fullscreen', [1594, 14, 1664, 70], fullscreen),
     hot('menu-pass', 'Season 1 battle pass', [1258, 120, 1650, 450], comingSoon('Battle pass')),
     hot('menu-event', 'Vibe Vibers event', [1290, 478, 1650, 708], comingSoon('Vibe Vibers event')),
-    hot('menu-daily', 'Daily rewards', [1208, 815, 1328, 912], comingSoon('Daily rewards')),
+    hot('menu-daily', 'Daily rewards', [1208, 815, 1328, 912], () => claimDailyFrom(profiles, hd, say)),
     hot('menu-missions', 'Missions', [1335, 815, 1432, 912], comingSoon('Missions')),
     hot('menu-friends', 'Friends', [1440, 815, 1538, 912], comingSoon('Friends')),
     hot('menu-backpack', 'Backpack', [1545, 815, 1645, 912], comingSoon('Backpack')),
     soon,
   );
   const art = h('div.art-menu', {}, stage, h('div.art-modes-back', { onclick: () => art.classList.remove('modes-open') }), modes);
+  art.addEventListener('profile', live.render);
   return art;
+}
+
+/** Place an element over the artwork by a box in artwork pixels. */
+function artBox(box: [number, number, number, number]): string {
+  return `left:${((box[0] / ART_W) * 100).toFixed(3)}%;top:${((box[1] / ART_H) * 100).toFixed(3)}%;width:${(((box[2] - box[0]) / ART_W) * 100).toFixed(3)}%;height:${(((box[3] - box[1]) / ART_H) * 100).toFixed(3)}%`;
+}
+
+/**
+ * The live player panel and wallet painted over the artwork's placeholder ones ("Player001", "Lv.25",
+ * 125,750 coins, 2,580 gems), so the menu shows the logged-in player's real name, face, level, XP,
+ * coins and gems.
+ */
+function artLive(profiles: Profiles): { el: HTMLElement; render: () => void } {
+  const face = h('img', { src: assetUrl('assets/ui/faces/fox.webp'), alt: '', draggable: 'false' }) as HTMLImageElement;
+  const name = h('b.art-pl-name', {});
+  const lv = h('b.art-pl-lv', {});
+  const fill = h('i', {});
+  const bar = h('span.art-pl-bar', {}, fill);
+  const coins = h('b.art-num', { id: 'menu-coins-value' });
+  const gems = h('b.art-num', { id: 'menu-gems-value' });
+  const el = h(
+    'div.art-live',
+    { 'aria-hidden': 'true' },
+    h('span.art-pl-face', { style: artBox([432, 18, 499, 85]) }, face),
+    h('span.art-pl-plate', { style: artBox([516, 20, 740, 88]) }, name, h('span.art-pl-row', {}, lv, bar)),
+    h('span.art-num-plate', { style: artBox([912, 23, 1012, 56]) }, coins),
+    h('span.art-num-plate', { style: artBox([1132, 23, 1214, 56]) }, gems),
+  );
+  const render = () => {
+    const p = profiles.active;
+    face.src = assetUrl(`assets/ui/faces/${p?.avatar ?? 'fox'}.webp`);
+    name.textContent = p ? p.name : 'Guest';
+    lv.textContent = p ? `Lv.${p.level}` : 'Log in';
+    el.classList.toggle('guest', !p);
+    fill.style.width = p ? `${((p.xp / xpForLevel(p.level)) * 100).toFixed(1)}%` : '0%';
+    coins.textContent = fmtNum(p?.coins ?? 0);
+    gems.textContent = fmtNum(p?.gems ?? 0);
+    el.dataset.daily = p && p.dailyClaimed !== today() ? 'ready' : '';
+  };
+  render();
+  return { el, render };
 }

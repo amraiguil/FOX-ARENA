@@ -15,12 +15,14 @@ import { versusScreen } from '../ui/versus-screen';
 import { mainMenu } from '../ui/main-menu';
 import { moveList } from '../ui/move-list';
 import { pauseMenu } from '../ui/pause-menu';
-import { resultsScreen } from '../ui/results-screen';
+import { resultsScreen, type ResultsData } from '../ui/results-screen';
 import { settingsScreen } from '../ui/settings-screen';
 import { touchControls } from '../ui/touch-controls';
 import { FightScene, type FightMode } from './fight-scene';
 import { MenuScene } from './menu-scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { Profiles } from './profile';
+import { loginScreen, playerPage } from '../ui/player-screens';
 
 type ScreenName = 'boot' | 'title' | 'select' | 'loading' | 'fight' | 'results';
 
@@ -42,6 +44,7 @@ export class App {
   private lastMode: FightMode = 'cpu';
   private lastSelect: SelectResult | null = null;
   private resultsShown = false;
+  readonly profiles = new Profiles();
   private dummyMode: DummyMode = 'stand';
   /** recent simulation events (for automated browser tests) */
   readonly eventLog: string[] = [];
@@ -126,8 +129,10 @@ export class App {
           training: () => this.showSelect('training'),
           moveLists: (id?: string) => this.push(moveList(id ?? ROSTER[0].id, () => this.pop())),
           settings: () => this.openSettings(),
+          player: () => this.openPlayer(),
+          login: () => this.openLogin(),
         },
-        { gamepad: this.input.padsConnected > 0 },
+        { gamepad: this.input.padsConnected > 0, profiles: this.profiles },
       ),
     );
   }
@@ -145,6 +150,28 @@ export class App {
         back: () => this.showTitle(),
         moveList: (id) => this.push(moveList(id, () => this.pop())),
       }),
+    );
+  }
+
+  /** Player page, or the login screen first when nobody is logged in. */
+  private openPlayer(): void {
+    if (!this.profiles.active) {
+      this.openLogin(() => this.openPlayer());
+      return;
+    }
+    this.push(playerPage(this.profiles, { close: () => this.pop(), login: () => (this.pop(), this.openLogin(() => this.openPlayer())) }));
+  }
+
+  private openLogin(then?: () => void): void {
+    this.push(
+      loginScreen(
+        this.profiles,
+        () => {
+          this.pop();
+          then?.();
+        },
+        () => this.pop(),
+      ),
     );
   }
 
@@ -288,9 +315,22 @@ export class App {
     this.screen = 'results';
     const labels: [string, string] = ['P1', fs.setup.mode === 'versus' ? 'P2' : 'CPU'];
     const humanWon = fs.setup.mode === 'cpu' ? (m.matchWinner === 'draw' ? null : m.matchWinner === 0) : null;
+    // coins, XP and gems for the logged-in player (always Player 1); training matches are not recorded
+    const mode = fs.setup.mode;
+    let reward: ResultsData['reward'] = mode === 'training' ? undefined : null;
+    if (mode !== 'training' && this.profiles.active) {
+      reward = this.profiles.recordMatch({
+        fighter: fs.setup.p1.id,
+        opponent: fs.setup.p2.id,
+        mode,
+        result: m.matchWinner === 0 ? 'win' : m.matchWinner === 1 ? 'loss' : 'draw',
+        difficulty: fs.setup.difficulty,
+        perfectRounds: m.results.filter((r) => r.winner === 0 && r.perfect).length,
+      });
+    }
     this.push(
       resultsScreen(
-        { winner: m.matchWinner, chars: [fs.setup.p1, fs.setup.p2], labels, rounds: m.results, stats: fs.stats, humanWon },
+        { winner: m.matchWinner, chars: [fs.setup.p1, fs.setup.p2], labels, rounds: m.results, stats: fs.stats, humanWon, reward, player: this.profiles.active },
         {
           rematch: () => {
             fs.rematch();

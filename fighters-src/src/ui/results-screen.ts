@@ -1,7 +1,9 @@
 import type { CharacterDef } from '../combat/types';
 import { assetUrl } from '../engine/asset-loader';
+import type { Profile, Reward } from '../app/profile';
 import type { RoundResult } from '../game-modes/match-manager';
 import { h, type Screen } from './dom';
+import { coinIcon, gemIcon, levelBar } from './player-screens';
 
 export interface ResultsData {
   winner: 0 | 1 | 'draw' | null;
@@ -10,6 +12,29 @@ export interface ResultsData {
   rounds: RoundResult[];
   stats: { maxCombo: [number, number]; damage: [number, number]; supers: [number, number]; specials: [number, number] };
   humanWon: boolean | null;
+  /** what the logged-in player earned; null = nobody logged in; undefined = not a rewarded mode */
+  reward?: Reward | null;
+  player?: Profile | null;
+}
+
+function rewardPanel(d: ResultsData): HTMLElement | null {
+  if (d.reward === undefined) return null;
+  if (!d.reward || !d.player) return h('div.rw-panel.rw-guest', {}, h('p', {}, 'Log in from the main menu to earn coins, XP and gems for every match.'));
+  const r = d.reward;
+  return h(
+    'div.rw-panel',
+    { id: 'results-reward' },
+    h('p.rw-head', {}, `${d.player.name} earned`),
+    h(
+      'div.rw-items',
+      {},
+      h('span.rw-item', {}, coinIcon(), h('b', { id: 'reward-coins' }, `+${r.coins}`), h('small', {}, 'Coins')),
+      h('span.rw-item', {}, h('span.rw-xp', { 'aria-hidden': 'true' }, 'XP'), h('b', { id: 'reward-xp' }, `+${r.xp}`), h('small', {}, 'XP')),
+      r.gems ? h('span.rw-item', {}, gemIcon(), h('b', { id: 'reward-gems' }, `+${r.gems}`), h('small', {}, 'Gems')) : null,
+    ),
+    r.levelsGained ? h('p.rw-levelup', {}, `Level up! Now level ${r.newLevel}`) : null,
+    levelBar(d.player),
+  );
 }
 
 export function resultsScreen(d: ResultsData, hd: { rematch(): void; select(): void; menu(): void }): Screen {
@@ -53,6 +78,7 @@ export function resultsScreen(d: ResultsData, hd: { rematch(): void; select(): v
       row('Longest combo', d.stats.maxCombo[0], d.stats.maxCombo[1]),
       row('Specials used', d.stats.specials[0], d.stats.specials[1]),
       row('Supers used', d.stats.supers[0], d.stats.supers[1]),
+      rewardPanel(d),
     ),
     h(
       'nav.results-menu',
