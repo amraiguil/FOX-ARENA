@@ -102,7 +102,11 @@ export class Hud {
     this.cutin = h('div.cutin', { 'aria-live': 'polite' });
     this.flash = h('div.ko-flash', { 'aria-hidden': 'true' });
     const crest = h('div.timer-crest', {}, this.timer, this.roundLbl);
-    this.el = h('div.hud.fx-hud', {}, this.dim, this.cutin, h('div.hud-top', {}, s0, crest, s1), this.announce, this.training, h('img.hud-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v2.webp'), alt: '' }), this.flash);
+    crest.insertAdjacentHTML(
+      'afterbegin',
+      '<svg class="crest-art" viewBox="0 0 240 170" aria-hidden="true"><path class="crest-wing" d="M6 4 L70 22 L58 34 Z M234 4 L170 22 L182 34 Z"/><path class="crest-body" d="M40 8 H200 L176 96 L120 160 L64 96 Z"/><path class="crest-line" d="M50 16 H190 L169 92 L120 148 L71 92 Z"/></svg>',
+    );
+    this.el = h('div.hud.fx-hud', {}, this.dim, this.cutin, h('div.hud-top', {}, s0, crest, s1), this.announce, this.training, h('img.hud-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v3.webp'), alt: '' }), this.flash);
     if (opts.training) this.timer.textContent = '∞';
   }
 

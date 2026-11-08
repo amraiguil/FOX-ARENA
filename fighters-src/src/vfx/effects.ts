@@ -169,9 +169,52 @@ Object.assign(TEX, {
       g.closePath();
       g.fill();
     }),
+  // jagged lightning bolt pointing to +x
+  bolt: () =>
+    tex(256, (g, s) => {
+      g.translate(0, s / 2);
+      g.strokeStyle = 'white';
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.shadowColor = 'white';
+      g.shadowBlur = 8;
+      const pts: Array<[number, number]> = [[4, 0]];
+      let y = 0;
+      for (let x = 30; x < s; x += 24 + Math.random() * 20) {
+        y = (Math.random() - 0.5) * s * 0.28;
+        pts.push([x, y]);
+      }
+      for (const w of [7, 3]) {
+        g.lineWidth = w;
+        g.beginPath();
+        pts.forEach(([x, yy], i) => (i ? g.lineTo(x, yy) : g.moveTo(x, yy)));
+        g.stroke();
+      }
+    }),
+  // dark angular rock chunk
+  rock: () =>
+    tex(64, (g, s) => {
+      g.translate(s / 2, s / 2);
+      const pts = [[-0.42, -0.1], [-0.1, -0.44], [0.3, -0.3], [0.44, 0.08], [0.15, 0.42], [-0.35, 0.3]];
+      g.fillStyle = '#3a2f2a';
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s)));
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#7a6658';
+      g.beginPath();
+      g.moveTo(-0.1 * s, -0.44 * s);
+      g.lineTo(0.3 * s, -0.3 * s);
+      g.lineTo(0.05 * s, -0.05 * s);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = '#ff8a2a';
+      g.lineWidth = 2;
+      g.stroke();
+    }),
 } as Record<string, () => THREE.CanvasTexture>);
 
-type TexKey = keyof typeof TEX | 'shard' | 'streak';
+type TexKey = keyof typeof TEX | 'shard' | 'streak' | 'bolt' | 'rock';
 
 interface Particle {
   sprite: THREE.Sprite;
@@ -300,13 +343,28 @@ export class Effects {
     const sup = big || !!ev.moveId && att.def.supers.some((m) => m.id === ev.moveId);
     this.anime.swoosh(pos, facing, color, heavy || sup, big);
     const dir = facing === 1 ? 0 : Math.PI;
-    // white jagged shards bursting out of the impact, away from the attacker
-    const nShard = sup ? 7 : heavy ? 5 : 3;
-    for (let i = 0; i < nShard; i++) {
-      const a = dir + (Math.random() - 0.5) * 1.0;
-      const sp = (heavy ? 10 : 7) * (0.6 + Math.random() * 0.6);
-      const start = pos.clone().setZ(0.7).add(new THREE.Vector3(Math.cos(a) * 0.35, Math.sin(a) * 0.35, 0));
-      this.emit({ tex: 'shard', pos: start, vel: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp, 0), color: '#ffffff', life: 0.2 + Math.random() * 0.1, size: (heavy ? 0.24 : 0.17) * (0.7 + Math.random() * 0.6), size1: 0.08, aspect: 3.2, rot: a, additive: false, onTop: true });
+    // fiery explosion: orange-yellow flash and starburst
+    const fire = new THREE.Vector3(pos.x, pos.y, 0.68);
+    this.emit({ tex: 'glow', pos: fire, color: '#ff8a1a', life: heavy ? 0.28 : 0.18, size: heavy ? 2.4 : 1.5, size1: heavy ? 3.4 : 2.2, onTop: true });
+    this.emit({ tex: 'star', pos: fire.clone(), color: '#ffd23a', life: heavy ? 0.22 : 0.15, size: heavy ? 1.6 : 1.0, size1: heavy ? 3.2 : 2, spin: (Math.random() - 0.5) * 5, onTop: true });
+    // lightning bolts crackling out of the hit
+    const nBolt = sup ? 8 : heavy ? 5 : 3;
+    for (let i = 0; i < nBolt; i++) {
+      const a = dir + (Math.random() - 0.5) * 2.4;
+      const len = (sup ? 1.8 : heavy ? 1.3 : 0.9) * (0.6 + Math.random() * 0.6);
+      const c = new THREE.Vector3(pos.x + Math.cos(a) * len * 0.5, pos.y + Math.sin(a) * len * 0.5, 0.7);
+      this.emit({ tex: 'bolt', pos: c, color: Math.random() < 0.5 ? '#ffe27a' : '#ff9a2a', life: 0.13 + Math.random() * 0.08, size: len / 4, size1: len / 4.5, aspect: 4, rot: a, onTop: true });
+    }
+    // rocks torn out of the floor under the target (heavy hits)
+    if (heavy || sup) {
+      const n = sup ? 14 : 8;
+      for (let i = 0; i < n; i++) {
+        const v = new THREE.Vector3(facing * (1 + Math.random() * 4), 3 + Math.random() * 5, (Math.random() - 0.5) * 1.5);
+        this.emit({ tex: 'rock', pos: new THREE.Vector3(def.x + (Math.random() - 0.3) * 0.8 * facing, 0.15, 0.4), vel: v, color: '#ffffff', life: 0.7 + Math.random() * 0.3, size: 0.14 + Math.random() * 0.22, size1: 0.1, spin: (Math.random() - 0.5) * 14, gravity: 22, additive: false });
+      }
+      for (let i = 0; i < 6; i++) {
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(def.x + (Math.random() - 0.5) * 1.2, 0.18, 0.5), vel: new THREE.Vector3((Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, 0), color: Math.random() < 0.5 ? '#ff6a10' : '#ffc23a', life: 0.4, size: 0.5 + Math.random() * 0.4, size1: 0.1, onTop: true });
+      }
     }
     // long speed lines streaking through the hit
     const nLine = sup ? 7 : heavy ? 4 : 2;

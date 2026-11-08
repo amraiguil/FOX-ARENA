@@ -47,7 +47,7 @@ export function paletteFrom(color: string): Palette {
  * Layers from the outside in: deep shadow, colour, bright tone, white-hot core, with flame licks
  * flicking back off the edges and loose flecks breaking off the tail.
  */
-function flameTexture(p: Palette, seed: number): THREE.CanvasTexture {
+export function flameTexture(p: Palette, seed: number): THREE.CanvasTexture {
   const W = 512;
   const H = 128;
   const cv = document.createElement('canvas');
@@ -128,6 +128,79 @@ function flameTexture(p: Palette, seed: number): THREE.CanvasTexture {
   return t;
 }
 
+/**
+ * Glowing energy band for additive blending (black = invisible), 512 x 128: a white-hot core, the
+ * fighter's colour around it, thin bright streaks running along it and sparks crackling off the
+ * edges. u (x) runs from the tail (0) to the head (1).
+ */
+function energyTexture(color: string, seed: number): THREE.CanvasTexture {
+  const W = 512;
+  const H = 128;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d')!;
+  const r = rng(seed);
+  const p = paletteFrom(color);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'lighter';
+  const across = g.createLinearGradient(0, 0, 0, H);
+  across.addColorStop(0, 'rgba(0,0,0,0)');
+  across.addColorStop(0.18, p.dark);
+  across.addColorStop(0.36, p.mid);
+  across.addColorStop(0.47, p.light);
+  across.addColorStop(0.5, '#ffffff');
+  across.addColorStop(0.53, p.light);
+  across.addColorStop(0.64, p.mid);
+  across.addColorStop(0.82, p.dark);
+  across.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = across;
+  g.fillRect(0, 0, W, H);
+  // streaks along the band
+  for (let i = 0; i < 26; i++) {
+    const y = H * (0.2 + r() * 0.6);
+    const x0 = r() * W * 0.6;
+    g.strokeStyle = r() < 0.5 ? '#ffffff' : p.light;
+    g.globalAlpha = 0.25 + r() * 0.5;
+    g.lineWidth = 1 + r() * 2.5;
+    g.beginPath();
+    g.moveTo(x0, y);
+    g.lineTo(x0 + W * (0.2 + r() * 0.5), y + (r() - 0.5) * 4);
+    g.stroke();
+  }
+  // crackling sparks off the edges
+  g.strokeStyle = p.light;
+  for (let i = 0; i < 14; i++) {
+    let x = W * (0.3 + r() * 0.7);
+    let y = r() < 0.5 ? H * 0.2 : H * 0.8;
+    const dir = y < H / 2 ? -1 : 1;
+    g.globalAlpha = 0.6 + r() * 0.4;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) {
+      x += (r() - 0.6) * 22;
+      y += dir * (3 + r() * 6);
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  // fade in from the tail (multiply toward black)
+  g.globalCompositeOperation = 'multiply';
+  const fade = g.createLinearGradient(0, 0, W, 0);
+  fade.addColorStop(0, '#000');
+  fade.addColorStop(0.35, '#777');
+  fade.addColorStop(0.7, '#fff');
+  fade.addColorStop(1, '#fff');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, W, H);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /** A triangle-strip ribbon through a list of points, widened in the screen (XY) plane. */
 class Ribbon {
   readonly mesh: THREE.Mesh;
@@ -147,7 +220,7 @@ class Ribbon {
     this.geo.setIndex(idx);
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2).setUsage(THREE.DynamicDrawUsage));
-    this.mat = new THREE.MeshBasicMaterial({ map, transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
+    this.mat = new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
     this.mesh = new THREE.Mesh(this.geo, this.mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 20;
@@ -197,6 +270,9 @@ interface Trail {
 
 interface Swoosh {
   ribbon: Ribbon;
+  /** horizontal stretch of the arc (the reference arcs are wide ellipses) */
+  sx: number;
+  delay: number;
   center: THREE.Vector3;
   radius: number;
   a0: number;
@@ -222,7 +298,7 @@ export class AnimeFx {
     const key = `${color}|${seed}`;
     let t = this.textures.get(key);
     if (!t) {
-      t = flameTexture(paletteFrom(color), seed);
+      t = energyTexture(color, seed);
       this.textures.set(key, t);
     }
     return t;
@@ -294,6 +370,11 @@ export class AnimeFx {
     });
 
     for (const s of this.swooshes) {
+      if (s.delay > 0) {
+        s.delay -= dt;
+        s.ribbon.mesh.visible = false;
+        continue;
+      }
       s.life -= dt;
       const t = 1 - s.life / s.maxLife;
       // the head sweeps round quickly, then the tail chases it
@@ -305,7 +386,7 @@ export class AnimeFx {
       for (let k = 0; k < steps; k++) {
         const q = tail + (head - tail) * (k / (steps - 1));
         const a = s.a0 + (s.a1 - s.a0) * q;
-        pts.push(new THREE.Vector3(s.center.x + Math.cos(a) * s.radius, s.center.y + Math.sin(a) * s.radius * 0.8, s.center.z));
+        pts.push(new THREE.Vector3(s.center.x + Math.cos(a) * s.radius * s.sx, s.center.y + Math.sin(a) * s.radius * 0.55, s.center.z));
         ws.push(s.width * (0.3 + 0.7 * Math.sin(Math.PI * Math.min(1, (k / (steps - 1)) * 0.9 + 0.1))));
       }
       if (head - tail < 0.02) s.ribbon.mesh.visible = false;
@@ -321,26 +402,33 @@ export class AnimeFx {
     this.swooshes = this.swooshes.filter((s) => s.life > 0);
   }
 
-  /** Crescent flame swoosh sweeping through the hit point, in the attacker's direction. */
+  /** Wide glowing energy arcs sweeping from behind the attacker round into the hit point. */
   swoosh(contact: THREE.Vector3, facing: 1 | -1, color: string, heavy: boolean, big = false): void {
-    if (this.swooshes.length > 8) return;
-    const ribbon = new Ribbon(22, this.tex(color, 77));
-    this.group.add(ribbon.mesh);
-    const radius = big ? 2.0 : heavy ? 1.45 : 1.0;
-    // sweep from above-behind, over the top and down through the target
-    const up = Math.random() < 0.5;
-    const a0 = up ? (facing === 1 ? 2.4 : 0.74) : facing === 1 ? -2.3 : -0.84;
-    const a1 = up ? (facing === 1 ? -0.5 : Math.PI + 0.5) : facing === 1 ? 0.6 : Math.PI - 0.6;
-    this.swooshes.push({
-      ribbon,
-      center: new THREE.Vector3(contact.x - facing * radius * 0.35, contact.y, 0.6),
-      radius,
-      a0,
-      a1,
-      width: big ? 1.45 : heavy ? 1.05 : 0.7,
-      life: big ? 0.5 : 0.36,
-      maxLife: big ? 0.5 : 0.36,
-    });
+    if (this.swooshes.length > 12) return;
+    const radius = big ? 1.5 : heavy ? 1.2 : 0.85;
+    const sx = big ? 1.9 : heavy ? 1.7 : 1.5;
+    // ellipse centred behind the hit point; the arc ends just past the target
+    const center = new THREE.Vector3(contact.x - facing * radius * sx * 0.9, contact.y + radius * 0.05, 0.6);
+    const a0 = facing === 1 ? 2.5 : Math.PI - 2.5;
+    const a1 = facing === 1 ? -0.25 : Math.PI + 0.25;
+    const layers = big ? 3 : heavy ? 3 : 2;
+    for (let k = 0; k < layers; k++) {
+      const ribbon = new Ribbon(22, this.tex(color, 77 + k));
+      this.group.add(ribbon.mesh);
+      const f = [1, 0.8, 1.18][k];
+      this.swooshes.push({
+        ribbon,
+        center,
+        radius: radius * f,
+        sx,
+        delay: k * 0.025,
+        a0,
+        a1,
+        width: (big ? 1.0 : heavy ? 0.75 : 0.5) * (k === 0 ? 1 : 0.55),
+        life: big ? 0.45 : 0.32,
+        maxLife: big ? 0.45 : 0.32,
+      });
+    }
   }
 
   clear(): void {

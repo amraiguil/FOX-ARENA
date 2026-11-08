@@ -67,6 +67,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
   );
 
   const lobby = foxLobby(hd, () => backToAttract());
+  const art = foxArtMenu(hd);
 
   const press = h('button.press-start', { 'data-nav': true, id: 'press-start' }, opts.gamepad ? 'Press any button' : 'Press any key');
   const el = h(
@@ -75,13 +76,14 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
     h(
       'div.title-brand',
       {},
-      h('h1.logo', {}, h('img.logo-img', { src: assetUrl('assets/ui/fox-fighters-logo-v2.webp'), alt: 'FOX FIGHTERS', draggable: 'false' })),
+      h('h1.logo', {}, h('img.logo-img', { src: assetUrl('assets/ui/fox-fighters-logo-v3.webp'), alt: 'FOX FIGHTERS', draggable: 'false' })),
       h('p.tagline', {}, 'Eight fighters. One castle gate.'),
     ),
     press,
     menu,
     news,
     lobby,
+    art,
     h(
       'footer.title-foot',
       {},
@@ -108,7 +110,11 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
     startedAt = performance.now();
     attractShown = true;
     el.dataset.stage = 'menu';
-    (el.querySelector('#menu-cpu') as HTMLElement).focus({ preventScroll: true });
+    focusFirst();
+  };
+  const focusFirst = () => {
+    const wide = window.matchMedia('(min-aspect-ratio: 13/10)').matches;
+    (el.querySelector(wide ? '#menu-cpu' : '#m-menu-cpu') as HTMLElement | null)?.focus({ preventScroll: true });
   };
   const backToAttract = () => {
     el.dataset.stage = 'attract';
@@ -129,7 +135,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
   return {
     el,
     mounted() {
-      if (el.dataset.stage === 'menu') (el.querySelector('#menu-cpu') as HTMLElement).focus({ preventScroll: true });
+      if (el.dataset.stage === 'menu') focusFirst();
       else press.focus();
     },
     onAction(a: MenuAction) {
@@ -137,6 +143,10 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
       if (performance.now() - startedAt < 300) return true;
       if (el.dataset.stage === 'attract') {
         start();
+        return true;
+      }
+      if (a === 'back' && art.classList.contains('modes-open')) {
+        art.classList.remove('modes-open');
         return true;
       }
       if (a === 'back') {
@@ -195,17 +205,17 @@ function foxLobby(hd: MainMenuHandlers, toTitle: () => void): HTMLElement {
   return h(
     'div.fx-lobby',
     { style: `--bg:url('${assetUrl('assets/ui/menu-bg.webp')}')` },
-    h('img.fx-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v2.webp'), alt: 'FOX FIGHTERS', draggable: 'false' }),
+    h('img.fx-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v3.webp'), alt: 'FOX FIGHTERS', draggable: 'false' }),
     h('div.fx-player', {}, h('span.fx-avatar-wrap', {}, h('img.fx-avatar', { src: assetUrl('assets/ui/showcase/fox.webp'), alt: '' })), h('span.fx-player-text', {}, h('b', {}, 'Player 1'), h('small', {}, '8 fighters ready'))),
     h('div.fx-top', {}, quick('menu-top-moves', 'book', 'Moves', () => hd.moveLists()), quick('menu-top-settings', 'gear', 'Settings', hd.settings), quick('menu-top-full', 'full', 'Fullscreen', fullscreen)),
     h(
       'nav.fx-menu',
       { 'aria-label': 'Main menu' },
-      row('menu-cpu', 'swords', 'Play', 'Jump into the battle!', hd.cpu, '.fx-play'),
-      row('menu-versus', 'versus', 'Versus', 'Two players, one keyboard', hd.versus),
-      row('menu-training', 'target', 'Training', 'Practice your combos', hd.training),
-      row('menu-moves', 'fighters', 'Characters', 'Fighters and their moves', () => hd.moveLists()),
-      row('menu-settings', 'gear', 'Settings', 'Controls, sound, graphics', hd.settings),
+      row('m-menu-cpu', 'swords', 'Play', 'Jump into the battle!', hd.cpu, '.fx-play'),
+      row('m-menu-versus', 'versus', 'Versus', 'Two players, one keyboard', hd.versus),
+      row('m-menu-training', 'target', 'Training', 'Practice your combos', hd.training),
+      row('m-menu-moves', 'fighters', 'Characters', 'Fighters and their moves', () => hd.moveLists()),
+      row('m-menu-settings', 'gear', 'Settings', 'Controls, sound, graphics', hd.settings),
     ),
     h(
       'aside.fx-cards',
@@ -229,4 +239,78 @@ function foxLobby(hd: MainMenuHandlers, toTitle: () => void): HTMLElement {
     h('div.fx-quickbar', {}, quick('menu-q-moves', 'book', 'Moves', () => hd.moveLists()), quick('menu-q-settings', 'gear', 'Settings', hd.settings), quick('menu-q-full', 'full', 'Fullscreen', fullscreen), quick('menu-title', 'home', 'Title', toTitle)),
     h('div.fx-news', {}, icon('news', 'fx-ico fx-news-ico'), h('b', {}, 'News'), h('span', {}, 'NOVA has joined the roster, and Climax supers now cost 2 bars. Let\'s battle!')),
   );
+}
+
+/* ------------------------------------------------------------------ menu art (wide screens) */
+
+/** Hotspots on the menu artwork, in its own pixels (1672 x 941). */
+const ART_W = 1672;
+const ART_H = 941;
+
+/**
+ * The main menu exactly as designed: the supplied artwork fills the screen and every painted button
+ * on it is a real button. Parts of the design the game does not have yet say "Coming soon".
+ */
+function foxArtMenu(hd: MainMenuHandlers): HTMLElement {
+  const soon = h('div.art-soon', { role: 'status', 'aria-live': 'polite' });
+  let soonT = 0;
+  const comingSoon = (what: string) => () => {
+    soon.textContent = `${what}: coming soon`;
+    soon.classList.remove('show');
+    void soon.offsetWidth;
+    soon.classList.add('show');
+    clearTimeout(soonT);
+    soonT = window.setTimeout(() => soon.classList.remove('show'), 1800);
+  };
+  const fullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+  const hot = (id: string, label: string, box: [number, number, number, number], run: () => void, shape = '') =>
+    h(`button.art-hot${shape}`, {
+      'data-nav': true,
+      id,
+      'aria-label': label,
+      title: label,
+      onclick: run,
+      style: `left:${((box[0] / ART_W) * 100).toFixed(3)}%;top:${((box[1] / ART_H) * 100).toFixed(3)}%;width:${(((box[2] - box[0]) / ART_W) * 100).toFixed(3)}%;height:${(((box[3] - box[1]) / ART_H) * 100).toFixed(3)}%`,
+    });
+  const modes = h(
+    'div.art-modes',
+    { role: 'dialog', 'aria-label': 'Game modes' },
+    h('p.art-modes-title', {}, 'Game modes'),
+    h('button.art-mode', { 'data-nav': true, id: 'menu-cpu2', onclick: hd.cpu }, h('b', {}, 'Solo'), h('small', {}, 'Best of three against the CPU')),
+    h('button.art-mode', { 'data-nav': true, id: 'menu-versus', onclick: hd.versus }, h('b', {}, 'Versus'), h('small', {}, 'Two players, one keyboard or two pads')),
+    h('button.art-mode', { 'data-nav': true, id: 'menu-training', onclick: hd.training }, h('b', {}, 'Training'), h('small', {}, 'Practice combos on a dummy')),
+  );
+  const stage = h(
+    'div.art-stage',
+    {},
+    h('img.art-img', { src: assetUrl('assets/ui/menu-art.webp'), alt: '', draggable: 'false' }),
+    hot('menu-cpu', 'Play', [22, 228, 525, 348], hd.cpu, '.art-slant'),
+    hot('menu-modes', 'Game modes', [25, 368, 447, 445], () => {
+      art.classList.add('modes-open');
+      (modes.querySelector('button') as HTMLElement).focus();
+    }, '.art-slant'),
+    hot('menu-moves', 'Characters', [25, 460, 428, 540], () => hd.moveLists(), '.art-slant'),
+    hot('menu-shop', 'Shop', [25, 552, 422, 628], comingSoon('Shop'), '.art-slant'),
+    hot('menu-leaderboard', 'Leaderboard', [25, 640, 418, 715], comingSoon('Leaderboard'), '.art-slant'),
+    hot('menu-events', 'Events', [25, 725, 410, 800], comingSoon('Events'), '.art-slant'),
+    hot('menu-player', 'Player profile', [425, 15, 730, 92], comingSoon('Player profile')),
+    hot('menu-coins', 'Coins', [862, 18, 1052, 62], comingSoon('Coins')),
+    hot('menu-gems', 'Gems', [1085, 18, 1257, 62], comingSoon('Gems')),
+    hot('menu-trophy', 'Trophies', [1358, 14, 1428, 70], comingSoon('Trophies')),
+    hot('menu-mail', 'Mail', [1438, 14, 1510, 70], comingSoon('Mail')),
+    hot('menu-settings', 'Settings', [1518, 14, 1590, 70], hd.settings),
+    hot('menu-full', 'Fullscreen', [1594, 14, 1664, 70], fullscreen),
+    hot('menu-pass', 'Season 1 battle pass', [1258, 120, 1650, 450], comingSoon('Battle pass')),
+    hot('menu-event', 'Vibe Vibers event', [1290, 478, 1650, 708], comingSoon('Vibe Vibers event')),
+    hot('menu-daily', 'Daily rewards', [1208, 815, 1328, 912], comingSoon('Daily rewards')),
+    hot('menu-missions', 'Missions', [1335, 815, 1432, 912], comingSoon('Missions')),
+    hot('menu-friends', 'Friends', [1440, 815, 1538, 912], comingSoon('Friends')),
+    hot('menu-backpack', 'Backpack', [1545, 815, 1645, 912], comingSoon('Backpack')),
+    soon,
+  );
+  const art = h('div.art-menu', {}, stage, h('div.art-modes-back', { onclick: () => art.classList.remove('modes-open') }), modes);
+  return art;
 }

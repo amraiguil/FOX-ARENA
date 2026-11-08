@@ -226,6 +226,7 @@ await step('quit to main menu from pause', async () => {
 });
 
 await step('training mode: infinite timer, dummy behaviour switch, hitbox overlay', async () => {
+  await page.click('#menu-modes');
   await page.click('#menu-training');
   await until(() => window.__fox.screen === 'select');
   await page.locator('.banner[data-id="pip"]').click();
@@ -246,6 +247,7 @@ await step('training mode: infinite timer, dummy behaviour switch, hitbox overla
 });
 
 await step('two-player versus: player 2 keyboard controls work', async () => {
+  await page.click('#menu-modes');
   await page.click('#menu-versus');
   await until(() => window.__fox.screen === 'select');
   await page.locator('.banner[data-id="null"]').click();
