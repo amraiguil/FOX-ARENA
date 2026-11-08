@@ -124,7 +124,7 @@ export class App {
           cpu: () => this.showSelect('cpu'),
           versus: () => this.showSelect('versus'),
           training: () => this.showSelect('training'),
-          moveLists: () => this.push(moveList(ROSTER[0].id, () => this.pop())),
+          moveLists: (id?: string) => this.push(moveList(id ?? ROSTER[0].id, () => this.pop())),
           settings: () => this.openSettings(),
         },
         { gamepad: this.input.padsConnected > 0 },

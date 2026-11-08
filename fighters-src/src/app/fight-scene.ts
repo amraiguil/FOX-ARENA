@@ -79,6 +79,7 @@ export class FightScene {
     fs.scene.add(arena.group);
     fs.scene.fog = new THREE.Fog(setup.arena.fog.color, setup.arena.fog.near, setup.arena.fog.far);
     fs.views = [new FighterView(setup.p1, m1), new FighterView(setup.p2, m2)];
+    fs.effects.anime.setViews(fs.views);
     for (const v of fs.views) fs.scene.add(v.root);
     fs.scene.add(fs.effects.group);
     fs.match = new MatchManager(setup.p1, setup.p2, {
@@ -194,7 +195,7 @@ export class FightScene {
     const fxDt = this.stepBudget === 0 ? 0 : animDt;
     this.syncViews(animDt);
     this.effects.syncProjectiles(w.projectiles, fxDt);
-    this.effects.update(fxDt);
+    this.effects.update(fxDt, w.fighters);
     this.effects.drawHitboxes(w.fighters, w.projectiles);
     this.arena.update(this.time);
     this.cam.update(this.cameraTargets(), dt);

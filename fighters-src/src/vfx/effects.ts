@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameEvent } from '../combat/events';
 import type { Projectile } from '../combat/projectile';
 import type { Fighter } from '../characters/fighter';
+import { AnimeFx, paletteFrom } from './anime-fx';
 
 /* ------------------------------------------------------------ textures */
 
@@ -131,7 +132,46 @@ const TEX = {
     }),
 };
 
-type TexKey = keyof typeof TEX;
+Object.assign(TEX, {
+  // white jagged shard (torn-paper spike) pointing to +x
+  shard: () =>
+    tex(256, (g, s) => {
+      g.translate(0, s / 2);
+      g.fillStyle = 'white';
+      g.beginPath();
+      g.moveTo(s * 0.02, -s * 0.07);
+      const teeth = [[0.2, -0.16], [0.28, -0.05], [0.45, -0.12], [0.52, -0.03], [0.72, -0.07], [0.98, 0], [0.7, 0.05], [0.55, 0.12], [0.46, 0.04], [0.3, 0.14], [0.22, 0.05], [0.06, 0.09]];
+      for (const [x, y] of teeth) g.lineTo(x * s, y * s);
+      g.closePath();
+      g.fill();
+      g.fillStyle = 'rgba(200,210,225,0.9)';
+      g.beginPath();
+      g.moveTo(s * 0.3, 0.01 * s);
+      g.lineTo(s * 0.9, 0.005 * s);
+      g.lineTo(s * 0.5, 0.05 * s);
+      g.closePath();
+      g.fill();
+    }),
+  // long tapered speed line
+  streak: () =>
+    tex(256, (g, s) => {
+      g.translate(0, s / 2);
+      const grad = g.createLinearGradient(0, 0, s, 0);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.75, 'rgba(255,255,255,1)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.9)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(s * 0.8, -s * 0.018);
+      g.lineTo(s, 0);
+      g.lineTo(s * 0.8, s * 0.018);
+      g.closePath();
+      g.fill();
+    }),
+} as Record<string, () => THREE.CanvasTexture>);
+
+type TexKey = keyof typeof TEX | 'shard' | 'streak';
 
 interface Particle {
   sprite: THREE.Sprite;
@@ -170,6 +210,7 @@ export class Effects {
     tornado: new THREE.CylinderGeometry(0.7, 0.18, 1, 20, 1, true),
   };
   private hitboxGroup = new THREE.Group();
+  readonly anime = new AnimeFx(this.group);
   showHitboxes = false;
 
   constructor(private readonly maxParticles = 600) {
@@ -180,7 +221,7 @@ export class Effects {
   private texture(k: TexKey): THREE.Texture {
     let t = this.textures.get(k);
     if (!t) {
-      t = TEX[k]();
+      t = (TEX as Record<string, () => THREE.CanvasTexture>)[k]();
       this.textures.set(k, t);
     }
     return t;
@@ -198,7 +239,7 @@ export class Effects {
     return p;
   }
 
-  emit(o: { tex: TexKey; pos: THREE.Vector3; vel?: THREE.Vector3; color: THREE.Color | string; life: number; size: number; size1?: number; spin?: number; gravity?: number; additive?: boolean; opacity?: number }): void {
+  emit(o: { tex: TexKey; pos: THREE.Vector3; vel?: THREE.Vector3; color: THREE.Color | string; life: number; size: number; size1?: number; spin?: number; gravity?: number; additive?: boolean; opacity?: number; rot?: number; aspect?: number; onTop?: boolean }): void {
     const p = this.particle();
     if (!p) return;
     p.alive = true;
@@ -208,8 +249,11 @@ export class Effects {
     m.color.set(o.color as THREE.ColorRepresentation);
     m.blending = o.additive === false ? THREE.NormalBlending : THREE.AdditiveBlending;
     m.opacity = o.opacity ?? 1;
-    m.rotation = Math.random() * Math.PI * 2;
+    m.rotation = o.rot ?? Math.random() * Math.PI * 2;
+    m.depthTest = !o.onTop;
+    p.sprite.renderOrder = o.onTop ? 21 : 0;
     m.needsUpdate = true;
+    p.sprite.userData.aspect = o.aspect ?? 1;
     p.sprite.position.copy(o.pos);
     p.vel.copy(o.vel ?? new THREE.Vector3());
     p.life = p.maxLife = o.life;
@@ -217,7 +261,7 @@ export class Effects {
     p.size1 = o.size1 ?? o.size;
     p.spin = o.spin ?? 0;
     p.gravity = o.gravity ?? 0;
-    p.sprite.scale.setScalar(o.size);
+    p.sprite.scale.set(o.size * (o.aspect ?? 1), o.size, 1);
     p.sprite.userData.baseOpacity = o.opacity ?? 1;
   }
 
@@ -245,6 +289,42 @@ export class Effects {
     }
   }
 
+  /** Anime-style impact: crescent flame swoosh, white jagged shards, speed lines and embers. */
+  private animeImpact(ev: GameEvent, fighters: [Fighter, Fighter], pos: THREE.Vector3, heavy: boolean): void {
+    const att = fighters[ev.by];
+    const def = ev.target !== undefined ? fighters[ev.target] : fighters[1 - ev.by];
+    const facing: 1 | -1 = def.x >= att.x ? 1 : -1;
+    const color = ev.color ?? att.def.color;
+    const pal = paletteFrom(color);
+    const big = !!ev.moveId && /_climax$/.test(ev.moveId) || (ev.combo ?? 0) >= 6;
+    const sup = big || !!ev.moveId && att.def.supers.some((m) => m.id === ev.moveId);
+    this.anime.swoosh(pos, facing, color, heavy || sup, big);
+    const dir = facing === 1 ? 0 : Math.PI;
+    // white jagged shards bursting out of the impact, away from the attacker
+    const nShard = sup ? 7 : heavy ? 5 : 3;
+    for (let i = 0; i < nShard; i++) {
+      const a = dir + (Math.random() - 0.5) * 1.0;
+      const sp = (heavy ? 10 : 7) * (0.6 + Math.random() * 0.6);
+      const start = pos.clone().setZ(0.7).add(new THREE.Vector3(Math.cos(a) * 0.35, Math.sin(a) * 0.35, 0));
+      this.emit({ tex: 'shard', pos: start, vel: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp, 0), color: '#ffffff', life: 0.2 + Math.random() * 0.1, size: (heavy ? 0.24 : 0.17) * (0.7 + Math.random() * 0.6), size1: 0.08, aspect: 3.2, rot: a, additive: false, onTop: true });
+    }
+    // long speed lines streaking through the hit
+    const nLine = sup ? 7 : heavy ? 4 : 2;
+    for (let i = 0; i < nLine; i++) {
+      const a = dir + (Math.random() - 0.5) * 0.5;
+      const off = new THREE.Vector3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 1.2, 0.75);
+      const len = (sup ? 7 : heavy ? 5 : 3) * (0.6 + Math.random() * 0.5);
+      this.emit({ tex: 'streak', pos: pos.clone().add(off), vel: new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14, 0), color: i % 2 ? '#ffffff' : pal.light, life: 0.16, size: len / 3.2 * 0.18, size1: len / 3.2 * 0.12, aspect: 18, rot: a, onTop: true });
+    }
+    // embers spraying out with gravity
+    const nEmber = sup ? 22 : heavy ? 14 : 7;
+    for (let i = 0; i < nEmber; i++) {
+      const a = dir + (Math.random() - 0.5) * 2.2;
+      const sp = 3 + Math.random() * 6;
+      this.emit({ tex: 'glow', pos: pos.clone().setZ(0.65), vel: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp + 1.5, 0), color: Math.random() < 0.5 ? pal.light : pal.core, life: 0.35 + Math.random() * 0.3, size: 0.09 + Math.random() * 0.07, size1: 0.02, gravity: 9, onTop: true });
+    }
+  }
+
   /** Simulation events -> visuals */
   handle(ev: GameEvent, fighters: [Fighter, Fighter]): void {
     const pos = new THREE.Vector3(ev.x, ev.y, 0.35);
@@ -256,12 +336,13 @@ export class Effects {
         const c = hot ? new THREE.Color('#ff5a3a') : color.clone().lerp(new THREE.Color('#fff6d0'), 0.35);
         const k = heavy ? 1 : 0.6;
         // white core flash, then a coloured starburst that spins open, then streaks flying out
-        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.1, size: 1.8 * k, size1: 2.6 * k });
-        this.emit({ tex: 'star', pos, color: '#ffffff', life: 0.12, size: 1.2 * k, size1: 2.4 * k, spin: (Math.random() - 0.5) * 6 });
-        this.emit({ tex: 'star', pos: pos.clone().setZ(0.34), color: c, life: heavy ? 0.24 : 0.16, size: 1.6 * k, size1: 3.4 * k, spin: (Math.random() - 0.5) * 4, opacity: 0.9 });
+        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.08, size: 1.0 * k, size1: 1.5 * k, opacity: 0.8 });
+        this.emit({ tex: 'star', pos, color: '#ffffff', life: 0.1, size: 0.7 * k, size1: 1.4 * k, spin: (Math.random() - 0.5) * 6, opacity: 0.7 });
+        this.emit({ tex: 'star', pos: pos.clone().setZ(0.34), color: c, life: heavy ? 0.2 : 0.14, size: 1.0 * k, size1: 2.0 * k, spin: (Math.random() - 0.5) * 4, opacity: 0.7 });
         this.emit({ tex: 'ring', pos, color: c, life: heavy ? 0.3 : 0.2, size: 0.2, size1: heavy ? 3 : 1.5 });
         this.burst(pos, c, heavy ? 26 : 12, heavy ? 12 : 7, heavy ? 0.75 : 0.45, heavy ? 0.4 : 0.3);
         if (ev.counterHit) this.emit({ tex: 'ring', pos, color: '#ffd35a', life: 0.4, size: 0.5, size1: 4.2 });
+        this.animeImpact(ev, fighters, pos, heavy);
         if (ev.vfx === 'quake') {
           // heavy impact: red damage flare on the victim, a ground shockwave, flying debris and dust
           const victim = ev.target !== undefined ? fighters[ev.target] : null;
@@ -491,7 +572,8 @@ export class Effects {
 
   /* ------------------------------------------------------------ update */
 
-  update(dt: number): void {
+  update(dt: number, fighters?: readonly Fighter[]): void {
+    if (fighters) this.anime.update(dt, fighters);
     for (const p of this.pool) {
       if (!p.alive) continue;
       p.life -= dt;
@@ -504,7 +586,8 @@ export class Effects {
       p.vel.y -= p.gravity * dt;
       p.sprite.position.addScaledVector(p.vel, dt);
       p.vel.multiplyScalar(1 - dt * 3);
-      p.sprite.scale.setScalar(p.size0 + (p.size1 - p.size0) * t);
+      const sz = p.size0 + (p.size1 - p.size0) * t;
+      p.sprite.scale.set(sz * (p.sprite.userData.aspect as number), sz, 1);
       const m = p.sprite.material as THREE.SpriteMaterial;
       m.opacity = (p.sprite.userData.baseOpacity as number) * (1 - t);
       m.rotation += p.spin * dt;
@@ -552,6 +635,7 @@ export class Effects {
   }
 
   clear(): void {
+    this.anime.clear();
     for (const p of this.pool) {
       p.alive = false;
       p.sprite.visible = false;
@@ -563,6 +647,7 @@ export class Effects {
 
   dispose(): void {
     this.clear();
+    this.anime.dispose();
     for (const t of this.textures.values()) t.dispose();
     for (const g of Object.values(this.geo)) g.dispose();
     for (const m of this.materialsByTex.values()) m.dispose();

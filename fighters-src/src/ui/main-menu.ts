@@ -5,7 +5,7 @@ export interface MainMenuHandlers {
   cpu(): void;
   versus(): void;
   training(): void;
-  moveLists(): void;
+  moveLists(id?: string): void;
   settings(): void;
 }
 
@@ -29,13 +29,13 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
   const menu = h(
     'nav.lobby-menu',
     { 'aria-label': 'Main menu' },
-    big('menu-cpu', 'Fight the CPU', 'Best of three against the computer', hd.cpu),
-    big('menu-versus', 'Versus', 'Two players, one keyboard or two pads', hd.versus),
-    big('menu-training', 'Training', 'Practice combos on a dummy', hd.training),
-    big('menu-moves', 'Move lists', 'Every special and super, with inputs', hd.moveLists),
+    big('old-cpu', 'Fight the CPU', 'Best of three against the computer', hd.cpu),
+    big('old-versus', 'Versus', 'Two players, one keyboard or two pads', hd.versus),
+    big('old-training', 'Training', 'Practice combos on a dummy', hd.training),
+    big('old-moves', 'Move lists', 'Every special and super, with inputs', () => hd.moveLists()),
     h('div.lobby-gap', { 'aria-hidden': 'true' }),
-    big('menu-settings', 'Settings', 'Controls, sound, difficulty, graphics', hd.settings),
-    small('menu-title', 'Title screen', () => backToAttract()),
+    big('old-settings', 'Settings', 'Controls, sound, difficulty, graphics', hd.settings),
+    small('old-title', 'Title screen', () => backToAttract()),
   );
 
   // right column: what is new in the game (real changes in this build, no invented stats)
@@ -48,7 +48,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
       h('h2.news-head', {}, 'Welcome to FOX Fighters'),
       h('p.news-body', {}, 'Eight fighters from the FOX universe settle it at the Robinhood gate. Pick a mode on the left to start.'),
     ),
-    h('button.news-band', { 'data-nav': true, onclick: hd.moveLists }, h('span', {}, 'Learn the moves'), h('span.news-arrow', { 'aria-hidden': 'true' }, '↗')),
+    h('button.news-band', { 'data-nav': true, onclick: () => hd.moveLists() }, h('span', {}, 'Learn the moves'), h('span.news-arrow', { 'aria-hidden': 'true' }, '↗')),
     h(
       'section.news-card.news-update',
       {},
@@ -66,6 +66,8 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
     ),
   );
 
+  const lobby = foxLobby(hd, () => backToAttract());
+
   const press = h('button.press-start', { 'data-nav': true, id: 'press-start' }, opts.gamepad ? 'Press any button' : 'Press any key');
   const el = h(
     'section.screen.title-screen',
@@ -79,6 +81,7 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
     press,
     menu,
     news,
+    lobby,
     h(
       'footer.title-foot',
       {},
@@ -146,4 +149,84 @@ export function mainMenu(hd: MainMenuHandlers, opts: { gamepad: boolean }): Scre
       window.removeEventListener('keydown', onKey, true);
     },
   };
+}
+
+/* ------------------------------------------------------------------ FOX lobby */
+
+const ICON: Record<string, string> = {
+  swords: 'M4 4l9 9M7 4H4v3M20 4l-9 9M17 4h3v3M6 14l4 4M5 19l3-3M18 14l-4 4M19 19l-3-3',
+  versus: 'M8 8a3 3 0 1 0 0-.01M16 8a3 3 0 1 0 0-.01M3 20c0-3 2.5-5 5-5s5 2 5 5M11 20c0-3 2.5-5 5-5s5 2 5 5',
+  target: 'M12 3a9 9 0 1 0 .01 0M12 7a5 5 0 1 0 .01 0M12 11a1 1 0 1 0 .01 0',
+  fighters: 'M7 4l-4 3 2 4 2-1v10h10V10l2 1 2-4-4-3-2 2h-6z',
+  gear: 'M12 9a3 3 0 1 0 .01 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+  book: 'M4 5c3-1.5 5.5-1 8 1 2.5-2 5-2.5 8-1v14c-3-1.5-5.5-1-8 1-2.5-2-5-2.5-8-1zM12 6v14',
+  full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  home: 'M3 11l9-7 9 7M6 9v11h12V9',
+  news: 'M3 10v4h3l7 4V6L6 10zM16 9c1.5 1 1.5 5 0 6M18.5 7c3 2 3 8 0 10',
+  chevron: 'M9 5l7 7-7 7',
+};
+
+function icon(name: string, cls = 'fx-ico'): SVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('class', cls);
+  s.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(NS, 'path');
+  p.setAttribute('d', ICON[name]);
+  s.appendChild(p);
+  return s;
+}
+
+/**
+ * The main menu after "press any key": FOX in front of the castle (the user's key art), a slanted
+ * menu column on the left, news cards on the right, quick buttons bottom right and a news ticker.
+ * Every button opens a real part of the game.
+ */
+function foxLobby(hd: MainMenuHandlers, toTitle: () => void): HTMLElement {
+  const row = (id: string, ico: string, label: string, sub: string, run: () => void, extra = '') =>
+    h(`button.fx-row${extra}`, { 'data-nav': true, id, onclick: run }, icon(ico), h('span.fx-row-text', {}, h('b', {}, label), h('small', {}, sub)), extra ? icon('chevron', 'fx-ico fx-chev') : null);
+  const fullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+  const quick = (id: string, ico: string, label: string, run: () => void) => h('button.fx-quick', { 'data-nav': true, id, onclick: run, 'aria-label': label }, icon(ico), h('span', {}, label));
+  const show = (id: string) => h('img', { src: assetUrl(`assets/ui/showcase/${id}.webp`), alt: '', draggable: 'false' });
+  return h(
+    'div.fx-lobby',
+    { style: `--bg:url('${assetUrl('assets/ui/menu-bg.webp')}')` },
+    h('img.fx-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v2.webp'), alt: 'FOX FIGHTERS', draggable: 'false' }),
+    h('div.fx-player', {}, h('span.fx-avatar-wrap', {}, h('img.fx-avatar', { src: assetUrl('assets/ui/showcase/fox.webp'), alt: '' })), h('span.fx-player-text', {}, h('b', {}, 'Player 1'), h('small', {}, '8 fighters ready'))),
+    h('div.fx-top', {}, quick('menu-top-moves', 'book', 'Moves', () => hd.moveLists()), quick('menu-top-settings', 'gear', 'Settings', hd.settings), quick('menu-top-full', 'full', 'Fullscreen', fullscreen)),
+    h(
+      'nav.fx-menu',
+      { 'aria-label': 'Main menu' },
+      row('menu-cpu', 'swords', 'Play', 'Jump into the battle!', hd.cpu, '.fx-play'),
+      row('menu-versus', 'versus', 'Versus', 'Two players, one keyboard', hd.versus),
+      row('menu-training', 'target', 'Training', 'Practice your combos', hd.training),
+      row('menu-moves', 'fighters', 'Characters', 'Fighters and their moves', () => hd.moveLists()),
+      row('menu-settings', 'gear', 'Settings', 'Controls, sound, graphics', hd.settings),
+    ),
+    h(
+      'aside.fx-cards',
+      { 'aria-label': 'News' },
+      h(
+        'section.fx-card.fx-card-a',
+        {},
+        h('div.fx-card-art', { 'aria-hidden': 'true' }, show('nyx'), show('nova'), show('fox')),
+        h('p.fx-card-title', {}, h('span', {}, 'New fighter'), h('b', {}, 'NOVA')),
+        h('button.fx-cta', { 'data-nav': true, id: 'menu-nova', onclick: () => hd.moveLists('nova') }, 'See her moves', icon('chevron', 'fx-ico fx-cta-chev')),
+      ),
+      h(
+        'section.fx-card.fx-card-b',
+        {},
+        h('span.fx-chip', {}, 'Update'),
+        h('div.fx-card-art', { 'aria-hidden': 'true' }, show('orin')),
+        h('p.fx-card-title', {}, h('b', {}, 'Climax supers'), h('span', {}, 'now at 2 bars')),
+        h('button.fx-cta', { 'data-nav': true, id: 'menu-try', onclick: hd.training }, 'Try in training', icon('chevron', 'fx-ico fx-cta-chev')),
+      ),
+    ),
+    h('div.fx-quickbar', {}, quick('menu-q-moves', 'book', 'Moves', () => hd.moveLists()), quick('menu-q-settings', 'gear', 'Settings', hd.settings), quick('menu-q-full', 'full', 'Fullscreen', fullscreen), quick('menu-title', 'home', 'Title', toTitle)),
+    h('div.fx-news', {}, icon('news', 'fx-ico fx-news-ico'), h('b', {}, 'News'), h('span', {}, 'NOVA has joined the roster, and Climax supers now cost 2 bars. Let\'s battle!')),
+  );
 }

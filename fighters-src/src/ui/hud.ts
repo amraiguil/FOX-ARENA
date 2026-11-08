@@ -22,11 +22,22 @@ interface Side {
   comboTimer: number;
 }
 
+/** Face crop of the fighter's high-quality showcase render (falls back to the small portrait). */
+function faceImg(id: string, portrait: string): HTMLElement {
+  const img = h('img.hud-face-img', { src: assetUrl(`assets/ui/showcase/${id}.webp`), alt: '' }) as HTMLImageElement;
+  img.addEventListener('error', () => {
+    img.src = assetUrl(portrait);
+    img.classList.add('fallback');
+  }, { once: true });
+  return img;
+}
+
 /** In-match heads-up display. Reads the match state every render frame. */
 export class Hud {
   readonly el: HTMLElement;
   private sides: [Side, Side];
   private timer: HTMLElement;
+  private roundLbl: HTMLElement;
   private announce: HTMLElement;
   private announceTimer = 0;
   private training: HTMLElement;
@@ -51,12 +62,12 @@ export class Hud {
       const side = h(
         `div.hud-side.side-${i}`,
         { style: `--c:${f.def.color}` },
-        h('img.hud-portrait', { src: assetUrl(f.def.portraitPath ?? ''), alt: '' }),
+        h('span.hud-face', {}, faceImg(f.def.id, f.def.portraitPath ?? '')),
         h('div.hud-bars', {}, h('div.hp', { role: 'meter', 'aria-label': `${f.def.displayName} health` }, hpLag, hp), h('div.hud-name', {}, h('span.player-tag', {}, label), f.def.displayName), pips),
         combo,
         toast,
       );
-      const meterEl = h(`div.meter.meter-${i}`, { style: `--c:${f.def.color}` }, meterLvl, h('div.meter-track', {}, meter, h('b.mm'), h('i'), h('i')));
+      const meterEl = h(`div.meter.meter-${i}`, { style: `--c:${f.def.color}` }, meterLvl, h('span.meter-tag', {}, 'MAX'), h('div.meter-track', {}, meter, h('b.mm'), h('i'), h('i')));
       side.dataset.meter = '';
       side.append(meterEl);
       // humans see which three keys fire the super (1 bar) and the climax super (2 bars)
@@ -79,6 +90,7 @@ export class Hud {
     const [s1, d1] = mk(1);
     this.sides = [d0, d1];
     this.timer = h('div.timer', { 'aria-label': 'Round timer' }, '99');
+    this.roundLbl = h('div.round-lbl', {}, 'ROUND 1');
     this.announce = h('div.announce', { 'aria-live': 'polite' });
     this.training = h(
       'div.training-legend',
@@ -89,7 +101,8 @@ export class Hud {
     this.dim = h('div.super-dim', { 'aria-hidden': 'true' });
     this.cutin = h('div.cutin', { 'aria-live': 'polite' });
     this.flash = h('div.ko-flash', { 'aria-hidden': 'true' });
-    this.el = h('div.hud', {}, this.dim, this.cutin, h('div.hud-top', {}, s0, this.timer, s1), this.announce, this.training, this.flash);
+    const crest = h('div.timer-crest', {}, this.timer, this.roundLbl);
+    this.el = h('div.hud.fx-hud', {}, this.dim, this.cutin, h('div.hud-top', {}, s0, crest, s1), this.announce, this.training, h('img.hud-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v2.webp'), alt: '' }), this.flash);
     if (opts.training) this.timer.textContent = '∞';
   }
 
@@ -98,9 +111,9 @@ export class Hud {
     for (const e of events) {
       if (e.type === 'hit' && e.combo && e.combo >= 2) {
         const s = this.sides[e.by];
-        s.comboHits.replaceChildren(h('b', {}, String(e.combo)), h('small', {}, 'HITS'));
+        s.comboHits.replaceChildren(h('b', {}, String(e.combo)), h('small', {}, h('span', {}, 'HIT'), h('span', {}, 'COMBO!')));
         const victim = this.match.world.fighters[1 - e.by];
-        s.comboDmg.textContent = `${victim.comboDamage} damage`;
+        s.comboDmg.replaceChildren('DAMAGE ', h('b', {}, String(victim.comboDamage)));
         s.combo.classList.remove('pop');
         void s.combo.offsetWidth;
         s.combo.classList.add('pop', 'show');
@@ -171,6 +184,7 @@ export class Hud {
       s.meterLvl.textContent = String(lvl);
       const meterBox = s.meter.parentElement!.parentElement!;
       meterBox.classList.toggle('max', lvl >= 3);
+      meterBox.classList.toggle('lvl-on', lvl >= 1);
       if (s.prompt) {
         const inf = m.world.infiniteMeter;
         s.prompt.classList.toggle('super-ready', inf || lvl >= 1);
@@ -187,6 +201,8 @@ export class Hud {
       }
     });
     this.dim.classList.toggle('on', m.world.freeze > 0);
+    const rl = m.cfg.training ? 'TRAINING' : `ROUND ${m.round}`;
+    if (this.roundLbl.textContent !== rl) this.roundLbl.textContent = rl;
     if (!m.cfg.training) {
       const t = String(m.timerSeconds).padStart(2, '0');
       if (this.timer.textContent !== t) this.timer.textContent = t;
