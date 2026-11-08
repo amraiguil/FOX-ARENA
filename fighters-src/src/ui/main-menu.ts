@@ -11,6 +11,9 @@ export interface MainMenuHandlers {
 
 let attractShown = false;
 
+// the menu's key art doubles as the backdrop of the game's other screens (settings, move list, results...)
+document.documentElement.style.setProperty('--menu-bg', `url('${assetUrl('assets/ui/menu-bg.webp')}')`);
+
 export function keyHints(pairs: Array<[string[], string]>): HTMLElement {
   return h('ul.key-hints', {}, ...pairs.map(([keys, label]) => h('li', {}, ...keys.map((k) => h('kbd', {}, k)), h('span', {}, label))));
 }
