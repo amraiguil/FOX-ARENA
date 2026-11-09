@@ -3,9 +3,10 @@ nyx_v2 nyx_v2 nyx
 # orin: rigged + animated Mixamo source with 11 clips, imported with blender/scripts/import_mixamo.py <fbx> <glb> "" 0.8 all defeat_02 (raw_assets/orin_v5)
 bastion_v2 bastion_v2 bastion
 # (old static MIRA: mira_v2 mira_v2 mira, replaced)
-null_v2 null_v2 null
+# (old static NULL: null_v2 null_v2 null, replaced)
 pip_v2 pip_v2 pip
 winged_owl winged_owl owl
 # vibe: yellow_voxel_character_3d_model.glb, one solid piece with its arms swung down (landmarks/vibe_v2.json: "rigid" + "arms_down") (raw_assets/vibe_v2)
 # nova: Mixamo-rigged FBX with 7 clips, imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all (raw_assets/nova)
 # mira: Mixamo-rigged Tripo FBX with 8 clips (tripo_convert_e43352b6...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all (raw_assets/mira_v2)
+# null: Mixamo-rigged Tripo FBX with 11 clips (tripo_convert_3b63962e...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all - detach_arms (raw_assets/null_v3)

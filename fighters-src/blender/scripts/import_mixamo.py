@@ -9,7 +9,8 @@ Usage:
   python -I import_mixamo.py <src.fbx> <out.glb> <portrait.png> [portrait_focus_z] [anim] [drop]
 anim = a number N: the FBX's active animation (frames 0..N) is kept in the GLB as one clip "baked".
 anim = all: every action is kept as its own clip, named without the "Armature|" prefix;
-  drop = comma-separated action names to leave out.
+  drop = comma-separated action names to leave out ("-" for none).
+  detach_arms (7th argument): unstick clothing that is weighted to the hands (see detach_arms).
 The game cuts clips into moves by frame range (CharacterDef.bakedAnims). The source FBX is only read.
 """
 import os
@@ -89,11 +90,101 @@ def opaque_materials():
                 n.inputs["Specular IOR Level"].default_value = 0.5
 
 
-def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop=""):
+def detach_arms(meshes, share=0.5):
+    """Clothes stuck to the hands: some sources weight coat / robe vertices that hang next to the hands
+    in the bind pose to the hand or finger bones, so the cloth stretches out with every punch.
+    Wherever the lower arm chain (forearm, hand, fingers) is not the main influence on a vertex
+    (less than `share` of its weight), its arm weights are removed and the rest renormalised: the
+    cloth then follows the body and legs it belongs to. Returns the number of vertices changed."""
+    changed = 0
+    for ob in meshes:
+        arm_idx = {g.index for g in ob.vertex_groups if "ForeArm" in g.name or "Hand" in g.name}
+        for v in ob.data.vertices:
+            gs = [(g.group, g.weight) for g in v.groups if g.weight > 0]
+            wa = sum(w for i, w in gs if i in arm_idx)
+            rest = [(i, w) for i, w in gs if i not in arm_idx]
+            wr = sum(w for _, w in rest)
+            if wa <= 0 or wa >= share * (wa + wr) or wr <= 0:
+                continue
+            for i, _ in gs:
+                if i in arm_idx:
+                    ob.vertex_groups[i].remove([v.index])
+            for i, w in rest:
+                ob.vertex_groups[i].add([v.index], w / wr, "REPLACE")
+            changed += 1
+    return changed
+
+
+def fill_unweighted(meshes):
+    """Vertices with no skin weights stay frozen at the bind pose and stretch into spikes as the body
+    moves. Each takes the weights of the nearest skinned vertex. Returns the number filled."""
+    from mathutils import kdtree
+
+    filled = 0
+    for ob in meshes:
+        vs = ob.data.vertices
+        weighted = [v for v in vs if any(g.weight > 0 for g in v.groups)]
+        empty = [v for v in vs if not any(g.weight > 0 for g in v.groups)]
+        if not empty or not weighted:
+            continue
+        kd = kdtree.KDTree(len(weighted))
+        for i, v in enumerate(weighted):
+            kd.insert(v.co, i)
+        kd.balance()
+        for v in empty:
+            _, i, _ = kd.find(v.co)
+            for g in weighted[i].groups:
+                if g.weight > 0:
+                    ob.vertex_groups[g.group].add([v.index], g.weight, "REPLACE")
+            filled += 1
+    return filled
+
+
+def fix_strays(meshes, passes=3):
+    """Stray skin weights: single vertices bound to a bone none of their neighbours use (e.g. a tail
+    vertex on a calf bone) shoot out as thin spikes when that bone moves. Such a vertex takes the
+    average weights of the vertices it is connected to. Returns the number of vertices fixed."""
+    fixed = 0
+    for ob in meshes:
+        me = ob.data
+        nb = [[] for _ in me.vertices]
+        for e in me.edges:
+            a, b = e.vertices
+            nb[a].append(b)
+            nb[b].append(a)
+        for _ in range(passes):
+            ws = [{g.group: g.weight for g in v.groups if g.weight > 0} for v in me.vertices]
+            dom = [max(w, key=w.get) if w else -1 for w in ws]
+            changed = 0
+            for vi, ns in enumerate(nb):
+                if len(ns) < 3 or dom[vi] < 0:
+                    continue
+                same = sum(1 for n in ns if ws[n].get(dom[vi], 0) > 0.05)
+                if same > 0:
+                    continue
+                avg = {}
+                for n in ns:
+                    for gi, w in ws[n].items():
+                        avg[gi] = avg.get(gi, 0) + w / len(ns)
+                tot = sum(avg.values()) or 1
+                for gi in list(ws[vi]):
+                    ob.vertex_groups[gi].remove([vi])
+                for gi, w in avg.items():
+                    ob.vertex_groups[gi].add([vi], w / tot, "REPLACE")
+                changed += 1
+            fixed += changed
+            if not changed:
+                break
+    return fixed
+
+
+def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop="", fix_arms=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=src, automatic_bone_orientation=False)
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    if fix_arms:
+        print("DETACH_ARMS", detach_arms(meshes), "STRAYS", fix_strays(meshes), "UNWEIGHTED", fill_unweighted(meshes))
     # renaming a bone also renames the matching vertex group, so the skin stays bound
     renamed = {}
     for b in arm.data.bones:
@@ -185,4 +276,4 @@ def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop=""):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    main(a[0], a[1], a[2] if len(a) > 2 else "", float(a[3]) if len(a) > 3 else 0.8, a[4] if len(a) > 4 else "0", a[5] if len(a) > 5 else "")
+    main(a[0], a[1], a[2] if len(a) > 2 else "", float(a[3]) if len(a) > 3 else 0.8, a[4] if len(a) > 4 else "0", a[5] if len(a) > 5 and a[5] != "-" else "", len(a) > 6 and a[6] == "detach_arms")

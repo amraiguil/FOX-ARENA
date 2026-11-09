@@ -36,7 +36,7 @@ export const NULL_CHAR: CharacterDef = {
     width: 0.31,
     height: H,
   },
-  normals: buildNormals({ charId: ID, height: H, reach: 1.12, power: 1.02, speed: 0, chain: 'rushdown', color: COLOR, names: { '5HP': 'Crimson Cut', '5MP': 'Blade Thrust', '6MP': 'Executioner', '2HP': 'Rising Fang' } }),
+  normals: buildNormals({ charId: ID, height: H, reach: 1.12, power: 1.02, speed: 0, chain: 'rushdown', color: COLOR, names: { '5LP': 'Jab', '5MP': 'Fang Hook', '5HP': 'Crimson Straight', '5LK': 'Snap Front Kick', '5MK': 'Front Kick', '5HK': 'Crimson Front Kick', '6MP': 'Executioner', '2HP': 'Rising Fang' } }),
   throwMove: buildThrow(ID, 'Pack Toss', 120, COLOR),
   specials: [
     special(ID, 'moon_claw', {
@@ -146,8 +146,28 @@ export const NULL_CHAR: CharacterDef = {
       ai: { role: 'finisher', minRange: 0, maxRange: 3.4, weight: 2 },
     }),
   ],
-  animations: { hp: 'sp_slash', mp: 'mp' },
+  animations: {},
+  // clips from NULL's own FBX (Mixamo-rigged Tripo model, 24 fps). hitAt = the frame the fist or foot is fully out.
+  bakedAnims: {
+    // his normal pose during the fight: the on-the-spot jump, looped
+    idle: { clip: 'jump', from: 0, to: 53, fps: 24, repeat: true, inPlace: true },
+    // boxing style from box_02: jab (f22), hook (f43), straight (f54)
+    lp: { clip: 'box_02', from: 14, to: 32, fps: 24, hitAt: [22], inPlace: true },
+    mp: { clip: 'box_02', from: 34, to: 50, fps: 24, hitAt: [43], inPlace: true },
+    hp: { clip: 'box_02', from: 46, to: 67, fps: 24, hitAt: [54], inPlace: true },
+    // every kick is the front kick (foot highest at f19)
+    lk: { clip: 'front_kick_02', from: 8, to: 30, fps: 24, hitAt: [19], inPlace: true },
+    mk: { clip: 'front_kick_02', from: 6, to: 32, fps: 24, hitAt: [19], inPlace: true },
+    hk: { clip: 'front_kick_02', from: 0, to: 33, fps: 24, hitAt: [19], inPlace: true },
+    // getting hit
+    hit_body: { clip: 'hit_to_body_01', from: 0, to: 31, fps: 24, speed: 1.6, inPlace: true },
+    hit_high: { clip: 'hit_to_body_02', from: 0, to: 41, fps: 24, speed: 2, inPlace: true },
+    // start of every match: kung fu moves
+    intro: { clip: 'kung fu moves', from: 10, to: 110, fps: 24, speed: 1.3, inPlace: true },
+    // when he loses the match (and each lost round)
+    lose: { clip: 'angry_01', from: 0, to: 84, fps: 24, speed: 1.1, inPlace: true },
+  },
   cpu: { preferredRange: 2.0, aggression: 0.75, zoning: 0.25, jumpiness: 0.3 },
   missingAssets: [...COMMON_MISSING, 'The crimson blade is part of the sculpted mesh (skinned to the right hand).'],
-  sourceAsset: 'null_3d_model.zip (Tripo FBX, static mesh)',
+  sourceAsset: 'tripo_convert_3b63962e (NULL, Mixamo-rigged Tripo FBX with 11 animations; coat weights unstuck from the hands on import)',
 };

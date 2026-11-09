@@ -3,10 +3,11 @@
 Uses the ORIGINAL source model (full mesh + full-size textures, only read). Rigged sources can be
 posed from one frame of one of their animations.
 
-Usage: python -I render_showcase.py <src.fbx|glb> <out.png> <height_px> [action_name frame] [yaw_deg]
+Usage: [DETACH_ARMS=1] python -I render_showcase.py <src.fbx|glb> <out.png> <height_px> [action_name frame] [yaw_deg]
 The character faces the camera in 3/4 view, turned toward screen-right.
 """
 import math
+import os
 import sys
 
 import bpy
@@ -19,6 +20,15 @@ def main(src, out, hpx, action=None, frame=0, yaw=0.0, samples=48, nometal=False
         bpy.ops.import_scene.gltf(filepath=src)
     else:
         bpy.ops.import_scene.fbx(filepath=src)
+    if os.environ.get("DETACH_ARMS"):
+        # same clothing fix as the game model (import_mixamo.py ... detach_arms)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from import_mixamo import detach_arms, fill_unweighted, fix_strays
+
+        ms = [o for o in bpy.data.objects if o.type == "MESH"]
+        detach_arms(ms)
+        fix_strays(ms)
+        fill_unweighted(ms)
     sc = bpy.context.scene
     if nometal:
         # some sources' metallic maps read as grey metal on fur and cloth
@@ -52,7 +62,6 @@ def main(src, out, hpx, action=None, frame=0, yaw=0.0, samples=48, nometal=False
         if hasattr(arm.animation_data, "action_slot") and getattr(act, "slots", None):
             arm.animation_data.action_slot = act.slots[0]
         sc.frame_set(int(frame))
-    import os
     lm_path = os.environ.get("SHOW_ARMS_DOWN")
     if lm_path:
         arms_down_bend(lm_path, float(os.environ.get("SHOW_ARMS_ANGLE", "76")))
