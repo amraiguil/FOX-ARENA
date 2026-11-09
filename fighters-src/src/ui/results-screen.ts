@@ -37,10 +37,20 @@ function rewardPanel(d: ResultsData): HTMLElement | null {
   );
 }
 
-/** The winner's full-body 3D render (the same art as the menu and VS screen), or the portrait if it is missing. */
+/** Characters that have their model on the FOX website's home page (NOVA does not, yet). */
+const SITE_MODELS = new Set(['fox', 'nyx', 'orin', 'bastion', 'mira', 'null', 'pip']);
+
+/**
+ * The winner as the 3D character from the FOX website's home page (rendered from the same model and
+ * colour map); falls back to the in-game render, then the portrait.
+ */
 function winnerArt(c: CharacterDef): HTMLElement {
-  const img = h('img.results-portrait', { src: assetUrl(`assets/ui/showcase/${c.id}.webp`), alt: '', decoding: 'async' }) as HTMLImageElement;
-  img.addEventListener('error', () => c.portraitPath && (img.src = assetUrl(c.portraitPath)), { once: true });
+  const urls = [SITE_MODELS.has(c.id) ? `assets/ui/winner/${c.id}.webp` : '', `assets/ui/showcase/${c.id}.webp`, c.portraitPath ?? ''].filter(Boolean).map((u) => assetUrl(u));
+  const img = h('img.results-portrait', { src: urls[0], alt: '', decoding: 'async' }) as HTMLImageElement;
+  let k = 0;
+  img.addEventListener('error', () => {
+    if (++k < urls.length) img.src = urls[k];
+  });
   return img;
 }
 

@@ -3,7 +3,7 @@
 Uses the ORIGINAL source model (full mesh + full-size textures, only read). Rigged sources can be
 posed from one frame of one of their animations.
 
-Usage: [DETACH_ARMS=1] python -I render_showcase.py <src.fbx|glb> <out.png> <height_px> [action_name frame] [yaw_deg]
+Usage: [DETACH_ARMS=1] [HUB_TEX=basecolor.jpg HUB_METAL=0.3] python -I render_showcase.py <src.fbx|glb> <out.png> <height_px> [action_name frame] [yaw_deg]
 The character faces the camera in 3/4 view, turned toward screen-right.
 """
 import math
@@ -20,6 +20,22 @@ def main(src, out, hpx, action=None, frame=0, yaw=0.0, samples=48, nometal=False
         bpy.ops.import_scene.gltf(filepath=src)
     else:
         bpy.ops.import_scene.fbx(filepath=src)
+    if os.environ.get("HUB_TEX"):
+        # website (hub) models keep their colour map in a separate image, as on the site
+        img = bpy.data.images.load(os.environ["HUB_TEX"])
+        metal = float(os.environ.get("HUB_METAL", "0.06"))
+        for m in bpy.data.materials:
+            if not m.use_nodes:
+                continue
+            nt = m.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if not bsdf:
+                continue
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.image = img
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+            bsdf.inputs["Metallic"].default_value = metal
+            bsdf.inputs["Roughness"].default_value = 0.65
     if os.environ.get("DETACH_ARMS"):
         # same clothing fix as the game model (import_mixamo.py ... detach_arms)
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
