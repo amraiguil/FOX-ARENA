@@ -223,7 +223,7 @@ export class Hud {
         this.announceTimer = a.frames;
         return;
       }
-      this.announce.textContent = a.text;
+      this.announce.replaceChildren(h('span.announce-text', {}, a.text));
       this.announce.dataset.kind = a.kind;
       this.announce.classList.remove('show');
       void this.announce.offsetWidth;

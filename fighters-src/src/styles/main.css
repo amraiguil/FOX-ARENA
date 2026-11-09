@@ -776,6 +776,18 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .fx-hud .combo-dmg { align-self: flex-start; margin-top: 6px; padding: 3px 14px; background: #000; clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%); font: italic 900 clamp(0.9rem, 2.6vh, 1.5rem)/1.1 var(--display); font-stretch: 80%; color: #fff; }
 .fx-hud .combo-dmg b { color: #ffd21f; }
 .fx-hud .side-1 .combo-dmg { align-self: flex-end; }
+
+/* Announcements (ROUND / READY / GO! / K.O. ...) share the combo counter's lettering:
+   gold-to-orange gradient fill, heavy black outline, hard black drop shadow, red slash behind. */
+.fx-hud .announce { isolation: isolate; font-stretch: 75%; text-shadow: none; }
+.fx-hud .announce-text { position: relative; display: inline-block; padding: 0 0.08em; color: transparent; background: linear-gradient(180deg, #fff6a0 0, #ffd21f 40%, #ff7a12 80%, #e0400a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 3px #000; filter: drop-shadow(5px 5px 0 #000); }
+.fx-hud .announce[data-kind='ko'] .announce-text { -webkit-text-stroke: 4px #000; }
+.fx-hud .announce::before { top: 50%; height: 0.36em; width: min(80vw, 52rem); background: linear-gradient(90deg, transparent, #c4100c 12%, #ff3a14 70%, transparent); transform: translate(-50%, -50%) skewX(-30deg) scaleX(0); }
+.fx-hud .announce.show::before { animation-name: slash-combo; }
+.fx-hud .announce[data-kind='ready'] { color: transparent; }
+.fx-hud .announce[data-kind='fight'] { color: transparent; }
+.fx-hud .announce[data-kind='round']::before, .fx-hud .announce[data-kind='winner']::before, .fx-hud .announce[data-kind='ko']::before { background: linear-gradient(90deg, transparent, #c4100c 12%, #ff3a14 70%, transparent); height: 0.36em; }
+@keyframes slash-combo { 0% { transform: translate(-50%, -50%) skewX(-30deg) scaleX(0); } 16% { transform: translate(-50%, -50%) skewX(-30deg) scaleX(1); } 82% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) skewX(-30deg) scaleX(1); } }
 .fx-hud .toast { top: auto; bottom: -5vh; }
 /* bottom-centre logo */
 .fx-hud .hud-logo { position: absolute; left: 50%; bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: clamp(48px, 11vh, 110px); width: auto; transform: translateX(-50%); filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7)); pointer-events: none; }
