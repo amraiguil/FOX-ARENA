@@ -37,6 +37,13 @@ function rewardPanel(d: ResultsData): HTMLElement | null {
   );
 }
 
+/** The winner's full-body 3D render (the same art as the menu and VS screen), or the portrait if it is missing. */
+function winnerArt(c: CharacterDef): HTMLElement {
+  const img = h('img.results-portrait', { src: assetUrl(`assets/ui/showcase/${c.id}.webp`), alt: '', decoding: 'async' }) as HTMLImageElement;
+  img.addEventListener('error', () => c.portraitPath && (img.src = assetUrl(c.portraitPath)), { once: true });
+  return img;
+}
+
 export function resultsScreen(d: ResultsData, hd: { rematch(): void; select(): void; menu(): void }): Screen {
   const w = d.winner === 0 || d.winner === 1 ? d.chars[d.winner] : null;
   const verdict = w ? (d.humanWon === false ? 'Defeat' : d.humanWon === true ? 'Victory' : `${d.labels[d.winner as number]} wins`) : 'Draw game';
@@ -55,14 +62,14 @@ export function resultsScreen(d: ResultsData, hd: { rematch(): void; select(): v
   };
   const el = h(
     'section.screen.results',
-    { style: w ? `--c:${w.color}` : '', 'data-verdict': d.humanWon === false ? 'defeat' : 'win' },
+    { style: `${w ? `--c:${w.color};` : ''}--results-bg:url('${assetUrl('assets/arenas/robinhood_castle/robinhood_castle_day.jpg')}')`, 'data-verdict': d.humanWon === false ? 'defeat' : 'win' },
     h(
       'div.results-hero',
       {},
       h('p.results-verdict', {}, verdict),
       h('h2.results-name', {}, w ? w.displayName : 'Nobody'),
       w ? h('p.results-title', {}, w.title) : null,
-      w ? h('img.results-portrait', { src: assetUrl(w.portraitPath ?? ''), alt: '' }) : null,
+      w ? winnerArt(w) : null,
     ),
     h(
       'div.results-stats',

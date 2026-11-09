@@ -1106,3 +1106,10 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .cs-title { font-size: calc(var(--u) * 16); }
 .cs-thumb .cs-tag { left: 20%; top: 5%; }
 .select-screen:not(.cs-art) .banner img { object-fit: cover; object-position: 50% 10%; }
+
+/* results: lighter backdrop (the menu art, softly dimmed) and the winner's full-body 3D render */
+.results {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--c, #3a5120) 30%, rgba(40, 52, 34, 0.55)) 0, rgba(46, 58, 40, 0.38) 50%, rgba(30, 40, 26, 0.6) 100%), var(--results-bg, var(--menu-bg, none)) center / cover no-repeat, #3b4a33;
+}
+.results-portrait { left: 6%; height: 98%; opacity: 1; filter: drop-shadow(0 0 30px color-mix(in srgb, var(--c, #b8ff2e) 45%, transparent)); -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent 99%); mask-image: linear-gradient(180deg, #000 80%, transparent 99%); }
+.results-stats { padding: 16px 18px; background: rgba(10, 13, 10, 0.72); }

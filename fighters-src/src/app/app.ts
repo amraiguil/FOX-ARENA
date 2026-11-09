@@ -265,6 +265,7 @@ export class App {
     this.hud = null;
     this.touch = null;
     this.hudLayer.replaceChildren();
+    this.hudLayer.hidden = false;
     this.input.touchBits = 0;
     this.loop.timeScale = 1;
   }
@@ -313,6 +314,8 @@ export class App {
     const m = fs.match;
     this.resultsShown = true;
     this.screen = 'results';
+    // the match HUD (corner faces, bars, timer) is not shown behind the results
+    this.hudLayer.hidden = true;
     const labels: [string, string] = ['P1', fs.setup.mode === 'versus' ? 'P2' : 'CPU'];
     const humanWon = fs.setup.mode === 'cpu' ? (m.matchWinner === 'draw' ? null : m.matchWinner === 0) : null;
     // coins, XP and gems for the logged-in player (always Player 1); training matches are not recorded
@@ -335,6 +338,7 @@ export class App {
           rematch: () => {
             fs.rematch();
             this.resultsShown = false;
+            this.hudLayer.hidden = false;
             this.clearScreens();
             this.screen = 'fight';
           },
