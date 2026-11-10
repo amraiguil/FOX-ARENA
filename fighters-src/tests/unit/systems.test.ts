@@ -118,9 +118,9 @@ describe('KOF-style systems', () => {
     const w = world('fox', 'fox');
     place(w, -0.6, 0.4);
     w.fighters[0].meter.gain(CLIMAX_COST);
-    const ev = run(w, 200, [IN.LK | IN.MK | IN.HK]);
+    const ev = run(w, 660, [IN.LK | IN.MK | IN.HK]);
     const sup = ev.find((e) => e.type === 'super' && e.by === 0);
-    expect(sup?.moveId).toBe('fox.kitsune_overdrive_climax');
+    expect(sup?.moveId).toBe('fox.nine_tail_eclipse_climax');
     expect(sup?.climax).toBe(true);
     expect(w.fighters[0].meter.value).toBe(0);
     const climaxDmg = 1000 - w.fighters[1].health;
@@ -199,5 +199,45 @@ describe('ORIN baked moves', () => {
     two.fighters[0].meter.gain(2000);
     expect(run(two, 40, [IN.LK | IN.MK | IN.HK]).some((e) => e.type === 'super' && e.climax)).toBe(true);
     expect(two.fighters[0].meter.value).toBe(0);
+  });
+
+  it('FOX Nine-Tail Eclipse: scripted climax lands all 19 hits, lifts the victim, and only the last hit can KO', () => {
+    const w = world('fox', 'nyx');
+    place(w, -0.9, 0.4);
+    w.fighters[0].meter.gain(CLIMAX_COST);
+    w.fighters[1].health = 60; // far less than the climax deals: must survive until the final hit
+    const ev: ReturnType<typeof run> = [];
+    let lifted = 0;
+    let aliveAtHit18 = false;
+    for (let i = 0; i < 660; i++) {
+      ev.push(...run(w, 1, i === 0 ? [IN.LK | IN.MK | IN.HK] : []));
+      lifted = Math.max(lifted, w.fighters[1].y);
+      const hits = ev.filter((e) => e.type === 'hit' && e.by === 0).length;
+      if (hits === 18) aliveAtHit18 = w.fighters[1].health >= 1 && w.fighters[1].state !== 'defeat';
+    }
+    const hits = ev.filter((e) => e.type === 'hit' && e.by === 0 && e.moveId === 'fox.nine_tail_eclipse_climax');
+    expect(ev.find((e) => e.type === 'super' && e.by === 0)?.moveId).toBe('fox.nine_tail_eclipse_climax');
+    expect(hits.length).toBe(19);
+    expect(lifted).toBeGreaterThan(1);
+    expect(aliveAtHit18).toBe(true);
+    expect(ev.some((e) => e.type === 'ko' && e.target === 1)).toBe(true);
+    expect(w.fighters[1].pin).toBeNull();
+  });
+
+  it('FOX Nine-Tail Eclipse: a blocked or whiffed opening kick ends the move early', () => {
+    const blocked = world('fox', 'nyx');
+    place(blocked, -0.9, 0.4);
+    blocked.fighters[0].meter.gain(CLIMAX_COST);
+    blocked.fighters[1].autoBlock = 'all';
+    const e1 = run(blocked, 170, [IN.LK | IN.MK | IN.HK]);
+    expect(e1.filter((e) => e.type === 'block' && e.by === 0).length).toBe(1);
+    expect(e1.some((e) => e.type === 'hit' && e.by === 0)).toBe(false);
+    expect(blocked.fighters[0].state).not.toBe('attack');
+    const whiff = world('fox', 'nyx');
+    place(whiff, -3.5, 3.5);
+    whiff.fighters[0].meter.gain(CLIMAX_COST);
+    const e2 = run(whiff, 170, [IN.LK | IN.MK | IN.HK]);
+    expect(e2.some((e) => (e.type === 'hit' || e.type === 'block') && e.by === 0)).toBe(false);
+    expect(whiff.fighters[0].state).not.toBe('attack');
   });
 });

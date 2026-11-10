@@ -75,7 +75,7 @@ export class FighterView {
     if (f.state === 'attack' && f.move) {
       const d = f.move.data;
       const n = Math.max(1, d.hits ?? 1);
-      const hitFrames = Array.from({ length: n }, (_, i) => d.startup + 1 + i * (d.hitInterval ?? 0));
+      const hitFrames = d.script ? d.script.hits.map((h) => h.at) : Array.from({ length: n }, (_, i) => d.startup + 1 + i * (d.hitInterval ?? 0));
       timing = { startup: d.startup, active: d.active, recovery: d.recovery, hitFrames };
     }
     const fade = f.state === 'attack' ? 2 : f.state === 'hitstun' || f.state === 'blockstun' ? 1 : 5;

@@ -462,6 +462,10 @@ export class App {
         get events() {
           return app.eventLog;
         },
+        /** testing aid: the frame of a fighter's current move (-1 when not attacking) */
+        moveFrame(i: 0 | 1) {
+          return app.fight?.match.world.fighters[i].move?.frame ?? -1;
+        },
         setMeter(i: 0 | 1, v: number) {
           const f = app.fight?.match.world.fighters[i];
           if (f) f.meter.value = v;

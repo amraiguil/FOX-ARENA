@@ -27,7 +27,7 @@ describe('round and match management', () => {
   it('starts with a round intro, then fight, with a 99 second timer', () => {
     const m = new MatchManager(getCharacter('fox'), getCharacter('nyx'));
     expect(m.phase).toBe('intro');
-    expect(m.announcements[0].text).toBe('ROUND 1');
+    expect(m.announcements.find((a) => !a.silent)?.text).toBe('ROUND 1');
     // inputs are ignored during the intro
     for (let i = 0; i < 30; i++) m.step([IN.RIGHT, 0]);
     expect(m.world.fighters[0].x).toBeCloseTo(-1.4);

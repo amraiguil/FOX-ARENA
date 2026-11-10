@@ -10,7 +10,8 @@ Usage:
 anim = a number N: the FBX's active animation (frames 0..N) is kept in the GLB as one clip "baked".
 anim = all: every action is kept as its own clip, named without the "Armature|" prefix;
   drop = comma-separated action names to leave out ("-" for none).
-  detach_arms (7th argument): unstick clothing that is weighted to the hands (see detach_arms).
+  detach_arms (7th argument): unstick clothing that is weighted to the hands (see detach_arms);
+  fill_unweighted (7th argument, instead): only give unskinned vertices their nearest neighbour's weights.
 The game cuts clips into moves by frame range (CharacterDef.bakedAnims). The source FBX is only read.
 """
 import os
@@ -178,13 +179,15 @@ def fix_strays(meshes, passes=3):
     return fixed
 
 
-def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop="", fix_arms=False):
+def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop="", fix_arms=False, fill=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=src, automatic_bone_orientation=False)
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     if fix_arms:
         print("DETACH_ARMS", detach_arms(meshes), "STRAYS", fix_strays(meshes), "UNWEIGHTED", fill_unweighted(meshes))
+    elif fill:
+        print("UNWEIGHTED", fill_unweighted(meshes))
     # renaming a bone also renames the matching vertex group, so the skin stays bound
     renamed = {}
     for b in arm.data.bones:
@@ -276,4 +279,4 @@ def main(src, out_glb, portrait, focus_z=0.8, anim="0", drop="", fix_arms=False)
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    main(a[0], a[1], a[2] if len(a) > 2 else "", float(a[3]) if len(a) > 3 else 0.8, a[4] if len(a) > 4 else "0", a[5] if len(a) > 5 and a[5] != "-" else "", len(a) > 6 and a[6] == "detach_arms")
+    main(a[0], a[1], a[2] if len(a) > 2 else "", float(a[3]) if len(a) > 3 else 0.8, a[4] if len(a) > 4 else "0", a[5] if len(a) > 5 and a[5] != "-" else "", len(a) > 6 and a[6] == "detach_arms", len(a) > 6 and a[6] == "fill_unweighted")

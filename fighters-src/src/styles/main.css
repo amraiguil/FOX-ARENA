@@ -1125,3 +1125,20 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 }
 .results-portrait { left: 6%; height: 98%; opacity: 1; filter: drop-shadow(0 0 30px color-mix(in srgb, var(--c, #b8ff2e) 45%, transparent)); -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent 99%); mask-image: linear-gradient(180deg, #000 80%, transparent 99%); }
 .results-stats { padding: 16px 18px; background: rgba(10, 13, 10, 0.72); }
+
+/* ------------------------------------------------------------------ Nine-Tail Eclipse: face cut-in */
+.eclipse-cutin { position: absolute; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.ec-rays { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg, rgba(255, 232, 90, 0.95) 0 3deg, rgba(255, 150, 20, 0.55) 3deg 5deg, transparent 5deg 9deg); -webkit-mask-image: radial-gradient(circle, transparent 12%, #000 55%); mask-image: radial-gradient(circle, transparent 12%, #000 55%); animation: ecRays 1.2s linear both; }
+.ec-band { position: absolute; left: -8%; right: -8%; top: 26%; height: 46%; overflow: hidden; background: linear-gradient(180deg, #050208 0, #1a0b2e 50%, #050208 100%); box-shadow: 0 0 0 4px #b8ff2e, 0 0 50px rgba(184, 255, 46, 0.7); transform: rotate(-5deg); animation: ecBand 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.ec-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255, 255, 255, 0.5) 46px 49px, transparent 49px 120px, rgba(184, 255, 46, 0.5) 120px 122px); animation: ecLines 0.25s linear infinite; }
+.ec-band img { position: absolute; left: 50%; top: 50%; height: 250%; width: auto; max-width: none; transform: translate(-50%, -34%) rotate(5deg); filter: contrast(1.15) saturate(1.2) drop-shadow(0 0 22px rgba(184, 255, 46, 0.6)); animation: ecFace 1.2s cubic-bezier(0.1, 0.9, 0.2, 1) both; }
+.eclipse-cutin.side-1 .ec-band { transform: rotate(5deg); }
+.eclipse-cutin.side-1 .ec-band img { transform: translate(-50%, -34%) rotate(-5deg) scaleX(-1); animation-name: ecFaceR; }
+.ec-flash { position: absolute; inset: 0; background: #fff; animation: ecFlash 1.2s ease-out both; }
+@keyframes ecRays { 0% { opacity: 0; transform: rotate(0) scale(0.6); } 12% { opacity: 1; } 80% { opacity: 0.9; } 100% { opacity: 0; transform: rotate(40deg) scale(1.2); } }
+@keyframes ecBand { 0% { clip-path: inset(50% 0 50% 0); } 14% { clip-path: inset(0 0 0 0); } 84% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(50% 0 50% 0); opacity: 0; } }
+@keyframes ecLines { to { background-position: -244px 0; } }
+@keyframes ecFace { 0% { transform: translate(-20%, -34%) rotate(5deg) scale(1.25); } 18% { transform: translate(-50%, -34%) rotate(5deg) scale(1); } 100% { transform: translate(-54%, -34%) rotate(5deg) scale(1.06); } }
+@keyframes ecFaceR { 0% { transform: translate(-80%, -34%) rotate(-5deg) scaleX(-1) scale(1.25); } 18% { transform: translate(-50%, -34%) rotate(-5deg) scaleX(-1) scale(1); } 100% { transform: translate(-46%, -34%) rotate(-5deg) scaleX(-1) scale(1.06); } }
+@keyframes ecFlash { 0% { opacity: 0.9; } 12% { opacity: 0; } 88% { opacity: 0; } 96% { opacity: 0.7; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ec-rays, .ec-lines, .ec-flash { animation: none; opacity: 0; } }

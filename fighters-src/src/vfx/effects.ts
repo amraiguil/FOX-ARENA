@@ -3,6 +3,7 @@ import type { GameEvent } from '../combat/events';
 import type { Projectile } from '../combat/projectile';
 import type { Fighter } from '../characters/fighter';
 import { AnimeFx, paletteFrom } from './anime-fx';
+import { EclipseFx } from './eclipse-fx';
 
 /* ------------------------------------------------------------ textures */
 
@@ -254,6 +255,8 @@ export class Effects {
   };
   private hitboxGroup = new THREE.Group();
   readonly anime = new AnimeFx(this.group);
+  /** FOX's scripted climax (phantom arms, darkness, beam) */
+  readonly eclipse = new EclipseFx(this.group, (o) => this.emit(o));
   showHitboxes = false;
 
   constructor(private readonly maxParticles = 600) {
@@ -383,12 +386,27 @@ export class Effects {
     }
   }
 
+  /** One hit of Nine-Tail Eclipse: a tight star and ring in that phase's colour (ice, fire, spirit pink). */
+  private eclipseHit(pos: THREE.Vector3, n: number): void {
+    const c = n <= 5 ? '#fff0b0' : n <= 7 ? '#7fd6ff' : n <= 9 ? '#ff8a3a' : n <= 15 ? (n % 2 ? '#7fd6ff' : '#ff8a3a') : '#ff8ae6';
+    const p = pos.clone().setZ(0.6);
+    this.emit({ tex: 'glow', pos: p, color: '#ffffff', life: 0.07, size: 0.9, size1: 1.3, opacity: 0.85, onTop: true });
+    this.emit({ tex: 'star', pos: p.clone(), color: c, life: 0.16, size: 0.8, size1: 2.0, spin: (Math.random() - 0.5) * 6, onTop: true });
+    this.emit({ tex: 'ring', pos: p.clone(), color: c, life: 0.22, size: 0.2, size1: 2.2, onTop: true });
+    this.burst(p, c, 10, 8, 0.4, 0.3);
+  }
+
   /** Simulation events -> visuals */
   handle(ev: GameEvent, fighters: [Fighter, Fighter]): void {
     const pos = new THREE.Vector3(ev.x, ev.y, 0.35);
     const color = new THREE.Color(ev.color ?? '#ffffff');
     switch (ev.type) {
       case 'hit': {
+        if (ev.vfx === 'eclipse') {
+          // FOX's scripted climax has its own show (phantom arms, beam): keep each hit spark small
+          this.eclipseHit(pos, ev.combo ?? 1);
+          break;
+        }
         const heavy = !!ev.heavy;
         const hot = ev.counterHit || ev.punish;
         const c = hot ? new THREE.Color('#ff5a3a') : color.clone().lerp(new THREE.Color('#fff6d0'), 0.35);
@@ -631,7 +649,10 @@ export class Effects {
   /* ------------------------------------------------------------ update */
 
   update(dt: number, fighters?: readonly Fighter[]): void {
-    if (fighters) this.anime.update(dt, fighters);
+    if (fighters) {
+      this.anime.update(dt, fighters);
+      this.eclipse.update(dt, fighters);
+    }
     for (const p of this.pool) {
       if (!p.alive) continue;
       p.life -= dt;
@@ -694,6 +715,7 @@ export class Effects {
 
   clear(): void {
     this.anime.clear();
+    this.eclipse.clear();
     for (const p of this.pool) {
       p.alive = false;
       p.sprite.visible = false;
@@ -706,6 +728,7 @@ export class Effects {
   dispose(): void {
     this.clear();
     this.anime.dispose();
+    this.eclipse.dispose();
     for (const t of this.textures.values()) t.dispose();
     for (const g of Object.values(this.geo)) g.dispose();
     for (const m of this.materialsByTex.values()) m.dispose();

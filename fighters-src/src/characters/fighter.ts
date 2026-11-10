@@ -39,6 +39,8 @@ export interface ActiveMove {
 
 /** Everything a hit needs to know (from a strike, projectile or grab). */
 export interface HitInfo {
+  /** this hit leaves the victim on at least 1 health (all but the last hit of a scripted super) */
+  nonLethal?: boolean;
   attacker: 0 | 1;
   attackerX: number;
   moveId: string;
@@ -106,6 +108,8 @@ export class Fighter {
   matchIntro = false;
   /** lost the round: plays the character's "lose" clip (if it has one) */
   losePose = false;
+  /** held in place by a scripted super: frames left, and where */
+  pin: { frames: number; x: number; y: number } | null = null;
   /** this round's win also won the match: plays the "victory_match" clip if the character has one */
   matchWin = false;
   private loseFrames = 0;
@@ -196,6 +200,7 @@ export class Fighter {
     this.stateFrame = 0;
     this.losePose = false;
     this.matchWin = false;
+    this.pin = null;
     this.loseFrames = 0;
     this.health = this.maxHealth;
     this.move = null;
@@ -750,6 +755,8 @@ export class Fighter {
       if (this.tryClimax(ctx, opp, false) || this.trySuper(ctx, opp, false)) return;
     }
     const d = mv.data;
+    // a scripted super whose opening hit whiffed or was blocked skips straight to its recovery
+    if (d.script && !mv.hitConfirmed && mv.frame === d.script.hits[0].at + 8) mv.frame = d.startup + d.active + 1;
     const f = mv.frame;
     const sMul = d.strengthScaled ? STRENGTH_SPEED[mv.strength] : 1;
 
@@ -998,6 +1005,14 @@ export class Fighter {
     return 'hit';
   }
 
+  /** A follow-up hit of a scripted super on its held victim: always lands. */
+  receiveScriptedHit(ctx: FighterContext, info: HitInfo, attacker: Fighter): HitResult {
+    if (this.state === 'defeat') return 'invuln';
+    this.pin = null;
+    this.applyHit(ctx, info, attacker);
+    return 'hit';
+  }
+
   private applyBlock(ctx: FighterContext, info: HitInfo, attacker: Fighter, posture: 'stand' | 'crouch' | 'air'): void {
     if (this.state !== 'blockstun') this.setState('blockstun');
     else this.stateFrame = 0;
@@ -1049,7 +1064,7 @@ export class Fighter {
     const stun = decayedHitstun(info.hitstun + (counterHit ? 4 : 0), this.comboHits, this.comboFrames);
     this.comboHits++;
     this.comboDamage += dmg;
-    this.health = Math.max(0, this.health - dmg);
+    this.health = Math.max(info.nonLethal ? Math.min(1, this.health) : 0, this.health - dmg);
     this.move = null;
     this.hitFlash = 8;
     this.hitstop = info.hitstop + (counterHit ? 3 : 0);
@@ -1105,8 +1120,39 @@ export class Fighter {
 
   /* ----------------------------------------------------------- physics */
 
+  /** Scripted super: hold this fighter at (x, y) in hit-stun for `frames` (until the next scripted hit). */
+  pinFor(frames: number, x: number, y: number): void {
+    this.pin = { frames, x, y };
+    this.vx = 0;
+    this.vy = 0;
+    if (y > 0) {
+      this.y = Math.max(this.y, 0.02);
+      if (this.state !== 'launched') this.setState('launched');
+      this.airHitstun = Math.max(this.airHitstun, frames);
+      this.hardKnockdown = true;
+    } else {
+      if (this.state !== 'hitstun') this.setState('hitstun');
+      this.hitstun = Math.max(this.hitstun, frames);
+    }
+  }
+
   private physics(ctx: FighterContext): void {
     if (this.state === 'throwing' || this.state === 'thrown') return;
+    if (this.pin) {
+      // held by a scripted super (released when it runs out, or as soon as the hold is broken)
+      this.pin.frames--;
+      const held = this.pin.frames > 0 && (this.state === 'hitstun' || this.state === 'launched');
+      if (held) {
+        // glide to the held spot (a quarter of the way each frame) rather than snapping
+        const tx = Math.max(ctx.stageLeft + this.stats.width, Math.min(ctx.stageRight - this.stats.width, this.pin.x));
+        this.x += (tx - this.x) * 0.25;
+        this.y = Math.max(this.pin.y > 0 ? 0.02 : 0, this.y + (this.pin.y - this.y) * 0.25);
+        this.vx = 0;
+        this.vy = 0;
+        return;
+      }
+      this.pin = null;
+    }
     const air = this.y > 0 || this.vy > 0;
     const segNoGravity = this.state === 'attack' && this.move?.data.movement?.some((s) => s.noGravity && this.move!.frame >= s.from && this.move!.frame <= s.to);
     if (air) {

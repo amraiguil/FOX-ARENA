@@ -155,6 +155,14 @@ export interface MoveData {
   finish?: { knockback: { x: number; y: number }; launch?: boolean };
   /** frames between re-hits for multi-hit moves */
   hitInterval?: number;
+  /**
+   * Cinematic multi-hit super. `hits` lists the move frame of every hit (replacing hits / hitInterval).
+   * The first hit must connect normally; if it whiffs or is blocked the move skips to its recovery.
+   * Once it lands the rest cannot miss: the victim is held `hold` metres in front of the attacker
+   * (at height `y`, or distance `d`, from the hit that gives one) until the last hit, and only the
+   * last hit can KO.
+   */
+  script?: { hold: number; hits: Array<{ at: number; y?: number; d?: number }> };
   launch?: boolean;
   knockdown?: boolean;
   /** juggle cost (how much of the victim's juggle allowance this hit uses) */

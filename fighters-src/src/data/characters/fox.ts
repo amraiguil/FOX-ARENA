@@ -1,11 +1,35 @@
 import type { CharacterDef } from '../../combat/types';
 import { activeBox, box, projectile, special } from '../moves/builders';
 import { buildNormals, buildThrow } from '../moves/normals';
+import { CLIMAX_COST } from '../moves/universal';
 import { COMMON_MISSING } from './common';
 
 const ID = 'fox';
 const H = 1.8;
 const COLOR = '#b6ff3b';
+
+/** Nine-Tail Eclipse: the move frame of each of its 19 hits (the rising fist lifts the victim off the ground). */
+export const ECLIPSE_HITS: Array<{ at: number; y?: number; d?: number }> = [
+  { at: 16 }, // front kick
+  { at: 34 }, // jab
+  { at: 46 }, // hook
+  { at: 60 }, // straight
+  { at: 82 }, // high spinning kick
+  { at: 108 }, // ice arm
+  { at: 118 },
+  { at: 142 }, // fire arm
+  { at: 172, y: 1.15, d: 1.5 }, // rising fire fist
+  { at: 262 }, // after the cut-in: the two giant fists crush
+  { at: 276 },
+  { at: 290 },
+  { at: 302 },
+  { at: 314 },
+  { at: 326, y: 0.35, d: 2.9 }, // knocked back and down, into the path of the beam
+  { at: 356 }, // spirit beam
+  { at: 366 },
+  { at: 376 },
+  { at: 392 }, // final burst
+];
 
 export const FOX: CharacterDef = {
   id: ID,
@@ -152,8 +176,79 @@ export const FOX: CharacterDef = {
       ai: { role: 'finisher', minRange: 0, maxRange: 3.2, weight: 2 },
     }),
   ],
-  animations: {},
+  // Nine-Tail Eclipse: a scripted, cinematic climax. Opening combo (front kick, three punches, high
+  // kick), then FOX's phantom arms take over: an ice arm, a fire arm and a rising fire fist that lifts
+  // the opponent; darkness and a cut-in; the two giant fists crush and pummel; a spirit beam ends it.
+  climax: special(ID, 'nine_tail_eclipse_climax', {
+    name: 'Nine-Tail Eclipse',
+    description: 'CLIMAX (2 bars): a kick-and-punch combo, phantom ice and fire arms, then a spirit beam. If the first kick lands, the rest cannot be escaped.',
+    category: 'super',
+    motion: '236236',
+    button: 'K',
+    startup: 15,
+    active: 380,
+    recovery: 36,
+    meterCost: CLIMAX_COST,
+    damage: 30,
+    chip: 12,
+    hitstun: 40,
+    hitstop: 12,
+    invuln: [{ from: 1, to: 396, kind: 'full' }],
+    movement: [{ from: 4, to: 15, vx: 0.09 }],
+    hitboxes: [activeBox(16, 6, box(0.7, 1.0, 1.25, 1.5))],
+    hits: ECLIPSE_HITS.length,
+    hitInterval: 12,
+    script: { hold: 1.0, hits: ECLIPSE_HITS },
+    knockback: { x: 0, y: 0 },
+    pushback: 0.05,
+    finish: { knockback: { x: 0.2, y: 0.24 }, launch: true },
+    hidden: true,
+    anim: 'baked_eclipse',
+    vfx: 'eclipse',
+    color: COLOR,
+    ai: { role: 'finisher', minRange: 0, maxRange: 1.9, weight: 2 },
+  }),
+  animations: { baked_eclipse: 'sp_flurry' },
+  // clips from FOX's own FBX (Mixamo-rigged Tripo model, 24 fps). hitAt = the frame the fist or foot is fully out.
+  bakedAnims: {
+    // boxing from box_02: jab (f21), hook (f30), straight (f43)
+    lp: { clip: 'box_02', from: 13, to: 27, fps: 24, hitAt: [21], inPlace: true },
+    mp: { clip: 'box_02', from: 23, to: 38, fps: 24, hitAt: [30], inPlace: true },
+    hp: { clip: 'box_02', from: 36, to: 56, fps: 24, hitAt: [43], inPlace: true },
+    // every kick is the front kick (foot highest at f19)
+    lk: { clip: 'front_kick_02', from: 8, to: 30, fps: 24, hitAt: [19], inPlace: true },
+    mk: { clip: 'front_kick_02', from: 6, to: 32, fps: 24, hitAt: [19], inPlace: true },
+    hk: { clip: 'front_kick_02', from: 0, to: 33, fps: 24, hitAt: [19], inPlace: true },
+    hit_body: { clip: 'hit_to_stomach', from: 0, to: 37, fps: 24, speed: 1.8, inPlace: true },
+    // start of every match: kung fu moves
+    intro: { clip: 'kung fu moves', from: 10, to: 110, fps: 24, speed: 1.3, inPlace: true },
+    // knocked out: the defeat fall
+    defeat: { clip: 'defeat_03', from: 48, to: 133, fps: 24, speed: 1.3, inPlace: true },
+    // the round that wins the match: dance_04
+    victory_match: { clip: 'dance_04', from: 20, to: 259, fps: 24, speed: 1.2, inPlace: true },
+    // climax: front kick, jab-hook-straight, high spinning kick, two palm thrusts (ice arm), a third
+    // (fire arm), arms raised (rising fist), guard (cut-in), two rounds of punches (giant fists), then
+    // the straight punch held out for the beam. hitAt counts frames along the joined sequence.
+    baked_eclipse: {
+      parts: [
+        { clip: 'front_kick_02', from: 8, to: 30 },
+        { clip: 'box_02', from: 13, to: 56 },
+        { clip: 'make him do spinning bird kicks', from: 10, to: 34 },
+        { clip: 'kung fu moves', from: 20, to: 46 },
+        { clip: 'kung fu moves', from: 76, to: 93 },
+        { clip: 'box_02', from: 0, to: 13 },
+        { clip: 'box_02', from: 13, to: 56 },
+        { clip: 'box_02', from: 13, to: 56 },
+        { clip: 'box_02', from: 36, to: 47 },
+      ],
+      from: 0,
+      to: 0,
+      fps: 24,
+      hitAt: [11, 31, 40, 53, 76, 99, 101, 113, 133, 159, 168, 181, 203, 212, 225, 246, 247, 248, 249],
+      inPlace: true,
+    },
+  },
   cpu: { preferredRange: 2.6, aggression: 0.55, zoning: 0.45, jumpiness: 0.25 },
   missingAssets: [...COMMON_MISSING],
-  sourceAsset: 'futuristic_fox_3d_model.zip (Tripo FBX, static mesh)',
+  sourceAsset: 'tripo_convert_06882ded (FOX, Mixamo-rigged Tripo FBX with 9 animations)',
 };

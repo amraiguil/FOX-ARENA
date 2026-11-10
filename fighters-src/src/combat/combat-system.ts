@@ -123,11 +123,12 @@ export class CombatSystem implements FighterContext {
 
   private hitInfoFromMove(att: Fighter, d: MoveData, contact: { x: number; y: number }): HitInfo {
     const s = att.move?.strength ?? 0;
-    const total = d.hits ?? 1;
+    const total = d.script ? d.script.hits.length : (d.hits ?? 1);
     const lastHit = (att.move?.hits ?? 0) >= total - 1;
     // multi-hit moves use a short hitstop until the final hit so they keep their rhythm
     const hitstop = total > 1 && !lastHit ? Math.min(d.hitstop, 4) : d.hitstop;
     return {
+      nonLethal: !!d.script && !lastHit,
       attacker: att.index,
       attackerX: att.x,
       moveId: d.id,
@@ -164,9 +165,20 @@ export class CombatSystem implements FighterContext {
       const mv = att.move;
       if (att.state !== 'attack' || !mv || att.hitstop > 0) continue;
       const d = mv.data;
-      if (mv.hits >= (d.hits ?? 1)) continue;
-      // re-hit spacing is measured in the attacker's own move frames (hitstop doesn't count)
-      if (mv.hits > 0 && mv.frame - mv.lastHitFrame < (d.hitInterval ?? 9999)) continue;
+      if (d.script) {
+        // scripted super: each hit has its own frame; after the first lands the rest cannot miss
+        const sc = d.script;
+        if (mv.hits >= sc.hits.length || mv.frame < sc.hits[mv.hits].at) continue;
+        if (mv.hits > 0) {
+          if (!mv.hitConfirmed || def.state === 'defeat') continue;
+          pending.push({ att, def, info: this.hitInfoFromMove(att, d, { x: def.x - att.facing * 0.1, y: def.y + def.def.stats.height * 0.6 }) });
+          continue;
+        }
+      } else {
+        if (mv.hits >= (d.hits ?? 1)) continue;
+        // re-hit spacing is measured in the attacker's own move frames (hitstop doesn't count)
+        if (mv.hits > 0 && mv.frame - mv.lastHitFrame < (d.hitInterval ?? 9999)) continue;
+      }
       const hit = att.activeHitboxes(this.rectsA);
       if (hit.length === 0) continue;
       const hurt = def.hurtboxes(this.rectsB);
@@ -182,7 +194,9 @@ export class CombatSystem implements FighterContext {
     }
     for (const p of pending) {
       const mv = p.att.move;
-      const res = p.def.receiveHit(this, p.info, p.att);
+      const scripted = !!mv?.data.script && mv.hits > 0;
+      // a held victim cannot block, dodge or out-prioritise the rest of a scripted super
+      const res = scripted ? p.def.receiveScriptedHit(this, p.info, p.att) : p.def.receiveHit(this, p.info, p.att);
       if (!mv) continue;
       if (res === 'hit' || res === 'block' || res === 'armor' || res === 'countered') {
         mv.connected = true;
@@ -191,6 +205,21 @@ export class CombatSystem implements FighterContext {
         if (res === 'hit') mv.hitConfirmed = true;
         if (res === 'block') mv.blocked = true;
         if (res === 'countered') mv.hits = 999;
+        const sc = mv.data.script;
+        if (sc && res === 'hit' && mv.hits < sc.hits.length && p.def.state !== 'defeat') {
+          // hold the victim in front of the attacker until the next scripted hit
+          let y = 0;
+          let d = sc.hold;
+          for (let i = 0; i < mv.hits; i++) {
+            if (sc.hits[i].y !== undefined) y = sc.hits[i].y!;
+            if (sc.hits[i].d !== undefined) d = sc.hits[i].d!;
+          }
+          const lo = this.stageLeft + p.def.def.stats.width;
+          const hi = this.stageRight - p.def.def.stats.width;
+          const x = Math.max(lo, Math.min(hi, p.att.x + p.att.facing * d));
+          p.def.pinFor(sc.hits[mv.hits].at - mv.frame + p.att.hitstop + 12, x, y);
+          continue;
+        }
         // multi-hit rush moves drag the victim along
         if (res === 'hit' && (mv.data.hits ?? 1) > 1 && mv.hits < (mv.data.hits ?? 1)) {
           p.def.vx = p.att.vx * 0.9 + 0.01 * p.att.facing;

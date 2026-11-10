@@ -1,4 +1,4 @@
-futuristic_fox futuristic_fox fox
+# (old static FOX: futuristic_fox futuristic_fox fox, replaced)
 nyx_v2 nyx_v2 nyx
 # orin: rigged + animated Mixamo source with 11 clips, imported with blender/scripts/import_mixamo.py <fbx> <glb> "" 0.8 all defeat_02 (raw_assets/orin_v5)
 bastion_v2 bastion_v2 bastion
@@ -10,3 +10,4 @@ winged_owl winged_owl owl
 # nova: Mixamo-rigged FBX with 7 clips, imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all (raw_assets/nova)
 # mira: Mixamo-rigged Tripo FBX with 8 clips (tripo_convert_e43352b6...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all (raw_assets/mira_v2)
 # null: Mixamo-rigged Tripo FBX with 11 clips (tripo_convert_3b63962e...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all - detach_arms (raw_assets/null_v3)
+# fox: Mixamo-rigged Tripo FBX with 9 clips (tripo_convert_06882ded...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all - fill_unweighted (raw_assets/fox_v3)

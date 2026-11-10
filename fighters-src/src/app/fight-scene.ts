@@ -50,6 +50,7 @@ export class FightScene {
   paused = false;
   /** testing aid: when not null, the simulation only advances by this many more frames */
   stepBudget: number | null = null;
+  private heldSteps = 0;
   /** stats for the results screen */
   stats = { maxCombo: [0, 0] as [number, number], damage: [0, 0] as [number, number], supers: [0, 0] as [number, number], specials: [0, 0] as [number, number] };
   /** UI hooks */
@@ -80,6 +81,7 @@ export class FightScene {
     fs.scene.fog = new THREE.Fog(setup.arena.fog.color, setup.arena.fog.near, setup.arena.fog.far);
     fs.views = [new FighterView(setup.p1, m1), new FighterView(setup.p2, m2)];
     fs.effects.anime.setViews(fs.views);
+    fs.effects.eclipse.onCue = (kind, amount) => (kind === 'shake' ? fs.cam.shake(amount, 22) : fs.cam.punch(amount));
     for (const v of fs.views) fs.scene.add(v.root);
     fs.scene.add(fs.effects.group);
     fs.match = new MatchManager(setup.p1, setup.p2, {
@@ -126,7 +128,10 @@ export class FightScene {
     const [a, b] = this.match.world.fighters;
     const w = this.match.world;
     const focus = w.freeze > 0 && w.freezeOwner !== null ? { x: w.fighters[w.freezeOwner].x, y: w.fighters[w.freezeOwner].y } : null;
-    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stageHalfWidth: this.setup.arena.stageHalfWidth, superFocus: focus };
+    // FOX's climax pulls the camera back while the giant hands are out
+    const wide = this.effects.eclipse.wide * 1.7;
+    const s = a.x <= b.x ? 1 : -1;
+    return { x1: a.x - s * wide, y1: a.y, x2: b.x + s * wide, y2: b.y, stageHalfWidth: this.setup.arena.stageHalfWidth, superFocus: focus };
   }
 
   /** One fixed simulation step (60 Hz). */
@@ -135,6 +140,7 @@ export class FightScene {
     if (this.stepBudget !== null) {
       if (this.stepBudget <= 0) return;
       this.stepBudget--;
+      this.heldSteps++;
     }
     const inp = this.svc.input;
     let i0 = this.sources[0] ? this.sources[0].next() : inp.read(0);
@@ -192,7 +198,9 @@ export class FightScene {
     // (a testing hold with no frames left freezes the visuals too, so screenshots catch short effects)
     const animDt = this.paused ? 0 : dt * this.match.slowmo;
     // a testing hold freezes effects (so screenshots catch them) but lets pose blends settle
-    const fxDt = this.stepBudget === 0 ? 0 : animDt;
+    // under a testing hold, effects age by exactly the frames that were stepped
+    const fxDt = this.stepBudget !== null ? this.heldSteps / 60 : animDt;
+    this.heldSteps = 0;
     this.syncViews(animDt);
     this.effects.syncProjectiles(w.projectiles, fxDt);
     this.effects.update(fxDt, w.fighters);
