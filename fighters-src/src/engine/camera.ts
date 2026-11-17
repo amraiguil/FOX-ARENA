@@ -7,7 +7,7 @@ export interface CameraTargets {
   y2: number;
   stageHalfWidth: number;
   /** fighter index currently performing a super freeze, or null */
-  superFocus: { x: number; y: number } | null;
+  superFocus: { x: number; y: number; dist?: number } | null;
 }
 
 /**
@@ -69,7 +69,7 @@ export class FightCamera {
     let lookY = 1.42 + highest * 0.5;
     if (t.superFocus) {
       cx = t.superFocus.x;
-      dist = 3.6;
+      dist = t.superFocus.dist ?? 3.6;
       cy = t.superFocus.y + 1.2;
       lookY = t.superFocus.y + 1.0;
     }

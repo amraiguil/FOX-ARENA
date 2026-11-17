@@ -11,3 +11,4 @@ winged_owl winged_owl owl
 # mira: Mixamo-rigged Tripo FBX with 8 clips (tripo_convert_e43352b6...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all (raw_assets/mira_v2)
 # null: Mixamo-rigged Tripo FBX with 11 clips (tripo_convert_3b63962e...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all - detach_arms (raw_assets/null_v3)
 # fox: Mixamo-rigged Tripo FBX with 9 clips (tripo_convert_06882ded...zip), imported with blender/scripts/import_mixamo.py <fbx> <glb> <png> 0.82 all - fill_unweighted (raw_assets/fox_v3)
+# jetski: Tripo FBX (tripo_convert_65204b94...zip, 1.97M triangles, 4K maps) optimised on a copy with blender/scripts/prepare_prop.py <fbx> <glb> 26000 1024 (raw_assets/jetski)

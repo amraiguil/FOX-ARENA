@@ -13,10 +13,14 @@ export class AudioSystem {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
-  private musicNodes: AudioNode[] = [];
   volume = 0.7;
   musicVolume = 0.35;
-  private musicTimer = 0;
+  private music: { set(gain: number, rate?: number): void; stop(): void } | null = null;
+  private wantMusic = false;
+  private musicTrack = 0;
+  private ducked = false;
+  private duckTimer = 0;
+  private lastLine = -99;
   private samples = new Map<string, AudioBuffer>();
   private loading = false;
   private fighters: [string, string] = ['', ''];
@@ -57,13 +61,15 @@ export class AudioSystem {
         if (!res.ok) return;
         this.samples.set(name, await ctx.decodeAudioData(await res.arrayBuffer()));
         if (name === 'ambience_castle' && this.wantAmbience) this.startAmbience();
+        if (MUSIC_TRACKS.includes(name) && this.wantMusic && !this.music) this.startMusic();
       } catch {
         /* keep the synthesized fallback */
       }
     };
     // small batches keep the first fight responsive while the rest stream in
     // announcer lines first so the first round's "Round 1... Ready... GO!" is never missed
-    const order = [...SFX_FILES.filter((n) => n.startsWith('ann_')), ...SFX_FILES.filter((n) => !n.startsWith('ann_'))];
+    const first = (n: string) => n.startsWith('ann_') || MUSIC_TRACKS.includes(n);
+    const order = [...SFX_FILES.filter(first), ...SFX_FILES.filter((n) => !first(n))];
     for (let i = 0; i < order.length; i += 8) await Promise.all(order.slice(i, i + 8).map(load));
   }
 
@@ -109,9 +115,57 @@ export class AudioSystem {
   }
 
   /** Play a recorded effect if it is loaded. Returns false when it is not, so callers can fall back. */
+  /** Play a recorded effect by its file name; false when it has not loaded (so the caller can fall back). */
+  playSample(name: string, gain = 1, rate = 1): boolean {
+    return this.sample(name, gain, rate);
+  }
+
+  /**
+   * A looping recorded sound whose volume and pitch the caller keeps adjusting (engines, ambience).
+   * Returns null until the sound has loaded; stop() fades it out.
+   */
+  startLoop(name: string, gain = 0, rate = 1): { set(gain: number, rate?: number): void; stop(): void } | null {
+    const buf = this.samples.get(name);
+    if (!buf || !this.ctx || !this.master) return null;
+    this.played.push(`loop:${name}`);
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    // skip the few milliseconds of encoder padding at each end of an mp3
+    src.loopStart = Math.min(0.03, buf.duration / 4);
+    src.loopEnd = Math.max(src.loopStart + 0.1, buf.duration - 0.03);
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.master);
+    src.start(0, src.loopStart);
+    let stopped = false;
+    return {
+      set(v: number, r?: number) {
+        if (stopped) return;
+        const t = ctx.currentTime;
+        g.gain.setTargetAtTime(v, t, 0.05);
+        if (r !== undefined) src.playbackRate.setTargetAtTime(r, t, 0.06);
+      },
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        const t = ctx.currentTime;
+        g.gain.setTargetAtTime(0, t, 0.08);
+        src.stop(t + 0.5);
+      },
+    };
+  }
+
+  /** the last recorded sounds started (for tests and debugging) */
+  readonly played: string[] = [];
+
   private sample(name: string, gain = 1, rate = 1): boolean {
     const buf = this.samples.get(name);
     if (!buf || !this.ctx || !this.master) return false;
+    this.played.push(name);
+    if (this.played.length > 60) this.played.shift();
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = rate;
@@ -279,6 +333,8 @@ export class AudioSystem {
       case 'move-start': {
         if (ev.ex) this.sample('super_flash', 0.45, 1.5);
         const special = ev.sfx === 'special' || ev.sfx === 'super';
+        // supers and climaxes have their own recording, played by the 'super' event
+        if (ev.sfx === 'super' && this.samples.has(`super_${this.fighters[by]}`)) break;
         if (special && ev.moveId && this.sample(specialSample(ev.moveId), 1)) {
           this.voice(by, 'attack');
           break;
@@ -290,6 +346,7 @@ export class AudioSystem {
       case 'hit':
         if (!this.sample((ev.damage ?? 0) >= 90 || ev.heavy ? 'hit_heavy' : (ev.damage ?? 0) >= 50 ? 'hit_medium' : 'hit_light')) this.play(ev.heavy ? 'hit_heavy' : 'hit_light');
         if (ev.heavy && ev.target !== undefined) this.voice(ev.target, 'hurt');
+        if ((ev.combo ?? 0) >= 4 || ev.counterHit) this.line(by, 'taunt');
         break;
       case 'block':
       case 'armor':
@@ -302,11 +359,17 @@ export class AudioSystem {
       case 'clash':
         this.play('clash');
         break;
-      case 'super':
+      case 'super': {
+        const id = this.fighters[by];
+        const own = ev.climax ? `climax_${id}` : `super_${id}`;
         this.play('super');
+        if (this.sample(own, 0.95)) this.duck(ev.climax ? 5 : 3);
+        // the fighter calls the move by name
+        this.line(by, ev.climax ? 'climax' : 'super');
         // climax supers get a second, lower sting under the normal one
         if (ev.climax && !this.sample('super_flash', 1, 0.7)) this.play('super');
         break;
+      }
       case 'max-mode':
         if (!this.sample('super_flash', 0.9, 1.2)) this.play('super');
         this.voice(by, 'attack', 0.8);
@@ -345,72 +408,76 @@ export class AudioSystem {
     }
   }
 
-  /** Simple generative drum + drone loop (placeholder music). */
+  /**
+   * Fight music: two looping ElevenLabs battle tracks, alternated from one fight to the next. If the
+   * track has not loaded yet it starts as soon as it does. A music volume of 0 keeps the fight silent.
+   */
   startMusic(): void {
-    if (!this.ctx || !this.master || this.musicTimer) return;
-    const ctx = this.ctx;
-    const out = ctx.createGain();
-    out.gain.value = this.musicVolume * 0.5;
-    out.connect(this.master);
-    this.musicNodes.push(out);
-    const drone = ctx.createOscillator();
-    drone.type = 'sawtooth';
-    drone.frequency.value = 55;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 220;
-    const dg = ctx.createGain();
-    dg.gain.value = 0.12;
-    drone.connect(lp).connect(dg).connect(out);
-    drone.start();
-    this.musicNodes.push(drone, lp, dg);
-    let step = 0;
-    const bass = [55, 55, 65.4, 49];
-    this.musicTimer = window.setInterval(() => {
-      if (!this.ctx) return;
-      const t = this.ctx.currentTime;
-      if (step % 4 === 0) {
-        const o = ctx.createOscillator();
-        o.frequency.setValueAtTime(120, t);
-        o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.5, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-        o.connect(g).connect(out);
-        o.start(t);
-        o.stop(t + 0.25);
-      }
-      if (step % 8 === 4 && this.noiseBuf) {
-        const s = ctx.createBufferSource();
-        s.buffer = this.noiseBuf;
-        const f = ctx.createBiquadFilter();
-        f.type = 'highpass';
-        f.frequency.value = 1800;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.25, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-        s.connect(f).connect(g).connect(out);
-        s.start(t, 0, 0.15);
-      }
-      drone.frequency.setValueAtTime(bass[Math.floor(step / 16) % bass.length], t);
-      step++;
-    }, 125);
+    this.wantMusic = true;
+    if (this.music || !this.ctx || this.musicVolume <= 0) return;
+    const name = MUSIC_TRACKS[this.musicTrack % MUSIC_TRACKS.length];
+    const loop = this.startLoop(name, 0);
+    if (!loop) return;
+    this.musicTrack++;
+    this.music = loop;
+    loop.set(this.musicLevel());
   }
 
   stopMusic(): void {
-    if (this.musicTimer) clearInterval(this.musicTimer);
-    this.musicTimer = 0;
-    for (const n of this.musicNodes) {
-      try {
-        (n as OscillatorNode).stop?.();
-      } catch {
-        /* already stopped */
-      }
-      n.disconnect();
+    this.wantMusic = false;
+    this.music?.stop();
+    this.music = null;
+    window.clearTimeout(this.duckTimer);
+  }
+
+  /** Music volume changed in the settings: follow it live. */
+  setMusicVolume(v: number): void {
+    this.musicVolume = v;
+    if (v <= 0) {
+      this.music?.stop();
+      this.music = null;
+      return;
     }
-    this.musicNodes = [];
+    if (this.music) this.music.set(this.musicLevel());
+    else if (this.wantMusic) this.startMusic();
+  }
+
+  private musicLevel(): number {
+    return this.musicVolume * 0.6 * (this.ducked ? 0.35 : 1);
+  }
+
+  /** Dip the music under a super / climax so its sound and the fighter's shout come through. */
+  private duck(seconds: number): void {
+    if (!this.music) return;
+    this.ducked = true;
+    this.music.set(this.musicLevel());
+    window.clearTimeout(this.duckTimer);
+    this.duckTimer = window.setTimeout(() => {
+      this.ducked = false;
+      this.music?.set(this.musicLevel());
+    }, seconds * 1000);
+  }
+
+  /**
+   * A spoken line from a fighter (ElevenLabs voices): 'intro' at the start of a match, 'taunt' now and
+   * then mid-fight, 'super' / 'climax' when they fire one, 'win' when they take a round. Taunts are rate
+   * limited so the fighters talk from time to time rather than constantly.
+   */
+  line(i: 0 | 1, kind: 'intro' | 'taunt' | 'super' | 'climax' | 'win', gain = 1): boolean {
+    const id = this.fighters[i];
+    if (!id || !this.ctx) return false;
+    const now = this.ctx.currentTime;
+    if (kind === 'taunt' && (now - this.lastLine < 9 || Math.random() > 0.45)) return false;
+    if (!this.sample(`line_${id}_${kind}`, gain)) return false;
+    this.lastLine = now;
+    // no grunt on top of the words
+    this.lastVoice[i] = now + 1.2;
+    return true;
   }
 }
+
+/** The fight music loops (ElevenLabs sound-effects model, seamless 30 s loops). */
+const MUSIC_TRACKS = ['music_fight_a', 'music_fight_b'];
 
 /** Synth cue name -> recorded effect name. */
 const SAMPLE_FOR: Record<string, string> = {
@@ -439,6 +506,17 @@ const SAMPLE_FOR: Record<string, string> = {
 export function specialSample(moveId: string): string {
   const [char, raw] = moveId.split('.');
   const move = raw?.replace(/_climax$/, '');
-  const alias: Record<string, string> = { 'nyx.air_feather': 'shadow_feather' };
+  const alias: Record<string, string> = {
+    'nyx.air_feather': 'shadow_feather',
+    // the signature supers and climaxes reuse each fighter's earlier super recording
+    'bastion.abyssal_geyser': 'tidal_bulwark',
+    'bastion.leviathan_maelstrom_climax': 'tidal_bulwark',
+    'pip.prism_piercer': 'arrow_storm',
+    'pip.prism_bloom_climax': 'arrow_storm',
+    'nyx.raven_requiem': 'murder_of_crows',
+    'nyx.night_without_dawn_climax': 'murder_of_crows',
+    'mira.adrenaline_rush': 'emergency_surgery',
+    'mira.code_blue_climax': 'emergency_surgery',
+  };
   return `sp_${char}_${alias[moveId] ?? move}`;
 }

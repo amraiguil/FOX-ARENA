@@ -1,14 +1,15 @@
 import type { Difficulty } from '../ai/cpu-controller';
-import { defaultSettings, type Settings } from '../app/settings';
+import { defaultSettings, JET_ACTIONS, type Settings } from '../app/settings';
 import { ACTIONS, ACTION_LABEL, keyLabel, type InputManager } from '../engine/input';
 import { h, type MenuAction, type Screen } from './dom';
 
-type Tab = 'gameplay' | 'audio' | 'video' | 'controls';
+type Tab = 'gameplay' | 'audio' | 'video' | 'controls' | 'jetski';
 const TABS: Array<[Tab, string]> = [
   ['gameplay', 'Gameplay'],
   ['audio', 'Audio'],
   ['video', 'Video'],
-  ['controls', 'Controls'],
+  ['controls', 'Fight keys'],
+  ['jetski', 'Jetski keys'],
 ];
 
 export function settingsScreen(s: Settings, input: InputManager, onChange: (s: Settings) => void, onClose: () => void): Screen {
@@ -101,6 +102,49 @@ export function settingsScreen(s: Settings, input: InputManager, onChange: (s: S
     );
   };
 
+  // FOX Jetski Racing: two keys per action (a main key and an alternative)
+  const jetTable = h('div.keys.jet-keys');
+  const renderJetKeys = () => {
+    jetTable.replaceChildren(
+      h('div.keys-head', {}, h('span', {}, 'Action'), h('span', {}, 'Key'), h('span', {}, 'Alternative')),
+      ...JET_ACTIONS.map(([a, label], row) =>
+        h(
+          'div.keys-row',
+          {},
+          h('span', {}, label),
+          ...([0, 1] as const).map((slot) =>
+            h(
+              'button.key-btn',
+              {
+                'data-nav': true,
+                id: `jetkey-${a}-${slot}`,
+                'aria-label': `${label}, ${slot ? 'alternative key' : 'key'}: ${s.jetKeys[a][slot] ? keyLabel(s.jetKeys[a][slot]) : 'unbound'}`,
+                onclick: async (e: Event) => {
+                  const b = e.currentTarget as HTMLButtonElement;
+                  b.textContent = 'Press a key';
+                  b.classList.add('listening');
+                  const code = await input.captureNextKey();
+                  if (code !== 'Escape') {
+                    // a key drives one action only
+                    for (const [other] of JET_ACTIONS) s.jetKeys[other] = s.jetKeys[other].map((c) => (c === code ? '' : c));
+                    const next = [s.jetKeys[a][0] ?? '', s.jetKeys[a][1] ?? ''];
+                    next[slot] = code;
+                    s.jetKeys[a] = next;
+                    onChange(s);
+                  }
+                  input.clearMenuQueue();
+                  renderJetKeys();
+                  (jetTable.querySelectorAll('.keys-row')[row].children[1 + slot] as HTMLElement).focus();
+                },
+              },
+              s.jetKeys[a][slot] ? h('kbd', {}, keyLabel(s.jetKeys[a][slot])) : h('span', {}, 'Unbound'),
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+
   const body = h('div.settings-body', { role: 'tabpanel' });
   const tabsEl = h('div.settings-tabs', { role: 'tablist' });
   const render = () => {
@@ -124,7 +168,26 @@ export function settingsScreen(s: Settings, input: InputManager, onChange: (s: S
           h('button.seg', { 'data-nav': true, onclick: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => undefined) }, 'Toggle fullscreen'),
         ),
       );
-    else {
+    else if (tab === 'jetski') {
+      renderJetKeys();
+      body.replaceChildren(
+        h('p.small', {}, 'Controls for FOX Jetski Racing. Select a key, then press the new one. Escape cancels.'),
+        jetTable,
+        h(
+          'button.seg',
+          {
+            'data-nav': true,
+            id: 'jetkeys-reset',
+            onclick: () => {
+              s.jetKeys = defaultSettings().jetKeys;
+              onChange(s);
+              renderJetKeys();
+            },
+          },
+          'Restore default jetski keys',
+        ),
+      );
+    } else {
       renderKeys();
       body.replaceChildren(
         h('p.small', {}, 'Select a key, then press the new one. Gamepads use X, Y and RB for punches, A, B and RT for kicks.'),

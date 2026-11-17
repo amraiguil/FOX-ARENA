@@ -82,6 +82,7 @@ export class FightScene {
     fs.views = [new FighterView(setup.p1, m1), new FighterView(setup.p2, m2)];
     fs.effects.anime.setViews(fs.views);
     fs.effects.eclipse.onCue = (kind, amount) => (kind === 'shake' ? fs.cam.shake(amount, 22) : fs.cam.punch(amount));
+    fs.effects.signature.onCue = fs.effects.eclipse.onCue;
     for (const v of fs.views) fs.scene.add(v.root);
     fs.scene.add(fs.effects.group);
     fs.match = new MatchManager(setup.p1, setup.p2, {
@@ -127,9 +128,10 @@ export class FightScene {
   private cameraTargets() {
     const [a, b] = this.match.world.fighters;
     const w = this.match.world;
-    const focus = w.freeze > 0 && w.freezeOwner !== null ? { x: w.fighters[w.freezeOwner].x, y: w.fighters[w.freezeOwner].y } : null;
+    const sig = this.effects.signature.camFocus;
+    const focus = w.freeze > 0 && w.freezeOwner !== null ? { x: w.fighters[w.freezeOwner].x, y: w.fighters[w.freezeOwner].y } : sig;
     // FOX's climax pulls the camera back while the giant hands are out
-    const wide = this.effects.eclipse.wide * 1.7;
+    const wide = Math.max(this.effects.eclipse.wide, this.effects.signature.wide) * 1.7;
     const s = a.x <= b.x ? 1 : -1;
     return { x1: a.x - s * wide, y1: a.y, x2: b.x + s * wide, y2: b.y, stageHalfWidth: this.setup.arena.stageHalfWidth, superFocus: focus };
   }
@@ -204,6 +206,9 @@ export class FightScene {
     this.syncViews(animDt);
     this.effects.syncProjectiles(w.projectiles, fxDt);
     this.effects.update(fxDt, w.fighters);
+    // a climax can restyle the fighters (hide, silhouette, X-ray, shift) for the frame
+    this.views[0].applyLook(this.effects.signature.looks[0]);
+    this.views[1].applyLook(this.effects.signature.looks[1]);
     this.effects.drawHitboxes(w.fighters, w.projectiles);
     this.arena.update(this.time);
     this.cam.update(this.cameraTargets(), dt);

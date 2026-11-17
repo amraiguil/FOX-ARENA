@@ -1,11 +1,25 @@
 import type { CharacterDef } from '../../combat/types';
 import { activeBox, box, projectile, special } from '../moves/builders';
 import { buildNormals, buildThrow } from '../moves/normals';
+import { CLIMAX_COST } from '../moves/universal';
 import { COMMON_MISSING } from './common';
 
 const ID = 'nyx';
 const H = 1.85;
 const COLOR = '#9b5cff';
+
+/** Night Without Dawn: the frames Nyx blinks to a new spot and cuts (each cut hangs in the air, unopened). */
+export const NIGHT_BLINKS = [32, 44, 56, 68, 80, 92];
+/** the frame every hanging cut opens at once */
+export const NIGHT_OPEN = 134;
+
+/** Night Without Dawn: the move frame of each hit (y / d: where the victim is held from that hit on). */
+export const NIGHT_HITS: Array<{ at: number; y?: number; d?: number }> = [
+  { at: 13 }, // talon dash
+  ...NIGHT_BLINKS.map((at) => ({ at })), // six blinking cuts in the ink world
+  { at: NIGHT_OPEN, y: 0.6 }, // every cut opens at once
+  { at: NIGHT_OPEN + 8 },
+];
 
 export const NYX: CharacterDef = {
   id: ID,
@@ -176,25 +190,66 @@ export const NYX: CharacterDef = {
     }),
   ],
   supers: [
-    special(ID, 'murder_of_crows', {
-      name: 'Murder of Crows',
-      description: 'SUPER (1 bar): releases a barrage of five shadow crows across the screen.',
+    // Raven Requiem: Nyx melts into a burst of feathers, reappears behind the opponent and cuts
+    // them six times with shadow talons
+    special(ID, 'raven_requiem', {
+      name: 'Raven Requiem',
+      description: 'SUPER (1 bar): vanishes in a burst of black feathers, reappears behind the opponent and slashes six times.',
       category: 'super',
       motion: '236236',
       button: 'K',
-      startup: 8,
-      active: 22,
+      startup: 10,
+      active: 32,
       recovery: 24,
-      invuln: [{ from: 1, to: 12, kind: 'full' }],
-      projectiles: [9, 13, 17, 21, 25].map((f, i) =>
-        projectile({ spawnFrame: f, offset: { x: 0.7, y: [0.8, 1.3, 1.7, 1.0, 1.45][i] }, vx: 0.15 + i * 0.006, w: 0.7, h: 0.5, damage: 54, chip: 10, visual: 'crow', color: COLOR, durability: 2, hitstun: 24, lifetime: 110 }),
-      ),
-      anim: 'sp_barrage',
+      damage: 34,
+      chip: 7,
+      hitstun: 22,
+      invuln: [{ from: 1, to: 16, kind: 'full' }],
+      teleport: { frame: 8, dx: 0, behindOpponent: true },
+      hitboxes: [activeBox(10, 32, box(0.55, 1.0, 1.15, 1.4))],
+      hits: 6,
+      hitInterval: 5,
+      knockdown: true,
+      knockback: { x: 0.02, y: 0.04 },
+      finish: { knockback: { x: 0.1, y: 0.2 }, launch: true },
+      anim: 'sp_requiem',
       vfx: 'aura',
-      color: COLOR,
-      ai: { role: 'finisher', minRange: 0, maxRange: 7, weight: 2 },
+      color: '#b26bff',
+      ai: { role: 'finisher', minRange: 0, maxRange: 4, weight: 2 },
     }),
   ],
+  // Night Without Dawn: a scripted climax. A talon dash; if it lands, the world turns to ink (black
+  // silhouettes on red). Nyx blinks around the opponent six times, each cut left hanging in the air;
+  // she turns her back, a beat of silence, and every cut opens at once as the colour comes back.
+  climax: special(ID, 'night_without_dawn_climax', {
+    name: 'Night Without Dawn',
+    description: 'CLIMAX (2 bars): a talon dash, then the world turns to ink and Nyx leaves six cuts hanging in the air; she turns her back and they all open at once. If the dash lands, the rest cannot be escaped.',
+    category: 'super',
+    motion: '236236',
+    button: 'K',
+    startup: 12,
+    active: 134,
+    recovery: 34,
+    meterCost: CLIMAX_COST,
+    damage: 46,
+    chip: 10,
+    hitstun: 40,
+    hitstop: 9,
+    invuln: [{ from: 1, to: 180, kind: 'full' }],
+    movement: [{ from: 3, to: 13, vx: 0.2 }],
+    hitboxes: [activeBox(12, 6, box(0.6, 1.0, 1.3, 1.4))],
+    hits: NIGHT_HITS.length,
+    hitInterval: 10,
+    script: { hold: 1.3, hits: NIGHT_HITS },
+    knockback: { x: 0, y: 0 },
+    pushback: 0.05,
+    finish: { knockback: { x: 0.16, y: 0.22 }, launch: true },
+    hidden: true,
+    anim: 'sp_night',
+    vfx: 'sig',
+    color: '#c43a5a',
+    ai: { role: 'finisher', minRange: 0, maxRange: 3, weight: 2 },
+  }),
   animations: {},
   cpu: { preferredRange: 2.0, aggression: 0.7, zoning: 0.3, jumpiness: 0.45 },
   missingAssets: [...COMMON_MISSING],

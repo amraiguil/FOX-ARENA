@@ -1,11 +1,29 @@
 import type { CharacterDef } from '../../combat/types';
 import { activeBox, box, projectile, special } from '../moves/builders';
 import { buildNormals, buildThrow } from '../moves/normals';
+import { CLIMAX_COST } from '../moves/universal';
 import { COMMON_MISSING } from './common';
 
 const ID = 'pip';
 const H = 1.6;
 const COLOR = '#6dff9e';
+
+/** Prism Piercer: the move frame the big lance is loosed. */
+export const PRISM_LANCE_FRAME = 40;
+
+/** Prism Bloom: the frames the ten unseen arrows strike. */
+export const BLOOM_ARROWS = [36, 44, 52, 60, 68, 76, 84, 92, 100, 108];
+
+/** Prism Bloom: the move frame of each hit (y / d: where the victim is held from that hit on). */
+export const BLOOM_HITS: Array<{ at: number; y?: number; d?: number }> = [
+  { at: 11 }, // tail lash
+  ...BLOOM_ARROWS.map((at) => ({ at })), // unseen arrows from every side, each one stays stuck
+  { at: 140 }, // PIP reappears: the last arrow
+  { at: 152 }, // the stuck arrows bloom, a few at a time
+  { at: 160 },
+  { at: 168 },
+  { at: 180 }, // the last, biggest bloom
+];
 
 export const PIP: CharacterDef = {
   id: ID,
@@ -122,25 +140,61 @@ export const PIP: CharacterDef = {
     }),
   ],
   supers: [
-    special(ID, 'arrow_storm', {
-      name: 'Arrow Storm',
-      description: 'SUPER (1 bar): looses a volley into the sky that rains six arrows on the opponent.',
+    // Prism Piercer: three quick prism arrows, then a fully drawn lance of light that pierces
+    special(ID, 'prism_piercer', {
+      name: 'Prism Piercer',
+      description: 'SUPER (1 bar): three rapid prism arrows, then a fully drawn lance of rainbow light that hits three times.',
       category: 'super',
       motion: '236236',
       button: 'P',
-      startup: 10,
-      active: 30,
+      startup: 12,
+      active: 34,
       recovery: 26,
-      invuln: [{ from: 1, to: 12, kind: 'full' }],
-      projectiles: [18, 21, 24, 27, 30, 33].map((f, i) =>
-        projectile({ spawnFrame: f, spawnAtOpponent: true, offset: { x: [-0.9, -0.3, 0.3, 0.9, 0, 0.5][i], y: 5.2 }, vx: 0, vy: -0.2, w: 0.4, h: 0.8, damage: 50, chip: 9, hitstun: 24, visual: 'arrow_down', color: COLOR, lifetime: 60, durability: 3 }),
-      ),
-      anim: 'sp_rain',
+      invuln: [{ from: 1, to: 14, kind: 'full' }],
+      projectiles: [
+        ...[13, 19, 25].map((f, i) =>
+          projectile({ spawnFrame: f, offset: { x: 0.7, y: [1.25, 1.05, 1.4][i] }, vx: 0.34, w: 0.6, h: 0.3, damage: 30, chip: 6, hitstun: 22, visual: 'sig_prism', color: ['#ff5f8f', '#ffd84a', '#5fd8ff'][i], lifetime: 50, durability: 2 }),
+        ),
+        projectile({ spawnFrame: PRISM_LANCE_FRAME, offset: { x: 0.8, y: 1.2 }, vx: 0.42, w: 1.1, h: 0.6, hits: 3, hitInterval: 4, damage: 44, chip: 10, hitstun: 26, knockback: { x: 0.12, y: 0.14 }, visual: 'sig_lance', color: '#ffffff', lifetime: 40, durability: 8 }),
+      ],
+      anim: 'sp_prism',
       vfx: 'aura',
-      color: COLOR,
+      color: '#a8ff6a',
       ai: { role: 'finisher', minRange: 0, maxRange: 8, weight: 2 },
     }),
   ],
+  // Prism Bloom: a scripted climax. A tail lash; if it lands, PIP vanishes (chameleon) and arrows come
+  // from every side, each one staying stuck in the opponent. She reappears, looses one last arrow, and
+  // every stuck arrow bursts into a rainbow bloom.
+  climax: special(ID, 'prism_bloom_climax', {
+    name: 'Prism Bloom',
+    description: 'CLIMAX (2 bars): a tail lash, then PIP vanishes and ten arrows strike from every side and stay stuck; one last arrow makes them all burst into rainbow blooms. If the lash lands, the rest cannot be escaped.',
+    category: 'super',
+    motion: '236236',
+    button: 'K',
+    startup: 10,
+    active: 174,
+    recovery: 30,
+    meterCost: CLIMAX_COST,
+    damage: 30,
+    chip: 10,
+    hitstun: 40,
+    hitstop: 9,
+    invuln: [{ from: 1, to: 216, kind: 'full' }],
+    movement: [{ from: 2, to: 9, vx: 0.08 }],
+    hitboxes: [activeBox(10, 6, box(0.75, 0.9, 1.4, 1.1))],
+    hits: BLOOM_HITS.length,
+    hitInterval: 8,
+    script: { hold: 2.0, hits: BLOOM_HITS },
+    knockback: { x: 0, y: 0 },
+    pushback: 0.05,
+    finish: { knockback: { x: 0.14, y: 0.26 }, launch: true },
+    hidden: true,
+    anim: 'sp_bloom',
+    vfx: 'sig',
+    color: '#8dff6a',
+    ai: { role: 'finisher', minRange: 0, maxRange: 2.2, weight: 2 },
+  }),
   animations: {},
   cpu: { preferredRange: 4.5, aggression: 0.35, zoning: 0.8, jumpiness: 0.25 },
   missingAssets: [...COMMON_MISSING, 'No bow model in the supplied mesh: arrows are visual effects fired from the hands.'],

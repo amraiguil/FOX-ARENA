@@ -23,8 +23,13 @@ import { MenuScene } from './menu-scene';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { Profiles } from './profile';
 import { loginScreen, playerPage } from '../ui/player-screens';
+import { Challenge, type StageDef } from '../challenge/challenge';
+import { challengeIntro, challengeResults, challengeTransfer } from '../ui/challenge-screens';
+import { JetskiGame, type JetConfig, type JetOutcome } from '../jetski/game';
+import { jetLobby } from '../jetski/lobby';
+import type { JetRoom } from '../jetski/net';
 
-type ScreenName = 'boot' | 'title' | 'select' | 'loading' | 'fight' | 'results';
+type ScreenName = 'boot' | 'title' | 'select' | 'loading' | 'fight' | 'results' | 'jetlobby' | 'jet' | 'challenge';
 
 export class App {
   readonly settings: Settings;
@@ -46,6 +51,12 @@ export class App {
   private resultsShown = false;
   readonly profiles = new Profiles();
   private dummyMode: DummyMode = 'stand';
+  /** FOX Jetski Racing, while a match is on */
+  jet: JetskiGame | null = null;
+  private jetRider: string | undefined;
+  /** FOX Ultimate Challenge in progress (null when the games are played separately) */
+  private challenge: Challenge | null = null;
+  private challengeCast: { chars: [CharacterDef, CharacterDef]; names: [string, string]; difficulty: Settings['difficulty'] } | null = null;
   /** recent simulation events (for automated browser tests) */
   readonly eventLog: string[] = [];
   readonly validation = validateRoster();
@@ -66,6 +77,7 @@ export class App {
     this.renderer.onResize((w, hh) => {
       this.menuScene.resize(w, hh);
       this.fight?.resize(w, hh);
+      this.jet?.resize(w, hh);
     });
     this.audio.setVolume(this.settings.sfxVolume);
     this.audio.musicVolume = this.settings.musicVolume;
@@ -117,6 +129,8 @@ export class App {
 
   private showTitle(): void {
     this.endFight();
+    this.endJet();
+    this.challenge = null;
     this.clearScreens();
     this.screen = 'title';
     this.menuScene.mode = 'title';
@@ -127,6 +141,8 @@ export class App {
           cpu: () => this.showSelect('cpu'),
           versus: () => this.showSelect('versus'),
           training: () => this.showSelect('training'),
+          jetski: () => this.showJetLobby(),
+          challenge: () => this.openChallenge(),
           moveLists: (id?: string) => this.push(moveList(id ?? ROSTER[0].id, () => this.pop())),
           settings: () => this.openSettings(),
           player: () => this.openPlayer(),
@@ -139,6 +155,7 @@ export class App {
 
   private showSelect(mode: FightMode): void {
     this.endFight();
+    this.endJet();
     this.clearScreens();
     this.lastMode = mode;
     this.screen = 'select';
@@ -151,6 +168,156 @@ export class App {
         moveList: (id) => this.push(moveList(id, () => this.pop())),
       }),
     );
+  }
+
+  /* ------------------------------------------------------- jetski racing */
+
+  private showJetLobby(link?: JetRoom): void {
+    this.endFight();
+    this.endJet();
+    this.challenge = null;
+    this.clearScreens();
+    this.screen = 'jetlobby';
+    this.menuScene.mode = 'title';
+    this.menuScene.clearCharacters();
+    this.push(
+      jetLobby(
+        { profiles: this.profiles, difficulty: this.settings.difficulty, rider: this.jetRider, link },
+        {
+          back: () => this.showTitle(),
+          cpu: (rider, rival, difficulty) => {
+            this.jetRider = rider.id;
+            const cfg: JetConfig = { mode: 'cpu', racers: [{ def: rider, name: this.profiles.active?.name ?? 'You' }, { def: rival, name: `${rival.displayName} (CPU)` }], localIdx: 0, difficulty };
+            void this.startJet(cfg, (_out, again) => (again ? void this.startJet(cfg, undefined) : this.showJetLobby()));
+          },
+          online: (room) => {
+            const me = room.local;
+            const other = room.peer();
+            const host = room.role() === 'host';
+            this.jetRider = me.c;
+            const seat = (s: { n: string; c: string } | null) => ({ def: ROSTER.find((c) => c.id === s?.c) ?? ROSTER[0], name: s?.n || 'Racer' });
+            const cfg: JetConfig = { mode: 'online', racers: host ? [seat(me), seat(other)] : [seat(other), seat(me)], localIdx: host ? 0 : 1, difficulty: 'normal', link: room };
+            void this.startJet(cfg, (_out, again) => {
+              if (again) this.showJetLobby(room);
+              else {
+                room.leave();
+                this.showJetLobby();
+              }
+            });
+          },
+        },
+      ),
+    );
+  }
+
+  /** Load and start a jetski match. `done` runs when the player leaves it (default: same as the last call). */
+  private jetDone: (out: JetOutcome | null, again: boolean) => void = () => this.showJetLobby();
+  private async startJet(cfg: JetConfig, done: ((out: JetOutcome | null, again: boolean) => void) | undefined): Promise<void> {
+    if (done) this.jetDone = done;
+    this.endFight();
+    this.endJet();
+    this.clearScreens();
+    this.screen = 'loading';
+    this.push({ el: h('section.screen.overlay.jet-loading', { role: 'status' }, h('div.panel', {}, h('h2', {}, 'FOX Jetski Racing'), h('p', {}, `${cfg.racers[0].name} against ${cfg.racers[1].name}. Loading the course…`))) });
+    try {
+      const game = new JetskiGame({ renderer: this.renderer, loader: this.loader, audio: this.audio, settings: this.settings, profiles: this.profiles, layer: this.hudLayer }, cfg, (out, again) => this.jetDone(out, again));
+      this.jet = game;
+      await game.start();
+      if (this.jet !== game) return;
+      this.clearScreens();
+      this.hudLayer.hidden = false;
+      this.screen = 'jet';
+    } catch (err) {
+      cfg.link?.leave();
+      this.endJet();
+      this.showError(err, () => this.showJetLobby(), 'Back to the jetski lobby', 'The race could not start');
+    }
+  }
+
+  private endJet(): void {
+    if (!this.jet) return;
+    this.jet.dispose();
+    this.jet = null;
+  }
+
+  /* --------------------------------------------------- ultimate challenge */
+
+  private openChallenge(): void {
+    this.push(
+      challengeIntro({
+        start: () => {
+          this.challenge = new Challenge();
+          this.challengeCast = null;
+          this.showSelect('cpu');
+        },
+        back: () => this.pop(),
+      }),
+    );
+  }
+
+  /** Stage 1 is over: note the result and move both competitors on. */
+  private challengeFightDone(): void {
+    const fs = this.fight!;
+    const ch = this.challenge!;
+    const m = fs.match;
+    this.resultsShown = true;
+    this.screen = 'challenge';
+    this.hudLayer.hidden = true;
+    const names: [string, string] = [this.profiles.active?.name ?? 'You', `${fs.setup.p2.displayName} (CPU)`];
+    this.challengeCast = { chars: [fs.setup.p1, fs.setup.p2], names, difficulty: fs.setup.difficulty };
+    if (this.profiles.active)
+      this.profiles.recordMatch({ fighter: fs.setup.p1.id, opponent: fs.setup.p2.id, mode: 'cpu', result: m.matchWinner === 0 ? 'win' : m.matchWinner === 1 ? 'loss' : 'draw', difficulty: fs.setup.difficulty, perfectRounds: m.results.filter((r) => r.winner === 0 && r.perfect).length });
+    ch.record({ stage: 'fight', winner: m.matchWinner === 'draw' ? null : m.matchWinner, detail: `${Math.max(m.wins[0], m.wins[1])} rounds to ${Math.min(m.wins[0], m.wins[1])}` });
+    this.challengeAdvance();
+  }
+
+  /** Show the stage just finished, then start the next one (or the combined result when none is left). */
+  private challengeAdvance(): void {
+    const ch = this.challenge;
+    const cast = this.challengeCast;
+    if (!ch || !cast) return this.showTitle();
+    const next = ch.next();
+    if (!next) {
+      this.endFight();
+      this.endJet();
+      this.clearScreens();
+      this.screen = 'challenge';
+      this.menuScene.mode = 'title';
+      this.push(
+        challengeResults(ch, cast.chars, cast.names, {
+          again: () => {
+            this.showTitle();
+            this.openChallenge();
+          },
+          menu: () => this.showTitle(),
+        }),
+      );
+      return;
+    }
+    this.clearScreens();
+    this.push(challengeTransfer(ch, cast.names, next, () => this.runStage(next)));
+  }
+
+  /** Start a challenge stage. A new stage is added by handling its id here. */
+  private runStage(stage: StageDef): void {
+    const ch = this.challenge;
+    const cast = this.challengeCast;
+    if (!ch || !cast) return this.showTitle();
+    switch (stage.id) {
+      case 'jetski': {
+        const cfg: JetConfig = { mode: 'cpu', racers: [{ def: cast.chars[0], name: cast.names[0] }, { def: cast.chars[1], name: cast.names[1] }], localIdx: 0, difficulty: cast.difficulty, challenge: true };
+        void this.startJet(cfg, (out) => {
+          // leaving the race early abandons the challenge
+          if (!out || this.challenge !== ch) return this.showTitle();
+          ch.record({ stage: 'jetski', winner: out.winner === null ? null : (out.winner as 0 | 1), detail: `${Math.max(...out.points)} race points to ${Math.min(...out.points)}${out.by === 'time' ? ', decided on total time' : ''}` });
+          this.challengeAdvance();
+        });
+        break;
+      }
+      default:
+        // 'fight' always opens the challenge from character select; later stages register here
+        this.showTitle();
+    }
   }
 
   /** Player page, or the login screen first when nobody is logged in. */
@@ -184,8 +351,7 @@ export class App {
           saveSettings(s);
           this.input.keys = s.keys;
           this.audio.setVolume(s.sfxVolume);
-          this.audio.musicVolume = s.musicVolume;
-          if (s.musicVolume <= 0) this.audio.stopMusic();
+          this.audio.setMusicVolume(s.musicVolume);
           this.renderer.setQuality(s.quality);
           if (this.fight) this.fight.effects.showHitboxes = s.showHitboxes;
         },
@@ -228,9 +394,19 @@ export class App {
       this.hud = new Hud(fs.match, { training: mode === 'training', versus: mode === 'versus', touch: this.touchEnabled(), keys: this.settings.keys });
       this.hud.onAnnounce = (a) => {
         if (!this.audio.announcer(a.text)) this.audio.play('announce');
+        // the round's winner says their line just after the announcer names them
+        if (a.kind === 'winner') {
+          const last = fs.match.results[fs.match.results.length - 1];
+          if (last && last.winner !== null) window.setTimeout(() => this.fight === fs && this.audio.line(last.winner as 0 | 1, 'win'), 1100);
+        }
       };
       this.audio.setFighters([fs.setup.p1.id, fs.setup.p2.id]);
-      // no background loop in fights: both the generated drone music and the castle ambience were removed on request
+      // fight music (ElevenLabs loops; off when the music volume is 0) and the fighters' opening lines
+      this.audio.startMusic();
+      if (mode !== 'training') {
+        window.setTimeout(() => this.fight === fs && this.audio.line(0, 'intro'), 500);
+        window.setTimeout(() => this.fight === fs && this.audio.line(1, 'intro'), 2600);
+      }
       fs.onEvents = (ev) => {
         for (const e of ev) {
           if (e.type === 'max-mode') this.audio.announcer('MAX MODE');
@@ -349,12 +525,12 @@ export class App {
     );
   }
 
-  private showError(err: unknown, back: () => void): void {
+  private showError(err: unknown, back: () => void, backLabel = 'Back to character select', title = 'Match could not start'): void {
     console.error(err);
     this.clearScreens();
     const msg = err instanceof AssetLoadError ? `A required file could not be loaded (${err.message.split(': ').slice(1).join(': ')}). Check that the assets folder was deployed next to index.html, then try again.` : `Something went wrong while starting the match: ${err instanceof Error ? err.message : String(err)}`;
     this.push({
-      el: h('section.screen.overlay.error-panel', { role: 'alertdialog' }, h('div.panel', {}, h('h2', {}, 'Match could not start'), h('p', {}, msg), h('button.cta', { 'data-nav': true, onclick: back }, 'Back to character select'))),
+      el: h('section.screen.overlay.error-panel', { role: 'alertdialog' }, h('div.panel', {}, h('h2', {}, title), h('p', {}, msg), h('button.cta', { 'data-nav': true, onclick: back }, backLabel))),
       mounted() {
         (this.el.querySelector('button') as HTMLElement).focus();
       },
@@ -382,8 +558,12 @@ export class App {
     if (this.fight && this.screen !== 'loading') {
       this.fight.simulate();
       const m = this.fight.match;
-      if (m.phase === 'match-end' && !this.resultsShown && m.phaseFrame > 50) this.showResults();
+      if (m.phase === 'match-end' && !this.resultsShown && m.phaseFrame > 50) {
+        if (this.challenge && this.fight.setup.mode === 'cpu') this.challengeFightDone();
+        else this.showResults();
+      }
     }
+    if (this.jet && this.screen === 'jet') this.jet.simulate();
   }
 
   private render(dt: number): void {
@@ -405,7 +585,10 @@ export class App {
       this.input.clearMenuQueue();
       if (this.screen === 'fight' && this.input.startPressed()) this.pause();
     }
-    if (this.fight && this.screen !== 'loading') {
+    if (this.jet && this.screen === 'jet') {
+      this.loop.timeScale = 1;
+      this.jet.render(dt);
+    } else if (this.fight && this.screen !== 'loading') {
       this.loop.timeScale = this.fight.paused ? 1 : this.fight.match.slowmo;
       this.fight.render(dt);
       this.hud?.update(this.fight.paused ? 0 : dt);
@@ -442,6 +625,25 @@ export class App {
       get simFrames() {
         return app.loop.simFrames;
       },
+      /** recorded sounds started most recently */
+      get audioPlayed() {
+        return [...app.audio.played];
+      },
+      /** FOX Jetski Racing state (null outside a race) */
+      get jet() {
+        const d = app.jet?.debug;
+        if (!d?.race) return null;
+        const r = d.race;
+        return {
+          phase: r.phase,
+          time: r.time,
+          round: d.match.round,
+          over: d.match.over,
+          track: r.track.id,
+          points: d.match.totals(),
+          jets: r.jets.map((j) => ({ x: j.x, z: j.z, h: j.h, speed: Math.hypot(j.vx, j.vz), cp: j.cp, lap: j.lap, finished: j.finished, boost: j.boost, nb: j.nb, buoysHit: j.buoysHit })),
+        };
+      },
       input(p: 0 | 1) {
         return app.input.read(p);
       },
@@ -469,6 +671,22 @@ export class App {
         setMeter(i: 0 | 1, v: number) {
           const f = app.fight?.match.world.fighters[i];
           if (f) f.meter.value = v;
+        },
+        /** testing aid (jetski): the 3D scene, to switch parts off while measuring */
+        get jetScene() {
+          return app.jet?.debug.scene ?? null;
+        },
+        /** testing aid (jetski): how far round the course the first racer is on this lap (samples) */
+        jetProg() {
+          const r = app.jet?.debug.race;
+          return r ? ((r.jets[0].prog % r.track.n) + r.track.n) % r.track.n : -1;
+        },
+        /** testing aid (jetski): let the computer ride the local jetski, and run the race n times faster */
+        jetAuto(on: boolean, fast = 1) {
+          if (app.jet) {
+            app.jet.autopilot = on;
+            app.jet.fast = Math.max(1, Math.min(16, Math.floor(fast)));
+          }
         },
         /** testing aid: hold the CPU still (true) or let it play again (false) */
         holdCpu(on: boolean) {

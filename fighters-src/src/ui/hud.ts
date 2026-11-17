@@ -5,6 +5,7 @@ import { METER_PER_LEVEL } from '../combat/meter-system';
 import { assetUrl } from '../engine/asset-loader';
 import type { MatchManager } from '../game-modes/match-manager';
 import { h } from './dom';
+import { buildCallout, calloutFx, CALLOUT_MS } from './move-callout';
 
 interface Side {
   hp: HTMLElement;
@@ -43,6 +44,8 @@ export class Hud {
   private training: HTMLElement;
   private dim: HTMLElement;
   private cutin: HTMLElement;
+  private callout: HTMLElement;
+  private calloutTimer = 0;
   private flash: HTMLElement;
   onAnnounce: (a: { text: string; kind: string }) => void = () => undefined;
 
@@ -99,14 +102,15 @@ export class Hud {
       h('p', {}, opts.touch ? 'Tap pause for dummy options.' : 'Esc: pause and dummy options. R: reset positions. H: show hitboxes.'),
     );
     this.dim = h('div.super-dim', { 'aria-hidden': 'true' });
-    this.cutin = h('div.cutin', { 'aria-live': 'polite' });
+    this.cutin = h('div.cutin', { 'aria-hidden': 'true' });
+    this.callout = h('div.move-callout', { 'aria-live': 'polite' });
     this.flash = h('div.ko-flash', { 'aria-hidden': 'true' });
     const crest = h('div.timer-crest', {}, this.timer, this.roundLbl);
     crest.insertAdjacentHTML(
       'afterbegin',
       '<svg class="crest-art" viewBox="0 0 240 170" aria-hidden="true"><path class="crest-wing" d="M6 4 L70 22 L58 34 Z M234 4 L170 22 L182 34 Z"/><path class="crest-body" d="M40 8 H200 L176 96 L120 160 L64 96 Z"/><path class="crest-line" d="M50 16 H190 L169 92 L120 148 L71 92 Z"/></svg>',
     );
-    this.el = h('div.hud.fx-hud', {}, this.dim, this.cutin, h('div.hud-top', {}, s0, crest, s1), this.announce, this.training, h('img.hud-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v3.webp'), alt: '' }), this.flash);
+    this.el = h('div.hud.fx-hud', {}, this.dim, this.cutin, this.callout, h('div.hud-top', {}, s0, crest, s1), this.announce, this.training, h('img.hud-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v3.webp'), alt: '' }), this.flash);
     if (opts.training) this.timer.textContent = '∞';
   }
 
@@ -149,11 +153,23 @@ export class Hud {
     this.cutin.replaceChildren(
       h('div.cutin-band', {}),
       h('img.cutin-face', { src: assetUrl(f.def.portraitPath ?? ''), alt: '' }),
-      h('div.cutin-text', {}, h('p.cutin-name', {}, climax ? `${f.def.displayName} · CLIMAX` : f.def.displayName), h('p.cutin-move', {}, mv?.name ?? 'Super')),
+      h('div.cutin-text', {}, h('p.cutin-name', {}, f.def.displayName), h('p.cutin-move', {}, climax ? 'CLIMAX' : 'SUPER')),
     );
     this.cutin.classList.remove('show');
     void this.cutin.offsetWidth;
     this.cutin.classList.add('show');
+    // the move name, in the combo counter's lettering, with this move's own entrance
+    const c = this.callout;
+    c.style.setProperty('--c', mv?.color ?? f.def.color);
+    c.dataset.side = String(i);
+    c.dataset.fx = calloutFx(moveId);
+    c.classList.toggle('climax', climax);
+    c.replaceChildren(...buildCallout(mv?.name ?? 'Super', climax ? `${f.def.displayName} · CLIMAX` : `${f.def.displayName} · SUPER`));
+    c.classList.remove('show');
+    void c.offsetWidth;
+    c.classList.add('show');
+    window.clearTimeout(this.calloutTimer);
+    this.calloutTimer = window.setTimeout(() => c.classList.remove('show'), CALLOUT_MS);
   }
 
   private koFlash(): void {

@@ -8,6 +8,25 @@ const ID = 'nova';
 const H = 1.68;
 const COLOR = '#b9c7d6';
 
+/** Gale Crescent: the move frame the crescent of wind leaves the kick. */
+export const GALE_FRAME = 31;
+
+/** Supernova Talon: the move frame of each hit (y / d: where the victim is held from that hit on).
+ * The straight sends them up; NOVA follows them into the sky, and the comet dive brings them down. */
+export const SUPERNOVA_HITS: Array<{ at: number; y?: number; d?: number }> = [
+  { at: 19 }, // front kick
+  { at: 32 }, // jab
+  { at: 44 }, // hook
+  { at: 56, y: 3.2, d: 1.6 }, // straight: launched skyward
+  { at: 76, y: 6.4 }, // NOVA catches up: strikes on the way up
+  { at: 96, y: 9.2 },
+  { at: 112 }, // above the clouds: the owl constellation's stars strike
+  { at: 128 },
+  { at: 150 }, // the comet hits them at the top
+  { at: 158, y: 0, d: 1.5 }, // and drives them down
+  { at: 176 }, // crater impact
+];
+
 /**
  * NOVA, the night owl: a boxer-kicker in black tactical gear. Her punches, kicks, super, climax,
  * match intro, win and loss all play the animations from her own rigged FBX (NOVA.zip).
@@ -130,63 +149,70 @@ export const NOVA: CharacterDef = {
     }),
   ],
   supers: [
-    special(ID, 'storm_kick', {
-      name: 'Storm Kick',
-      description: 'SUPER (1 bar): an invincible spinning front kick that blasts the opponent across the screen.',
+    // Gale Crescent: jab, hook, straight and a front kick that throws a crescent of wind across the screen
+    special(ID, 'gale_crescent', {
+      name: 'Gale Crescent',
+      description: 'SUPER (1 bar): an invincible jab, hook and straight, then a front kick that throws a crescent of wind across the screen.',
       category: 'super',
       motion: '236236',
       button: 'P',
-      startup: 12,
-      active: 6,
+      startup: 8,
+      active: 26,
       recovery: 30,
-      damage: 230,
-      chip: 20,
-      hitstun: 30,
-      hitstop: 16,
-      invuln: [{ from: 1, to: 16, kind: 'full' }],
-      movement: [{ from: 4, to: 14, vx: 0.08 }],
-      hitboxes: [activeBox(12, 6, box(0.75, 1.1, 1.1, 1.0))],
-      knockdown: true,
-      knockback: { x: 0.2, y: 0.18 },
-      anim: 'baked_storm_kick',
+      damage: 44,
+      chip: 8,
+      hitstun: 24,
+      invuln: [{ from: 1, to: 14, kind: 'full' }],
+      movement: [
+        { from: 3, to: 10, vx: 0.14 },
+        { from: 11, to: 30, vx: 0.012 },
+      ],
+      hitboxes: [activeBox(8, 26, box(0.6, 1.15, 1.05, 1.0))],
+      hits: 4,
+      hitInterval: 7,
+      knockback: { x: 0.02, y: 0.03 },
+      finish: { knockback: { x: 0.1, y: 0.14 } },
+      projectiles: [projectile({ spawnFrame: GALE_FRAME, offset: { x: 0.9, y: 1.15 }, vx: 0.3, w: 0.9, h: 1.7, damage: 70, chip: 14, hitstun: 26, knockback: { x: 0.12, y: 0.16 }, durability: 4, lifetime: 60, visual: 'sig_crescent', color: '#c9f3ff' })],
+      anim: 'baked_gale',
       vfx: 'sparks',
-      color: COLOR,
-      ai: { role: 'finisher', minRange: 0, maxRange: 1.9, weight: 2 },
+      color: '#9fe4ff',
+      ai: { role: 'finisher', minRange: 0, maxRange: 6, weight: 2 },
     }),
   ],
-  climax: special(ID, 'talon_dive_climax', {
-    name: 'Talon Dive',
-    description: 'CLIMAX (2 bars): dives headfirst into the opponent, then finishes with a three-punch boxing combination.',
+  // Supernova Talon: a scripted climax. A front kick; if it lands, a jab-hook-straight that launches the
+  // opponent into the sky. The camera follows them up above the clouds, NOVA flies after them, the
+  // stars join into an owl constellation, and she dives back down as a comet into a crater impact.
+  climax: special(ID, 'supernova_talon_climax', {
+    name: 'Supernova Talon',
+    description: 'CLIMAX (2 bars): a front kick and three punches launch the opponent into the sky; NOVA follows them above the clouds, an owl constellation lights up, and she dives back down as a comet. If the kick lands, the rest cannot be escaped.',
     category: 'super',
     motion: '236236',
     button: 'K',
     startup: 18,
-    active: 92,
-    recovery: 26,
+    active: 162,
+    recovery: 40,
     meterCost: CLIMAX_COST,
-    damage: 85,
+    damage: 34,
     chip: 10,
-    hitstun: 34,
+    hitstun: 40,
     hitstop: 10,
-    invuln: [{ from: 1, to: 30, kind: 'full' }],
-    movement: [
-      { from: 6, to: 30, vx: 0.11 },
-      { from: 31, to: 110, vx: 0.01 },
-    ],
-    hitboxes: [activeBox(18, 92, box(0.65, 1.0, 1.2, 1.6))],
-    hits: 4,
-    hitInterval: 30,
-    knockback: { x: 0.02, y: 0 },
-    pushback: 0.02,
-    finish: { knockback: { x: 0.11, y: 0.22 }, launch: true },
+    invuln: [{ from: 1, to: 220, kind: 'full' }],
+    movement: [{ from: 5, to: 18, vx: 0.09 }],
+    hitboxes: [activeBox(18, 6, box(0.75, 1.1, 1.2, 1.0))],
+    hits: SUPERNOVA_HITS.length,
+    hitInterval: 10,
+    script: { hold: 1.2, hits: SUPERNOVA_HITS },
+    knockback: { x: 0, y: 0 },
+    pushback: 0.03,
+    finish: { knockback: { x: 0.16, y: 0.3 }, launch: true },
     hidden: true,
-    anim: 'baked_talon_dive',
-    vfx: 'sparks',
-    color: COLOR,
-    ai: { role: 'finisher', minRange: 0, maxRange: 2.4, weight: 2 },
+    anim: 'baked_supernova',
+    vfx: 'sig',
+    color: '#ffd36a',
+    ai: { role: 'finisher', minRange: 0, maxRange: 2.2, weight: 2 },
   }),
   // procedural fallbacks, used only if the GLB is missing its animation clips
-  animations: { baked_storm_kick: 'hk', baked_talon_dive: 'sp_kick_flurry' },
+  animations: { baked_gale: 'sp_flurry', baked_supernova: 'sp_kick_flurry' },
   // clips from NOVA's own FBX (NOVA.zip, 24 fps). hitAt = the frame where the fist or foot is fully out.
   bakedAnims: {
     // boxing: box_02 is jab (f21), hook (f42), straight (f54)
@@ -197,18 +223,32 @@ export const NOVA: CharacterDef = {
     lk: { clip: 'front_kick_01', from: 8, to: 40, fps: 24, hitAt: [20], inPlace: true },
     mk: { clip: 'front_kick_01', from: 6, to: 44, fps: 24, hitAt: [20], inPlace: true },
     hk: { clip: 'front_kick_01', from: 0, to: 54, fps: 24, hitAt: [20], inPlace: true },
-    // super: the front kick, full length
-    baked_storm_kick: { clip: 'front_kick_01', from: 0, to: 60, fps: 24, hitAt: [20], inPlace: true },
-    // climax: the dive (contact at f27), then box_02's jab, hook and straight
-    baked_talon_dive: {
+    // super: box_02's jab, hook and straight, then the front kick (the crescent leaves the foot)
+    baked_gale: {
       parts: [
-        { clip: 'dive', from: 0, to: 55 },
-        { clip: 'box_02', from: 15, to: 67 },
+        { clip: 'box_02', from: 14, to: 67 },
+        { clip: 'front_kick_01', from: 4, to: 54 },
       ],
       from: 0,
       to: 0,
       fps: 24,
-      hitAt: [27, 62, 83, 95],
+      hitAt: [7, 28, 40, 70],
+      inPlace: true,
+    },
+    // climax: front kick, jab-hook-straight, angry_03 (rising into the sky, strikes on the way up and
+    // the constellation), the dive (contact at f27, the crater) and the cheer
+    baked_supernova: {
+      parts: [
+        { clip: 'front_kick_01', from: 0, to: 40 },
+        { clip: 'box_02', from: 14, to: 67 },
+        { clip: 'angry_03', from: 0, to: 86 },
+        { clip: 'dive', from: 0, to: 55 },
+        { clip: 'cheer', from: 0, to: 80 },
+      ],
+      from: 0,
+      to: 0,
+      fps: 24,
+      hitAt: [20, 48, 69, 81, 105, 125, 145, 165, 190, 200, 209],
       inPlace: true,
     },
     hit_body: { clip: 'hit_to_body_02', from: 0, to: 41, fps: 24, speed: 2, inPlace: true },

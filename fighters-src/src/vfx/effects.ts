@@ -4,6 +4,7 @@ import type { Projectile } from '../combat/projectile';
 import type { Fighter } from '../characters/fighter';
 import { AnimeFx, paletteFrom } from './anime-fx';
 import { EclipseFx } from './eclipse-fx';
+import { SignatureFx } from './signature-fx';
 
 /* ------------------------------------------------------------ textures */
 
@@ -257,6 +258,8 @@ export class Effects {
   readonly anime = new AnimeFx(this.group);
   /** FOX's scripted climax (phantom arms, darkness, beam) */
   readonly eclipse = new EclipseFx(this.group, (o) => this.emit(o));
+  /** the signature supers and climaxes of BASTION, PIP, NYX, MIRA and NOVA */
+  readonly signature = new SignatureFx(this.group, (o) => this.emit(o));
   showHitboxes = false;
 
   constructor(private readonly maxParticles = 600) {
@@ -402,6 +405,14 @@ export class Effects {
     const color = new THREE.Color(ev.color ?? '#ffffff');
     switch (ev.type) {
       case 'hit': {
+        if (ev.vfx === 'sig') {
+          // signature climaxes stage their own show: each hit is a tight flash in the move's colour
+          const p = pos.clone().setZ(0.6);
+          this.emit({ tex: 'glow', pos: p, color: '#ffffff', life: 0.07, size: 0.8, size1: 1.2, opacity: 0.8, onTop: true });
+          this.emit({ tex: 'star', pos: p.clone(), color, life: 0.16, size: 0.7, size1: 1.8, spin: (Math.random() - 0.5) * 6, onTop: true });
+          this.burst(p, color, 8, 7, 0.35, 0.3);
+          break;
+        }
         if (ev.vfx === 'eclipse') {
           // FOX's scripted climax has its own show (phantom arms, beam): keep each hit spark small
           this.eclipseHit(pos, ev.combo ?? 1);
@@ -557,6 +568,12 @@ export class Effects {
         spin = m;
         break;
       }
+      case 'sig_geyser':
+      case 'sig_lance':
+      case 'sig_crescent':
+        // drawn by SignatureFx
+        break;
+      case 'sig_prism':
       case 'dart':
       case 'arrow':
       case 'arrow_up':
@@ -612,6 +629,7 @@ export class Effects {
   }
 
   syncProjectiles(list: readonly Projectile[], dt: number): void {
+    this.signature.setProjectiles(list);
     const seen = new Set<number>();
     for (const p of list) {
       seen.add(p.id);
@@ -624,13 +642,13 @@ export class Effects {
       }
       v.obj.position.set(p.x, p.y, 0.15);
       const ang = Math.atan2(p.vy, p.vx === 0 ? p.facing * 0.001 : p.vx);
-      if (v.kind.startsWith('arrow') || v.kind === 'dart' || v.kind === 'bolt') v.obj.rotation.z = ang;
+      if (v.kind.startsWith('arrow') || v.kind === 'sig_prism' || v.kind === 'dart' || v.kind === 'bolt') v.obj.rotation.z = ang;
       if (v.spin) {
         if (v.kind === 'tornado' || v.kind === 'wave' || v.kind === 'wave_red') v.spin.rotation.y += dt * 8;
         else v.spin.rotation.z += dt * 10 * -p.facing;
       }
       // trail particles
-      if (Math.random() < 0.6 && !p.spec.trap) {
+      if (Math.random() < 0.6 && !p.spec.trap && !/^sig_(geyser|lance|crescent)$/.test(p.spec.visual)) {
         this.emit({ tex: 'glow', pos: new THREE.Vector3(p.x - p.vx * 2, p.y + (Math.random() - 0.5) * p.spec.h * 0.5, 0.1), color: v.color, life: 0.25, size: p.spec.h * 0.8, size1: 0.05, opacity: 0.7 });
       }
     }
@@ -652,6 +670,7 @@ export class Effects {
     if (fighters) {
       this.anime.update(dt, fighters);
       this.eclipse.update(dt, fighters);
+      this.signature.update(dt, fighters);
     }
     for (const p of this.pool) {
       if (!p.alive) continue;
@@ -716,6 +735,7 @@ export class Effects {
   clear(): void {
     this.anime.clear();
     this.eclipse.clear();
+    this.signature.clear();
     for (const p of this.pool) {
       p.alive = false;
       p.sprite.visible = false;
@@ -729,6 +749,7 @@ export class Effects {
     this.clear();
     this.anime.dispose();
     this.eclipse.dispose();
+    this.signature.dispose();
     for (const t of this.textures.values()) t.dispose();
     for (const g of Object.values(this.geo)) g.dispose();
     for (const m of this.materialsByTex.values()) m.dispose();

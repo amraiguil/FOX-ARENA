@@ -1,11 +1,32 @@
 import type { CharacterDef } from '../../combat/types';
 import { activeBox, box, projectile, special } from '../moves/builders';
 import { buildNormals, buildThrow } from '../moves/normals';
+import { CLIMAX_COST } from '../moves/universal';
 import { COMMON_MISSING } from './common';
 
 const ID = 'bastion';
 const H = 1.95;
 const COLOR = '#b7c94a';
+
+/** Abyssal Geyser: the move frame each of the three geysers erupts. */
+export const GEYSER_FRAMES = [19, 27, 35];
+
+/** Leviathan Maelstrom: the move frame of each hit (y / d: where the victim is held from that hit on).
+ * While Bastion spins, the held spot walks round a circle, so the flood carries them round the whirlpool. */
+export const LEVIATHAN_HITS: Array<{ at: number; y?: number; d?: number }> = [
+  { at: 15 }, // shell-spin charge
+  { at: 44, y: 1.1, d: 2.9 }, // swept round the whirlpool: front, top, back, bottom, twice
+  { at: 54, y: 2.1, d: 1.9 },
+  { at: 64, y: 1.1, d: 1.0 },
+  { at: 74, y: 0.2, d: 1.9 },
+  { at: 84, y: 1.1, d: 2.9 },
+  { at: 94, y: 2.1, d: 1.9 },
+  { at: 104, y: 1.1, d: 1.0 },
+  { at: 114, y: 0.3, d: 1.9 },
+  { at: 150, y: 3.4, d: 1.9 }, // the flood drains out through one geyser
+  { at: 162 },
+  { at: 176 },
+];
 
 export const BASTION: CharacterDef = {
   id: ID,
@@ -118,23 +139,59 @@ export const BASTION: CharacterDef = {
     }),
   ],
   supers: [
-    special(ID, 'tidal_bulwark', {
-      name: 'Tidal Bulwark',
-      description: 'SUPER (1 bar): slams the ground with super armor and sends a towering four-hit wave.',
+    // Abyssal Geyser: an armored hop and a double-fisted slam; three geysers burst out of the floor
+    // one after another, marching toward the opponent (drawn by src/vfx/signature-fx.ts)
+    special(ID, 'abyssal_geyser', {
+      name: 'Abyssal Geyser',
+      description: 'SUPER (1 bar): an armored hop and a two-fisted slam that bursts three water geysers out of the floor, marching toward the opponent.',
       category: 'super',
       motion: '236236',
       button: 'P',
-      startup: 14,
-      active: 4,
+      startup: 18,
+      active: 30,
       recovery: 30,
-      armor: { from: 1, to: 18, hits: 6 },
-      projectiles: [projectile({ spawnFrame: 15, offset: { x: 0.9, y: 0.7 }, vx: 0.12, w: 1.3, h: 1.4, hits: 4, hitInterval: 6, damage: 72, chip: 18, durability: 6, visual: 'wave', color: '#7ff0ff', lifetime: 120 })],
-      anim: 'sp_slam',
+      armor: { from: 1, to: 20, hits: 6 },
+      projectiles: [0, 1, 2].map((i) =>
+        projectile({ spawnFrame: GEYSER_FRAMES[i], offset: { x: 1.3 + i * 1.45, y: 1.1 }, vx: 0, w: 0.95, h: 2.2, hits: 2, hitInterval: 6, damage: i === 2 ? 60 : 44, chip: 10, hitstun: 26, knockback: { x: 0.02, y: 0.17 }, durability: 8, lifetime: 20, visual: 'sig_geyser', color: '#7ff0ff' }),
+      ),
+      anim: 'sp_geyser_slam',
       vfx: 'shockwave',
-      color: COLOR,
-      ai: { role: 'finisher', minRange: 0, maxRange: 7, weight: 2 },
+      color: '#5fe0ff',
+      ai: { role: 'finisher', minRange: 0, maxRange: 5.5, weight: 2 },
     }),
   ],
+  // Leviathan Maelstrom: a scripted climax. A shell-spin charge; if it lands, the arena floods, Bastion
+  // spins in his shell like a turbine and the current carries the opponent round a whirlpool, then the
+  // water drains out through one giant geyser that throws them.
+  climax: special(ID, 'leviathan_maelstrom_climax', {
+    name: 'Leviathan Maelstrom',
+    description: 'CLIMAX (2 bars): a shell-spin charge, then the arena floods and Bastion spins the opponent round a whirlpool before the water drains out through one giant geyser. If the charge lands, the rest cannot be escaped.',
+    category: 'super',
+    motion: '236236',
+    button: 'K',
+    startup: 14,
+    active: 170,
+    recovery: 34,
+    meterCost: CLIMAX_COST,
+    damage: 34,
+    chip: 12,
+    hitstun: 40,
+    hitstop: 10,
+    invuln: [{ from: 1, to: 218, kind: 'full' }],
+    movement: [{ from: 3, to: 14, vx: 0.17 }],
+    hitboxes: [activeBox(14, 6, box(0.6, 0.6, 1.3, 1.2))],
+    hits: LEVIATHAN_HITS.length,
+    hitInterval: 10,
+    script: { hold: 1.4, hits: LEVIATHAN_HITS },
+    knockback: { x: 0, y: 0 },
+    pushback: 0.05,
+    finish: { knockback: { x: 0.12, y: 0.3 }, launch: true },
+    hidden: true,
+    anim: 'sp_leviathan',
+    vfx: 'sig',
+    color: '#4fd8ff',
+    ai: { role: 'finisher', minRange: 0, maxRange: 3.2, weight: 2 },
+  }),
   animations: { hp: 'sp_shield' },
   cpu: { preferredRange: 3.2, aggression: 0.35, zoning: 0.6, jumpiness: 0.1 },
   missingAssets: [...COMMON_MISSING, 'Shell and shield are part of the sculpted mesh (skinned to chest / right forearm).'],

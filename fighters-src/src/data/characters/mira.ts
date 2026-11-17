@@ -1,11 +1,27 @@
 import type { CharacterDef } from '../../combat/types';
 import { activeBox, box, projectile, special } from '../moves/builders';
 import { buildNormals, buildThrow } from '../moves/normals';
+import { CLIMAX_COST } from '../moves/universal';
 import { COMMON_MISSING } from './common';
 
 const ID = 'mira';
 const H = 1.65;
 const COLOR = '#7fe7ff';
+
+/** Code Blue: the move frame of each hit (y / d: where the victim is held from that hit on). */
+export const CODE_BLUE_HITS: Array<{ at: number; y?: number; d?: number }> = [
+  { at: 16 }, // jab
+  { at: 30 }, // boxing flurry
+  { at: 42 },
+  { at: 52 },
+  { at: 66 },
+  { at: 80 },
+  { at: 92 },
+  { at: 104 },
+  { at: 186, y: 0.35, d: 1.3 }, // defibrillator: first shock
+  { at: 206 }, // second shock
+  { at: 228 }, // heartbeat burst
+];
 
 export const MIRA: CharacterDef = {
   id: ID,
@@ -137,36 +153,72 @@ export const MIRA: CharacterDef = {
     }),
   ],
   supers: [
-    special(ID, 'emergency_surgery', {
-      name: 'Emergency Surgery',
-      description: 'SUPER (1 bar): an invincible eight-kick flurry that also restores 60 health.',
+    // Adrenaline Rush: a jab and a one-two-three boxing burst, every punch charged with a heartbeat
+    // of electricity; the last one knocks down and the shot of adrenaline heals her
+    special(ID, 'adrenaline_rush', {
+      name: 'Adrenaline Rush',
+      description: 'SUPER (1 bar): an invincible four-punch burst charged with electricity; the last punch knocks down and she recovers 60 health.',
       category: 'super',
       motion: '236236',
       button: 'K',
-      startup: 6,
-      active: 32,
-      recovery: 24,
-      damage: 38,
-      chip: 7,
-      hitstun: 22,
-      invuln: [{ from: 1, to: 10, kind: 'full' }],
+      startup: 8,
+      active: 26,
+      recovery: 34,
+      damage: 52,
+      chip: 9,
+      hitstun: 24,
+      invuln: [{ from: 1, to: 12, kind: 'full' }],
       movement: [
-        { from: 4, to: 14, vx: 0.25 },
-        { from: 15, to: 38, vx: 0.02 },
+        { from: 3, to: 12, vx: 0.2 },
+        { from: 13, to: 34, vx: 0.015 },
       ],
-      hitboxes: [activeBox(6, 32, box(0.55, 0.9, 0.9, 1.2))],
-      hits: 8,
-      hitInterval: 4,
-      knockdown: true,
-      knockback: { x: 0.03, y: 0.06 },
-      heal: { frame: 50, amount: 60 },
-      anim: 'sp_kick_flurry',
+      hitboxes: [activeBox(8, 26, box(0.6, 1.1, 1.0, 1.0))],
+      hits: 4,
+      hitInterval: 8,
+      knockback: { x: 0.02, y: 0.04 },
+      finish: { knockback: { x: 0.14, y: 0.2 }, launch: true },
+      heal: { frame: 48, amount: 60 },
+      anim: 'baked_adrenaline',
       vfx: 'heal',
-      color: COLOR,
-      ai: { role: 'finisher', minRange: 0, maxRange: 3.2, weight: 2 },
+      color: '#ff5fa2',
+      ai: { role: 'finisher', minRange: 0, maxRange: 3, weight: 2 },
     }),
   ],
-  animations: {},
+  // Code Blue: a scripted climax. A jab; if it lands, a boxing flurry, then the arena goes dark on a
+  // heart monitor while she charges a defibrillator: two shocks, a flatline, and a heartbeat burst that
+  // throws the opponent and heals her.
+  climax: special(ID, 'code_blue_climax', {
+    name: 'Code Blue',
+    description: 'CLIMAX (2 bars): a jab and a boxing flurry, then two defibrillator shocks and a heartbeat burst that heals her 120. If the jab lands, the rest cannot be escaped.',
+    category: 'super',
+    motion: '236236',
+    button: 'K',
+    startup: 15,
+    active: 216,
+    recovery: 40,
+    meterCost: CLIMAX_COST,
+    damage: 34,
+    chip: 10,
+    hitstun: 40,
+    hitstop: 9,
+    invuln: [{ from: 1, to: 270, kind: 'full' }],
+    movement: [{ from: 3, to: 15, vx: 0.1 }],
+    hitboxes: [activeBox(15, 6, box(0.65, 1.1, 1.2, 1.2))],
+    hits: CODE_BLUE_HITS.length,
+    hitInterval: 10,
+    script: { hold: 1.15, hits: CODE_BLUE_HITS },
+    knockback: { x: 0, y: 0 },
+    pushback: 0.04,
+    finish: { knockback: { x: 0.16, y: 0.26 }, launch: true },
+    heal: { frame: 228, amount: 120 },
+    hidden: true,
+    anim: 'baked_code_blue',
+    vfx: 'sig',
+    color: '#3fd8ff',
+    ai: { role: 'finisher', minRange: 0, maxRange: 2.4, weight: 2 },
+  }),
+  // procedural fallbacks, used only if the GLB is missing its animation clips
+  animations: { baked_adrenaline: 'sp_flurry', baked_code_blue: 'sp_flurry' },
   // clips from MIRA's own FBX (Mixamo-rigged Tripo model, 24 fps). hitAt = the frame where the fist is fully out.
   bakedAnims: {
     // her normal fighting position: the kickboxing guard from the kicks-and-boxing combination clip,
@@ -177,6 +229,39 @@ export const MIRA: CharacterDef = {
     mp: { clip: 'box_02', from: 36, to: 50, fps: 24, hitAt: [43], inPlace: true },
     hp: { clip: 'box_02', from: 45, to: 67, fps: 24, hitAt: [54], inPlace: true },
     dash: { clip: 'run', from: 0, to: 30, fps: 24, fit: true, inPlace: true },
+    // super: box_03's jab, then box_02's jab, hook and straight; ends on the heart pose (the heal)
+    baked_adrenaline: {
+      parts: [
+        { clip: 'box_03', from: 0, to: 30 },
+        { clip: 'box_02', from: 14, to: 67 },
+        { clip: 'heart_pose', from: 0, to: 34 },
+      ],
+      from: 0,
+      to: 0,
+      fps: 24,
+      hitAt: [16, 38, 59, 71],
+      inPlace: true,
+    },
+    // climax: jab, a flurry (box_03, box_02, box_03, box_02), the dance as she charges the paddles,
+    // two straights (the shocks), then the heart pose for the heartbeat burst
+    baked_code_blue: {
+      parts: [
+        { clip: 'box_02', from: 14, to: 32 },
+        { clip: 'box_03', from: 0, to: 30 },
+        { clip: 'box_02', from: 34, to: 67 },
+        { clip: 'box_03', from: 0, to: 30 },
+        { clip: 'box_02', from: 14, to: 67 },
+        { clip: 'dance_04', from: 30, to: 90 },
+        { clip: 'box_02', from: 46, to: 67 },
+        { clip: 'box_02', from: 46, to: 67 },
+        { clip: 'heart_pose', from: 0, to: 60 },
+      ],
+      from: 0,
+      to: 0,
+      fps: 24,
+      hitAt: [7, 35, 58, 70, 100, 122, 143, 155, 238, 260, 285],
+      inPlace: true,
+    },
     // start of every match: dance_04 (its main part, played a little faster)
     intro: { clip: 'dance_04', from: 30, to: 210, fps: 24, speed: 1.5, inPlace: true },
     // each round she wins: the heart pose (held at the end)

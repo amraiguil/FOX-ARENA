@@ -6,6 +6,10 @@ export interface MainMenuHandlers {
   cpu(): void;
   versus(): void;
   training(): void;
+  /** FOX Jetski Racing lobby */
+  jetski(): void;
+  /** FOX Ultimate Challenge */
+  challenge(): void;
   moveLists(id?: string): void;
   settings(): void;
   /** player page (or the login screen when nobody is logged in) */
@@ -187,6 +191,8 @@ const ICON: Record<string, string> = {
   news: 'M3 10v4h3l7 4V6L6 10zM16 9c1.5 1 1.5 5 0 6M18.5 7c3 2 3 8 0 10',
   chevron: 'M9 5l7 7-7 7',
   gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-4-6-4-6-1s6 1 6 1zM12 7c2-4 6-4 6-1s-6 1-6 1z',
+  wave: 'M2 15c2.5-3 4.5-3 7 0s4.5 3 7 0 4-2.6 6-1M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0M6 11l5-6 7 6z',
+  crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z',
 };
 
 function icon(name: string, cls = 'fx-ico'): SVGElement {
@@ -266,6 +272,8 @@ function foxLobby(hd: MainMenuHandlers, profiles: Profiles, toTitle: () => void)
       row('m-menu-cpu', 'swords', 'Play', 'Jump into the battle!', hd.cpu, '.fx-play'),
       row('m-menu-versus', 'versus', 'Versus', 'Two players, one keyboard', hd.versus),
       row('m-menu-training', 'target', 'Training', 'Practice your combos', hd.training),
+      row('m-menu-jetski', 'wave', 'Jetski Racing', '3D racing, solo or online', hd.jetski),
+      row('m-menu-challenge', 'crown', 'Ultimate Challenge', 'Fight, then race', hd.challenge),
       row('m-menu-moves', 'fighters', 'Characters', 'Fighters and their moves', () => hd.moveLists()),
       row('m-menu-settings', 'gear', 'Settings', 'Controls, sound, graphics', hd.settings),
     ),
@@ -337,10 +345,35 @@ function foxArtMenu(hd: MainMenuHandlers, profiles: Profiles): HTMLElement {
   const modes = h(
     'div.art-modes',
     { role: 'dialog', 'aria-label': 'Game modes' },
-    h('p.art-modes-title', {}, 'Game modes'),
-    h('button.art-mode', { 'data-nav': true, id: 'menu-cpu2', onclick: hd.cpu }, h('b', {}, 'Solo'), h('small', {}, 'Best of three against the CPU')),
-    h('button.art-mode', { 'data-nav': true, id: 'menu-versus', onclick: hd.versus }, h('b', {}, 'Versus'), h('small', {}, 'Two players, one keyboard or two pads')),
-    h('button.art-mode', { 'data-nav': true, id: 'menu-training', onclick: hd.training }, h('b', {}, 'Training'), h('small', {}, 'Practice combos on a dummy')),
+    h(
+      'section.art-modes-col',
+      { 'aria-labelledby': 'modes-separate' },
+      h('p.art-modes-title', { id: 'modes-separate' }, 'Play games separately'),
+      h('p.art-modes-game', {}, 'FOX Fighting Arena'),
+      h('button.art-mode', { 'data-nav': true, id: 'menu-cpu2', onclick: hd.cpu }, h('b', {}, 'Solo'), h('small', {}, 'Best of three against the CPU')),
+      h('button.art-mode', { 'data-nav': true, id: 'menu-versus', onclick: hd.versus }, h('b', {}, 'Versus'), h('small', {}, 'Two players, one keyboard or two pads')),
+      h('button.art-mode', { 'data-nav': true, id: 'menu-training', onclick: hd.training }, h('b', {}, 'Training'), h('small', {}, 'Practice combos on a dummy')),
+      h('p.art-modes-game', {}, 'FOX Jetski Racing ', h('span.art-new', {}, 'New')),
+      h('button.art-mode.jet', { 'data-nav': true, id: 'menu-jetski', onclick: hd.jetski }, h('b', {}, 'Jetski Racing'), h('small', {}, 'Three races in 3D: against the CPU, or a friend online')),
+    ),
+    h(
+      'section.art-modes-col',
+      { 'aria-labelledby': 'modes-challenge' },
+      h('p.art-modes-title', { id: 'modes-challenge' }, 'FOX Ultimate Challenge'),
+      h(
+        'button.art-mode.challenge',
+        { 'data-nav': true, id: 'menu-challenge', onclick: hd.challenge },
+        h('b', {}, 'Start the challenge'),
+        h('small', {}, 'One rival through every game. The stage results add up.'),
+        h(
+          'span.art-stages',
+          {},
+          h('span', {}, h('i', {}, '1'), 'Fighting Arena'),
+          h('span', {}, h('i', {}, '2'), 'Jetski Racing'),
+          h('span.soon', {}, h('i', {}, '3'), 'Coming soon'),
+        ),
+      ),
+    ),
   );
   const stage = h(
     'div.art-stage',

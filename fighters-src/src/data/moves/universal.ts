@@ -11,12 +11,12 @@ export const CLIMAX_NAMES: Record<string, string> = {
   fox: 'Nine-Tail Eclipse',
   nyx: 'Night Without Dawn',
   orin: 'The Last Forge',
-  bastion: 'Seawall Cataclysm',
+  bastion: 'Leviathan Maelstrom',
   mira: 'Code Blue',
   null: 'Blood Moon',
-  pip: 'Sherwood Rain',
+  pip: 'Prism Bloom',
   owl: 'Final Chapter',
-  nova: 'Talon Dive',
+  nova: 'Supernova Talon',
   vibe: 'Mic Drop',
 };
 

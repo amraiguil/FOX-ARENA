@@ -5,6 +5,14 @@ import { AnimationController, RigInfo } from './animation-controller';
 
 const YAW = (60 * Math.PI) / 180;
 
+/** How a climax restyles a fighter this frame (see FighterView.applyLook). */
+export interface FighterLook {
+  dx: number;
+  dy: number;
+  mode: 'normal' | 'hidden' | 'silhouette' | 'xray';
+  amt: number;
+}
+
 /** Visual representation of one fighter: model, skeleton animation, hit flash, turn and ground contact. */
 export class FighterView {
   readonly root = new THREE.Group();
@@ -184,6 +192,44 @@ export class FighterView {
     // rise immediately (never visibly sink), settle back gently
     this.floorLift = need > this.floorLift ? need : this.floorLift + (need - this.floorLift) * Math.min(1, dt * 8);
     this.model.position.y += this.floorLift;
+  }
+
+  private lookMode: FighterLook['mode'] = 'normal';
+  private baseColors: THREE.Color[] | null = null;
+
+  /**
+   * A climax can restyle a fighter for a moment (applied after sync, every frame): shift the body
+   * (visual only), fade it out (camouflage), turn it into a black ink silhouette, or an X-ray glow.
+   */
+  applyLook(look: FighterLook | null): void {
+    const l = look ?? { dx: 0, dy: 0, mode: 'normal' as const, amt: 0 };
+    this.root.position.x += l.dx;
+    this.root.position.y += l.dy;
+    if (l.mode === 'normal' && this.lookMode === 'normal') return;
+    if (!this.baseColors) this.baseColors = this.materials.map((m) => m.color.clone());
+    const amt = l.mode === 'normal' ? 0 : Math.max(0, Math.min(1, l.amt));
+    this.lookMode = amt > 0 ? l.mode : 'normal';
+    const xray = new THREE.Color('#5fd8ff');
+    this.materials.forEach((m, i) => {
+      m.color.copy(this.baseColors![i]);
+      let op = this.opacity;
+      if (l.mode === 'silhouette') {
+        m.color.lerp(new THREE.Color(0, 0, 0), amt);
+        m.emissive.lerp(new THREE.Color(0, 0, 0), amt);
+      } else if (l.mode === 'xray') {
+        m.color.lerp(new THREE.Color('#06142a'), amt);
+        m.emissive.lerp(xray, amt * 0.8);
+        op = Math.min(op, 1 - amt * 0.55);
+      } else if (l.mode === 'hidden') {
+        op = Math.min(op, 1 - amt);
+      }
+      const t = op < 0.999;
+      if (m.transparent !== t) m.needsUpdate = true;
+      m.transparent = t;
+      m.opacity = op;
+      m.depthWrite = !t;
+    });
+    this.model.visible = this.opacity > 0 && !(l.mode === 'hidden' && amt >= 0.999);
   }
 
   dispose(): void {
