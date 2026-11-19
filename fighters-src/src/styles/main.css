@@ -1553,3 +1553,50 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 /* frame the marina so the riders' heads clear the race panel, as in the mock-up */
 .jet-lobby { background: linear-gradient(180deg, rgba(2, 28, 46, 0.3) 0, rgba(2, 28, 46, 0) 20%, rgba(2, 28, 46, 0) 75%, rgba(2, 28, 46, 0.25) 100%), var(--bg) 58% 8% / auto 114% no-repeat, #0a5a74; }
 @media (max-aspect-ratio: 4/3) { .jet-lobby { background-size: auto, cover; background-position: 0 0, 62% center; } }
+
+/* ------------------------------------------------ Jetski lobby as the supplied picture
+   The picture is shown whole and untouched; see-through buttons sit over the ones painted in it. */
+.jet-lobby.jl-pic { display: block; padding: 0; overflow: hidden; background: #0b6a86; }
+.jet-lobby.jl-pic::before { content: ''; position: absolute; inset: -40px; background: var(--pic) center / cover no-repeat; filter: blur(28px) saturate(1.1); opacity: 0.9; }
+.jl-stage { position: absolute; left: 50%; top: 50%; width: min(100vw, calc(100dvh * 1679 / 937)); aspect-ratio: 1679 / 937; transform: translate(-50%, -50%); container-type: inline-size; }
+.jl-picture { position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+.jl-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.jl-hit { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 0.35cqw; transition: background-color 0.12s, box-shadow 0.12s; -webkit-tap-highlight-color: transparent; }
+.jl-hit:hover { background: rgba(255, 255, 255, 0.14); }
+.jl-hit:active { background: rgba(255, 255, 255, 0.24); }
+.jl-hit:focus-visible { outline: none; box-shadow: 0 0 0 0.22cqw #fff, 0 0 1.2cqw rgba(255, 255, 255, 0.8); }
+.jl-hit[hidden] { display: none; }
+.jl-hit.jp-seg, .jl-hit.jp-start { clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); border-radius: 0; }
+.jl-hit.jp-start { clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); }
+.jl-hit.jp-back { clip-path: polygon(13% 0, 100% 0, 87% 100%, 0 100%); border-radius: 0; }
+.jl-hit.jp-tab { border-radius: 0; }
+.jl-hit.jp-seg:focus-visible, .jl-hit.jp-start:focus-visible, .jl-hit.jp-back:focus-visible { box-shadow: inset 0 0 0 0.25cqw #fff; background: rgba(255, 255, 255, 0.18); }
+
+/* marks: only drawn where the current choice differs from the one painted in the picture */
+.jl-marks { position: absolute; inset: 0; pointer-events: none; }
+.jl-mark { position: absolute; display: grid; place-items: center; font: 600 1.32cqw/1 var(--ui); color: #fff; }
+.jl-mark.tile-off { box-shadow: inset 0 0 0 0.28cqw #19d4e6, 0 0 0.5cqw rgba(25, 212, 230, 0.6); border-radius: 0.3cqw; background: transparent; outline: 0.5cqw solid rgba(8, 60, 78, 0.92); outline-offset: 0.05cqw; }
+.jl-mark.tile-on { box-shadow: inset 0 0 0 0.3cqw #e2ff3a, 0 0 1.2cqw rgba(210, 255, 60, 0.9); border-radius: 0.3cqw; }
+.jl-mark.seg-off { clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); background: linear-gradient(180deg, #3d4a4a, #2a3434); box-shadow: inset 0 0 0 0.12cqw rgba(255, 255, 255, 0.25); }
+.jl-mark.seg-on { clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); background: linear-gradient(100deg, #e9ff6a, #b4ff20 55%, #86e012); color: #10200a; font-weight: 700; }
+.jl-mark.rival-off { background: rgba(36, 44, 50, 0.95); box-shadow: inset 0 0 0 0.18cqw rgba(60, 220, 235, 0.8); border-radius: 0.25cqw; }
+.jl-mark.rival-on { box-shadow: inset 0 0 0 0.24cqw #ff4a3a, 0 0 0.9cqw rgba(255, 70, 50, 0.85); border-radius: 0.25cqw; }
+.jl-mark.tab-dim { background: rgba(10, 50, 70, 0.5); }
+.jl-mark.tab-lit { background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(220, 250, 255, 0.2)); }
+
+/* another rider than FOX: their card is laid over the painted one */
+.jl-alt { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.18s; }
+.jl-alt.on { opacity: 1; }
+.jl-alt-card { position: absolute; overflow: hidden; border-radius: 0.5cqw; background: linear-gradient(160deg, rgba(190, 235, 250, 0.82), rgba(120, 190, 215, 0.78)); box-shadow: inset 0 0 0 0.1cqw rgba(225, 250, 255, 0.85), 0 0 1.4cqw rgba(160, 240, 255, 0.45); backdrop-filter: blur(20px); }
+.jl-alt-art { position: absolute; left: 50%; top: -4%; height: 205%; width: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 0.6cqw 1cqw rgba(0, 20, 30, 0.45)); }
+.jl-alt-plate { position: absolute; left: 0; right: 0; bottom: 0; height: 10.2%; display: flex; align-items: center; justify-content: center; gap: 0.9cqw; background: linear-gradient(90deg, rgba(4, 40, 58, 0.55), rgba(4, 40, 58, 0.85) 45%, rgba(4, 40, 58, 0.6)); border-top: 0.08cqw solid rgba(120, 240, 255, 0.7); }
+.jl-alt-plate i { width: 9cqw; height: 0.12cqw; background: linear-gradient(90deg, transparent, rgba(200, 255, 255, 0.9)); }
+.jl-alt-plate b { font: italic 900 2.3cqw/1 var(--display); font-stretch: 78%; text-transform: uppercase; color: #b8ff2e; text-shadow: 0 0.12cqw 0 #153a06; }
+.jl-alt-plate span { font: 500 1.3cqw/1 var(--ui); color: #fff; }
+
+/* the online race panel, over the painted CPU panel */
+.jl-pane { position: absolute; overflow: auto; padding: 1.4cqw 1.8cqw; background: linear-gradient(160deg, rgba(40, 110, 135, 0.9), rgba(20, 75, 100, 0.92)); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 0.08cqw rgba(200, 250, 255, 0.5); font-size: max(12px, 1.05cqw); }
+.jl-pane[hidden] { display: none; }
+.jl-pane .jl-online { gap: 0.8cqw; padding: 0; }
+.jl-pane .cta { padding: 0.9cqw 2.4cqw; font-size: max(14px, 1.6cqw); }

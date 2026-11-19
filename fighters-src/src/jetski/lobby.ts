@@ -5,7 +5,6 @@ import type { CharacterDef } from '../combat/types';
 import { assetUrl } from '../engine/asset-loader';
 import { h, type Screen } from '../ui/dom';
 import { JetRoom, makeCode, onlineAvailable, quickMatch } from './net';
-import { TRACKS, type Track } from './tracks';
 
 export interface JetLobbyHandlers {
   back(): void;
@@ -24,43 +23,15 @@ export interface JetLobbyOpts {
   link?: JetRoom;
 }
 
-/** A course outline, drawn from above. */
-function courseMap(t: Track): HTMLCanvasElement {
-  const c = h('canvas.jl-course-map', { width: '120', height: '84', 'aria-hidden': 'true' }) as HTMLCanvasElement;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  const minX = Math.min(...t.xs);
-  const maxX = Math.max(...t.xs);
-  const minZ = Math.min(...t.zs);
-  const maxZ = Math.max(...t.zs);
-  const s = Math.min(104 / (maxX - minX), 68 / (maxZ - minZ));
-  const ox = (120 - (maxX - minX) * s) / 2;
-  const oz = (84 - (maxZ - minZ) * s) / 2;
-  g.beginPath();
-  for (let i = 0; i <= t.n; i += 2) g[i ? 'lineTo' : 'moveTo'](120 - ox - (t.xs[i % t.n] - minX) * s, 84 - oz - (t.zs[i % t.n] - minZ) * s);
-  g.closePath();
-  g.lineJoin = 'round';
-  g.strokeStyle = 'rgba(2, 40, 60, 0.45)';
-  g.lineWidth = 6;
-  g.stroke();
-  g.strokeStyle = '#e9fbff';
-  g.lineWidth = 3;
-  g.stroke();
-  g.fillStyle = '#b8ff2e';
-  g.beginPath();
-  g.arc(120 - ox - (t.xs[0] - minX) * s, 84 - oz - (t.zs[0] - minZ) * s, 4, 0, Math.PI * 2);
-  g.fill();
-  return c;
-}
-
 /**
  * FOX Jetski Racing lobby: pick a rider, then race the CPU or a friend on another device
  * (create a race and share its code, join with a code, or take the next free opponent).
  */
 export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
-  let rider = getCharacter(opts.link?.local.c ?? opts.rider ?? opts.profiles.active?.avatar ?? 'fox');
+  // opens as the picture shows it: FOX, easy, a random rival (an online race keeps its rider)
+  let rider = getCharacter(opts.link?.local.c ?? 'fox');
   let rival: CharacterDef | null = null;
-  let difficulty: Difficulty = opts.difficulty;
+  let difficulty: Difficulty = 'easy';
   let tab: 'cpu' | 'online' = opts.link ? 'online' : 'cpu';
   let link: JetRoom | null = opts.link ?? null;
   let online: boolean | null = null;
@@ -71,11 +42,6 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
   let offLink: (() => void) | null = null;
   let disposed = false;
 
-  const art = h('img.jl-art', { alt: '', draggable: 'false' }) as HTMLImageElement;
-  const riderName = h('b.jl-rider-name', {});
-  const riderTag = h('span.jl-rider-tag', {});
-  const grid = h('div.jl-grid', { role: 'radiogroup', 'aria-label': 'Choose your rider' });
-  const side = h('div.jl-side', {});
   const nameInput = h('input.jl-input', { id: 'jet-name', type: 'text', maxlength: '14', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your name in the race', value: opts.link?.local.n ?? opts.profiles.active?.name ?? `Racer${Math.floor(10 + Math.random() * 90)}` }) as HTMLInputElement;
   const codeInput = h('input.jl-input.jl-code-input', { id: 'jet-code', type: 'text', maxlength: '4', autocomplete: 'off', spellcheck: 'false', placeholder: 'CODE', 'aria-label': 'Race code' }) as HTMLInputElement;
   for (const el of [nameInput, codeInput]) el.addEventListener('keydown', (e) => e.stopPropagation());
@@ -88,27 +54,6 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
 
   const face = (id: string) => assetUrl(`assets/ui/faces/${id}.webp`);
   const myName = () => nameInput.value.trim().slice(0, 14) || 'Racer';
-
-  const pickRider = (c: CharacterDef) => {
-    rider = c;
-    link?.set({ c: c.id });
-    renderRider();
-  };
-  const renderRider = () => {
-    art.src = assetUrl(`assets/ui/showcase/${rider.id}.webp`);
-    riderName.textContent = rider.displayName;
-    riderTag.textContent = rider.title ?? '';
-    grid.replaceChildren(
-      ...ROSTER.map((c) =>
-        h(
-          'button.jl-face',
-          { 'data-nav': true, role: 'radio', 'aria-checked': String(c.id === rider.id), 'aria-label': c.displayName, id: `jet-rider-${c.id}`, onclick: () => pickRider(c) },
-          h('img', { src: face(c.id), alt: '', draggable: 'false' }),
-          h('span', {}, c.displayName),
-        ),
-      ),
-    );
-  };
 
   /* ------------------------------------------------------------ online */
 
@@ -259,129 +204,121 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
     );
   };
 
-  const cpuPanel = (): HTMLElement =>
-    h(
-      'div.jl-cpu',
-      {},
-      h('p.jl-label', {}, 'Difficulty'),
-      h(
-        'div.segmented',
-        {},
-        ...(['easy', 'normal', 'hard'] as Difficulty[]).map((d) =>
-          h(
-            'button.seg',
-            {
-              'data-nav': true,
-              'aria-pressed': String(d === difficulty),
-              onclick: () => {
-                difficulty = d;
-                renderSide();
-              },
-            },
-            d[0].toUpperCase() + d.slice(1),
-          ),
-        ),
-      ),
-      h('p.jl-label', {}, 'Rival'),
-      h(
-        'div.jl-rivals',
-        {},
-        h(
-          'button.jl-rival.any',
-          {
-            'data-nav': true,
-            'aria-pressed': String(rival === null),
-            onclick: () => {
-              rival = null;
-              renderSide();
-            },
-          },
-          'Random',
-        ),
-        ...ROSTER.map((c) =>
-          h(
-            'button.jl-rival',
-            {
-              'data-nav': true,
-              'aria-pressed': String(rival?.id === c.id),
-              'aria-label': c.displayName,
-              title: c.displayName,
-              onclick: () => {
-                rival = c;
-                renderSide();
-              },
-            },
-            h('img', { src: face(c.id), alt: '' }),
-          ),
-        ),
-      ),
-      h(
-        'button.cta',
-        {
-          'data-nav': true,
-          id: 'jet-start-cpu',
-          onclick: () => {
-            const pool = ROSTER.filter((c) => c.id !== rider.id);
-            hd.cpu(rider, rival ?? pool[Math.floor(Math.random() * pool.length)], difficulty);
-          },
-        },
-        'Start the race',
-      ),
-    );
 
-  const renderSide = () => {
-    const keep = document.activeElement?.id;
-    side.replaceChildren(
-      h(
-        'div.jl-tabs',
-        { role: 'tablist' },
-        ...(
-          [
-            ['cpu', 'Race the CPU'],
-            ['online', 'Race online'],
-          ] as const
-        ).map(([id, label]) =>
-          h(
-            'button.jl-tab',
-            {
-              'data-nav': true,
-              role: 'tab',
-              id: `jet-tab-${id}`,
-              'aria-selected': String(tab === id),
-              onclick: () => {
-                tab = id;
-                renderSide();
-              },
-            },
-            label,
-          ),
-        ),
-      ),
-      tab === 'cpu' ? cpuPanel() : onlinePanel(),
-    );
-    if (keep) (side.querySelector(`#${CSS.escape(keep)}`) as HTMLElement | null)?.focus({ preventScroll: true });
+  /* ------------------------------------------------------------ the picture */
+  // The menu is the supplied picture, shown whole and unchanged. Each button in it gets a
+  // see-through hit area laid exactly over it (coordinates in the picture's own pixels).
+  const PW = 1679;
+  const PH = 937;
+  const at = (x1: number, y1: number, x2: number, y2: number) =>
+    `left:${((x1 / PW) * 100).toFixed(3)}%;top:${((y1 / PH) * 100).toFixed(3)}%;width:${(((x2 - x1) / PW) * 100).toFixed(3)}%;height:${(((y2 - y1) / PH) * 100).toFixed(3)}%`;
+  const TILE_X: Array<[number, number]> = [[31, 129], [135, 230], [237, 332], [341, 436], [443, 538], [546, 641], [648, 743], [751, 846]];
+  const RIVAL_X: Array<[number, number]> = [[1038, 1101], [1107, 1170], [1177, 1240], [1246, 1309], [1316, 1379], [1386, 1450], [1456, 1519], [1526, 1589]];
+  const DIFF_X: Record<Difficulty, [number, number]> = { easy: [924, 1022], normal: [1024, 1138], hard: [1140, 1234] };
+  /** what the picture itself shows as chosen */
+  const PIC = { rider: 'fox', difficulty: 'easy' as Difficulty };
+
+  const pictureUrl = new URL(assetUrl('assets/ui/jetski-menu.webp'), document.baseURI).href;
+  const stage = h('div.jl-stage', {});
+  const marks = h('div.jl-marks', { 'aria-hidden': 'true' });
+  // another rider than the one painted in the picture: their card is laid over FOX's
+  const altArt = h('img.jl-alt-art', { alt: '', draggable: 'false' }) as HTMLImageElement;
+  const altName = h('b', {});
+  const altTag = h('span', {});
+  const alt = h('div.jl-alt', { 'aria-hidden': 'true' }, h('div.jl-alt-card', { style: at(155, 205, 730, 672) }, altArt, h('div.jl-alt-plate', {}, h('i', {}), altName, altTag)));
+  const pane = h('div.jl-pane', { style: at(892, 178, 1652, 528) });
+  const live = h('p.jl-live', { 'aria-live': 'polite' });
+
+  const hit = (cls: string, box: string, label: string, onclick: () => void, extra: Record<string, string | boolean> = {}) =>
+    h(`button.jl-hit${cls}`, { 'data-nav': true, style: box, 'aria-label': label, title: label, onclick, ...extra });
+
+  const pickRider = (c: CharacterDef) => {
+    rider = c;
+    link?.set({ c: c.id });
+    render();
+  };
+  const goCpu = () => {
+    const pool = ROSTER.filter((c) => c.id !== rider.id);
+    hd.cpu(rider, rival ?? pool[Math.floor(Math.random() * pool.length)], difficulty);
   };
 
-  const el = h(
-    'section.screen.jet-lobby',
-    { style: `--bg:url('${new URL(assetUrl('assets/ui/jetski-marina.webp'), document.baseURI).href}')` },
-    h(
-      'header.jl-head',
-      {},
-      h('button.jl-back', { 'data-nav': true, id: 'jet-back', onclick: () => hd.back() }, '‹ Games'),
-      h('div', {}, h('h1', {}, 'FOX Jetski Racing'), h('p', {}, 'Three rounds on three courses. First place scores 3, second scores 1.')),
+  const hits = [
+    hit('.jp-back', at(22, 32, 152, 88), 'Back to games', () => hd.back(), { id: 'jet-back' }),
+    ...ROSTER.map((c, i) => hit('.jp-tile', at(TILE_X[i][0], 684, TILE_X[i][1], 780), `Ride as ${c.displayName}`, () => pickRider(c), { id: `jet-rider-${c.id}`, role: 'radio' })),
+    hit('.jp-tab', at(890, 115, 1272, 176), 'Race the CPU', () => setTab('cpu'), { id: 'jet-tab-cpu', role: 'tab' }),
+    hit('.jp-tab', at(1280, 115, 1652, 176), 'Race online', () => setTab('online'), { id: 'jet-tab-online', role: 'tab' }),
+    ...(['easy', 'normal', 'hard'] as Difficulty[]).map((d) =>
+      hit('.jp-seg', at(DIFF_X[d][0], 240, DIFF_X[d][1], 290), `Difficulty: ${d}`, () => {
+        difficulty = d;
+        render();
+      }, { id: `jet-diff-${d}` }),
     ),
-    h('div.jl-rider', {}, h('div.jl-art-wrap', {}, art), h('div.jl-rider-plate', {}, riderName, riderTag), grid),
-    side,
-    h(
-      'footer.jl-courses',
-      { 'aria-label': 'The three courses' },
-      ...TRACKS.map((t, i) => h('div.jl-course', {}, courseMap(t), h('span', {}, h('small', {}, `Round ${i + 1}`), h('b', {}, t.name), h('small', {}, `${t.laps} laps · ${Math.round(t.length)} m`)))),
-      h('p.jl-keys', {}, h('kbd', {}, 'W'), h('kbd', {}, 'A'), h('kbd', {}, 'S'), h('kbd', {}, 'D'), ' or arrows to ride · ', h('kbd', {}, 'Space'), ' boost · ', h('kbd', {}, 'Shift'), ' drift · red R buoys on your right, yellow L on your left'),
+    hit('.jp-rival', at(924, 345, 1031, 407), 'Random rival', () => {
+      rival = null;
+      render();
+    }, { id: 'jet-rival-any' }),
+    ...ROSTER.map((c, i) =>
+      hit('.jp-rival', at(RIVAL_X[i][0], 346, RIVAL_X[i][1], 407), `Race against ${c.displayName}`, () => {
+        rival = c;
+        render();
+      }, { id: `jet-rival-${c.id}` }),
     ),
-  );
+    hit('.jp-start', at(927, 431, 1270, 500), 'Start the race', goCpu, { id: 'jet-start-cpu' }),
+  ];
+  const cpuHits = hits.filter((b) => /^jet-(diff|rival|start)/.test(b.id));
 
-  renderRider();
+  /** marks drawn on the picture only where the choice differs from what it shows */
+  const mark = (cls: string, box: string, text?: string) => h(`div.jl-mark${cls}`, { style: box }, text ?? null);
+  const render = () => {
+    const out: HTMLElement[] = [];
+    if (rider.id !== PIC.rider) {
+      out.push(mark('.tile-off', at(TILE_X[0][0], 684, TILE_X[0][1], 780)));
+      const i = ROSTER.findIndex((c) => c.id === rider.id);
+      out.push(mark('.tile-on', at(TILE_X[i][0], 684, TILE_X[i][1], 780)));
+      altArt.src = assetUrl(`assets/ui/showcase/${rider.id}.webp`);
+      altName.textContent = rider.displayName;
+      altTag.textContent = rider.title ?? '';
+    }
+    alt.classList.toggle('on', rider.id !== PIC.rider);
+    if (tab === 'cpu') {
+      if (difficulty !== PIC.difficulty) {
+        out.push(mark('.seg-off', at(DIFF_X.easy[0], 240, DIFF_X.easy[1], 290), 'Easy'));
+        out.push(mark('.seg-on', at(DIFF_X[difficulty][0], 240, DIFF_X[difficulty][1], 290), difficulty[0].toUpperCase() + difficulty.slice(1)));
+      }
+      if (rival) {
+        out.push(mark('.rival-off', at(924, 345, 1031, 407), 'Random'));
+        const i = ROSTER.findIndex((c) => c.id === rival!.id);
+        out.push(mark('.rival-on', at(RIVAL_X[i][0], 346, RIVAL_X[i][1], 407)));
+      }
+    } else {
+      out.push(mark('.tab-dim', at(890, 115, 1272, 176)));
+      out.push(mark('.tab-lit', at(1280, 115, 1652, 176)));
+    }
+    marks.replaceChildren(...out);
+    for (const b of hits) {
+      if (b.id.startsWith('jet-rider-')) b.setAttribute('aria-checked', String(b.id === `jet-rider-${rider.id}`));
+      if (b.id.startsWith('jet-diff-')) b.setAttribute('aria-pressed', String(b.id === `jet-diff-${difficulty}`));
+      if (b.id.startsWith('jet-rival-')) b.setAttribute('aria-pressed', String(b.id === `jet-rival-${rival?.id ?? 'any'}`));
+      if (b.id.startsWith('jet-tab-')) b.setAttribute('aria-selected', String(b.id === `jet-tab-${tab}`));
+    }
+    for (const b of cpuHits) b.hidden = tab !== 'cpu';
+    pane.hidden = tab !== 'online';
+    live.textContent = `${rider.displayName}${tab === 'cpu' ? `, ${difficulty}, rival ${rival?.displayName ?? 'random'}` : ', racing online'}`;
+  };
+  const renderSide = () => {
+    const keep = document.activeElement?.id;
+    if (tab === 'online') pane.replaceChildren(onlinePanel());
+    render();
+    if (keep) (el.querySelector(`#${CSS.escape(keep)}`) as HTMLElement | null)?.focus({ preventScroll: true });
+  };
+  const setTab = (t: 'cpu' | 'online') => {
+    tab = t;
+    renderSide();
+  };
+
+  stage.append(h('img.jl-picture', { src: pictureUrl, alt: 'FOX Jetski Racing', draggable: 'false' }), alt, marks, pane, ...hits);
+  const el = h('section.screen.jet-lobby.jl-pic', { style: `--pic:url('${pictureUrl}')` }, stage, live);
+
   renderSide();
   void onlineAvailable().then((ok) => {
     online = ok;
