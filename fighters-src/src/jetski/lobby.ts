@@ -231,7 +231,7 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
     'div.jl-alt',
     { 'aria-hidden': 'true' },
     h('img.jl-alt-clean', { src: cleanUrl, alt: '', draggable: 'false' }),
-    h('div.jl-alt-stand', { style: at(160, 100, 726, 626) }, altArt),
+    h('div.jl-alt-stand', { style: at(160, 214, 726, 620) }, h('div.jl-alt-frame', {}, altArt)),
     h('div.jl-alt-plate', { style: at(160, 628, 726, 670) }, h('i', {}), altName, altTag),
   );
   const pane = h('div.jl-pane', { style: at(892, 178, 1652, 528) });
@@ -283,7 +283,7 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
       out.push(mark('.tile-off', at(TILE_X[0][0], 684, TILE_X[0][1], 780)));
       const i = ROSTER.findIndex((c) => c.id === rider.id);
       out.push(mark('.tile-on', at(TILE_X[i][0], 684, TILE_X[i][1], 780)));
-      altArt.src = assetUrl(`assets/ui/showcase/${rider.id}.webp`);
+      altArt.src = assetUrl(`assets/ui/busts/${rider.id}.webp`);
       altName.textContent = rider.displayName;
       altTag.textContent = rider.title ?? '';
     }
