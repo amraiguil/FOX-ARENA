@@ -40,8 +40,8 @@ function courseMap(t: Track): HTMLCanvasElement {
   for (let i = 0; i <= t.n; i += 2) g[i ? 'lineTo' : 'moveTo'](120 - ox - (t.xs[i % t.n] - minX) * s, 84 - oz - (t.zs[i % t.n] - minZ) * s);
   g.closePath();
   g.lineJoin = 'round';
-  g.strokeStyle = 'rgba(2, 30, 50, 0.9)';
-  g.lineWidth = 7;
+  g.strokeStyle = 'rgba(2, 40, 60, 0.45)';
+  g.lineWidth = 6;
   g.stroke();
   g.strokeStyle = '#e9fbff';
   g.lineWidth = 3;
@@ -364,7 +364,7 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
 
   const el = h(
     'section.screen.jet-lobby',
-    { style: `--bg:url('${assetUrl('assets/ui/jetski-bg.webp')}')` },
+    { style: `--bg:url('${assetUrl('assets/ui/jetski-marina.webp')}')` },
     h(
       'header.jl-head',
       {},

@@ -1475,3 +1475,81 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .sig-word.side-1 { right: 8%; transform-origin: right center; }
 @keyframes sigWord { 0% { opacity: 0; transform: scale(3) rotate(-12deg); } 18% { opacity: 1; transform: scale(1) rotate(-6deg); } 26% { transform: scale(1.12) rotate(-6deg) translateX(4px); } 34% { transform: scale(1) rotate(-6deg) translateX(-4px); } 80% { opacity: 1; transform: scale(1) rotate(-6deg); } 100% { opacity: 0; transform: scale(1.3) rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .sig-word { animation: none; } }
+
+/* ------------------------------------------------ Jetski lobby: frosted-glass look (matches the menu mock-up)
+   Bright marina backdrop, frosted panels with pale cyan borders, lime for the choices that are on. */
+.jet-lobby { --glass: linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(170, 235, 250, 0.1) 60%, rgba(120, 210, 235, 0.14)); --glass-line: rgba(215, 250, 255, 0.6); --teal: #2fd6dc; --ink: #072a3f;
+  background: linear-gradient(180deg, rgba(2, 28, 46, 0.38) 0, rgba(2, 28, 46, 0) 22%, rgba(2, 28, 46, 0) 70%, rgba(2, 28, 46, 0.3) 100%), var(--bg) center / cover no-repeat, #0a5a74;
+  padding-top: clamp(14px, 3vh, 26px); }
+.jet-lobby .jl-head h1 { color: #fff; text-shadow: 0 2px 0 #0b3a2a, 0 0 2px #0b3a2a, 3px 4px 0 rgba(4, 30, 26, 0.55); -webkit-text-stroke: 1.5px #1d4a18; paint-order: stroke fill; }
+.jet-lobby .jl-head p { color: #fff; text-shadow: 0 1px 4px rgba(0, 30, 50, 0.7); }
+.jet-lobby .jl-back { color: #fff; background: var(--glass), rgba(20, 70, 95, 0.35); box-shadow: inset 0 0 0 1.5px var(--glass-line); backdrop-filter: blur(10px); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding: 12px 30px 12px 26px; font-size: 1.15rem; }
+.jet-lobby .jl-back:hover, .jet-lobby .jl-back:focus-visible { background: var(--teal); color: var(--ink); }
+
+/* the rider card: a frosted pane the showcase art stands in, the head rising above its top edge */
+.jet-lobby .jl-rider { gap: 12px; padding-top: 3vh; }
+.jet-lobby .jl-art-wrap { overflow: visible; margin-right: 12%; background: var(--glass); box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 10px 30px rgba(0, 30, 50, 0.25); backdrop-filter: blur(16px) saturate(1.15); border-radius: 6px; }
+.jet-lobby .jl-art { inset: auto 0 0 0; height: 122%; top: auto; -webkit-mask-image: none; mask-image: none; object-position: center bottom; filter: drop-shadow(0 10px 18px rgba(0, 20, 30, 0.45)); }
+.jet-lobby .jl-rider-plate { justify-self: stretch; margin: -58px 12% 0 0; position: relative; z-index: 1; padding: 8px 16px 8px 18px; align-items: center; background: linear-gradient(90deg, rgba(4, 34, 52, 0.15), rgba(4, 34, 52, 0.55) 45%, rgba(4, 34, 52, 0.35)); clip-path: none; border-top: 1px solid rgba(215, 250, 255, 0.35); border-radius: 0 0 6px 6px; }
+.jet-lobby .jl-rider-plate::before { content: ''; width: 26%; height: 2px; background: linear-gradient(90deg, transparent, rgba(225, 255, 255, 0.85)); }
+.jet-lobby .jl-rider-name { color: #b8ff2e; text-shadow: 0 2px 0 #183a08; }
+.jet-lobby .jl-rider-tag { color: #fff; font-size: 1rem; }
+
+/* rider tiles: teal frames, lime for the one picked */
+.jet-lobby .jl-grid { gap: 8px; }
+.jet-lobby .jl-face { aspect-ratio: 0.98; background: linear-gradient(180deg, #0f3e55, #071f30); box-shadow: inset 0 0 0 2px var(--teal); border-radius: 3px; }
+.jet-lobby .jl-face img { height: calc(100% - 18px); object-position: center 20%; }
+.jet-lobby .jl-face span { inset: auto 0 0 0; height: 18px; display: grid; place-items: center; font: 800 0.72rem/1 var(--ui); background: #061c2b; letter-spacing: 0.02em; }
+.jet-lobby .jl-face[aria-checked='true'] { box-shadow: inset 0 0 0 3px #d9ff3a, 0 0 16px rgba(210, 255, 60, 0.75); }
+.jet-lobby .jl-face:hover, .jet-lobby .jl-face:focus-visible { box-shadow: inset 0 0 0 3px #fff; }
+
+/* the race panel: a frosted pane, the open tab clear glass with dark lettering, a cut corner top right */
+.jet-lobby .jl-side { background: var(--glass); backdrop-filter: blur(18px) saturate(1.2); box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 0 0 1px rgba(47, 214, 220, 0.35), 0 12px 34px rgba(0, 30, 50, 0.25); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%); margin-top: 3vh; overflow: auto; }
+.jet-lobby .jl-tabs { position: relative; box-shadow: inset 0 -2px 0 rgba(47, 214, 220, 0.85), 0 2px 10px rgba(47, 214, 220, 0.35); }
+.jet-lobby .jl-tab { padding: 16px 10px; font-size: clamp(1.05rem, 2.8vh, 1.5rem); color: #d8fbff; background: linear-gradient(180deg, rgba(40, 170, 190, 0.45), rgba(20, 110, 140, 0.35)); text-shadow: 0 1px 2px rgba(0, 30, 50, 0.6); }
+.jet-lobby .jl-tab[aria-selected='true'] { color: var(--ink); background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(220, 250, 255, 0.3)); text-shadow: none; clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 100%, 0 100%); }
+.jet-lobby .jl-tab:not([aria-selected='true']) { clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 34px 100%, 0 0); margin-left: -34px; padding-left: 44px; }
+.jet-lobby .jl-tab:hover, .jet-lobby .jl-tab:focus-visible { box-shadow: inset 0 -3px 0 #fff; }
+.jet-lobby .jl-cpu, .jet-lobby .jl-online { gap: 14px; padding: clamp(18px, 3.4vh, 30px) clamp(18px, 2.2vw, 30px) clamp(18px, 3.4vh, 30px); }
+.jet-lobby .jl-label { color: #fff; font-size: 1.05rem; text-shadow: 0 1px 3px rgba(0, 30, 50, 0.75); }
+.jet-lobby .segmented { padding: 3px; gap: 0; background: rgba(8, 30, 40, 0.72); border: 1.5px solid rgba(215, 250, 255, 0.45); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.jet-lobby .seg { padding: 12px 22px; font: 600 1.08rem/1 var(--ui); color: #e8f6f8; background: transparent; box-shadow: none; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.jet-lobby .seg + .seg { border-left: 1px solid rgba(215, 250, 255, 0.22); }
+.jet-lobby .seg[aria-pressed='true'] { color: #0b2a08; background: linear-gradient(100deg, #e6ff6a, #b8ff2e 50%, #7fe21a); box-shadow: 0 0 16px rgba(190, 255, 60, 0.6); }
+.jet-lobby .jl-rivals { gap: 8px; }
+.jet-lobby .jl-rival { width: 52px; height: 52px; background: #0c3044; box-shadow: inset 0 0 0 2px var(--teal); border-radius: 2px; }
+.jet-lobby .jl-rival.any { height: 52px; padding: 0 20px; font: 700 1.02rem/1 var(--ui); color: #fff; background: rgba(40, 10, 10, 0.55); box-shadow: inset 0 0 0 3px #e2483a; }
+.jet-lobby .jl-rival[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #e2483a, 0 0 12px rgba(255, 80, 60, 0.5); background: rgba(40, 10, 10, 0.55); }
+.jet-lobby .jl-rival:not(.any)[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #d9ff3a, 0 0 14px rgba(210, 255, 60, 0.7); }
+.jet-lobby .jl-rival:hover, .jet-lobby .jl-rival:focus-visible { box-shadow: inset 0 0 0 3px #fff; }
+/* the start button trails a streak of light */
+.jet-lobby .jl-cpu .cta, .jet-lobby #jet-start-online, .jet-lobby #jet-create { position: relative; margin-top: 10px; padding: 18px 46px; font-size: clamp(1.5rem, 3.6vh, 2rem); color: #0b2008; background: linear-gradient(100deg, #f0ff8a 0, #c4ff2e 40%, #6fd30f 100%); clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); box-shadow: 0 0 26px rgba(190, 255, 60, 0.7); filter: drop-shadow(0 0 0 transparent); }
+.jet-lobby .jl-cpu { position: relative; }
+.jet-lobby .jl-cpu::after { content: ''; position: absolute; left: clamp(250px, 24vw, 330px); right: -10px; bottom: clamp(30px, 5vh, 44px); height: 34px; background: linear-gradient(90deg, rgba(200, 255, 70, 0.85), rgba(180, 255, 60, 0.35) 40%, transparent); clip-path: polygon(0 30%, 100% 0, 100% 18%, 0 100%); filter: blur(1px); pointer-events: none; }
+.jet-lobby .jl-btn { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1.5px var(--glass-line); }
+.jet-lobby .jl-note { color: #f0fbfd; text-shadow: 0 1px 3px rgba(0, 30, 50, 0.7); }
+.jet-lobby .jl-input { background: rgba(8, 30, 40, 0.6); border-color: rgba(215, 250, 255, 0.55); }
+
+/* the course bar along the bottom: one rounded frosted strip */
+.jet-lobby .jl-courses { padding: 10px 22px; gap: 8px 34px; background: var(--glass), rgba(10, 60, 80, 0.25); backdrop-filter: blur(16px) saturate(1.2); box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 10px 28px rgba(0, 30, 50, 0.3); border-radius: 14px; }
+.jet-lobby .jl-course-map { width: 96px; height: 67px; }
+.jet-lobby .jl-course b { font-size: 1.25rem; text-shadow: 0 1px 3px rgba(0, 30, 50, 0.7); }
+.jet-lobby .jl-course small { color: #fff; font-size: 0.88rem; }
+.jet-lobby .jl-keys { padding-left: 24px; border-left: 1.5px solid rgba(215, 250, 255, 0.5); font-size: 0.98rem; line-height: 1.9; color: #fff; text-shadow: 0 1px 3px rgba(0, 30, 50, 0.7); }
+.jet-lobby .jl-keys kbd { min-width: 1.9em; height: 1.9em; padding: 0 0.5em; font: 700 0.9rem/1 var(--ui); color: #fff; background: #0c1a14; border: 1.5px solid rgba(215, 250, 255, 0.55); border-radius: 4px; }
+@media (max-aspect-ratio: 4/5) { .jet-lobby .jl-art-wrap { margin-right: 0; } .jet-lobby .jl-rider-plate { margin-right: 0; } .jet-lobby .jl-cpu::after { display: none; } .jet-lobby .jl-keys { border-left: 0; padding-left: 0; } }
+/* second pass against the mock-up: bust portrait rising above the card, card inset from the left, panel up under the title */
+.jet-lobby .jl-rider { padding-top: clamp(40px, 9vh, 90px); }
+.jet-lobby .jl-art-wrap { margin-left: 8.5%; margin-right: 13%; clip-path: polygon(-30% -40%, 130% -40%, 130% 100%, -30% 100%); }
+.jet-lobby .jl-art { top: -11%; bottom: auto; left: 50%; right: auto; width: auto; height: 235%; max-width: none; object-fit: contain; transform: translateX(-50%); }
+.jet-lobby .jl-rider-plate { margin-left: 8.5%; margin-right: 13%; }
+.jet-lobby .jl-side { margin-top: 0; }
+.jet-lobby .jl-cpu { gap: 11px; padding-top: clamp(14px, 2.6vh, 24px); padding-bottom: clamp(14px, 2.6vh, 24px); }
+.jet-lobby .jl-rival.any { width: auto; }
+.jet-lobby .jl-cpu .cta { margin-top: 4px; }
+.jet-lobby .jl-rivals { gap: 6px; flex-wrap: nowrap; }
+.jet-lobby .jl-rival { width: 46px; height: 50px; flex: none; }
+.jet-lobby .jl-rival.any { padding: 0 16px; }
+/* frame the marina so the riders' heads clear the race panel, as in the mock-up */
+.jet-lobby { background: linear-gradient(180deg, rgba(2, 28, 46, 0.3) 0, rgba(2, 28, 46, 0) 20%, rgba(2, 28, 46, 0) 75%, rgba(2, 28, 46, 0.25) 100%), var(--bg) 58% 8% / auto 114% no-repeat, #0a5a74; }
+@media (max-aspect-ratio: 4/3) { .jet-lobby { background-size: auto, cover; background-position: 0 0, 62% center; } }
