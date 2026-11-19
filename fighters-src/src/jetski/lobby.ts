@@ -364,7 +364,7 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
 
   const el = h(
     'section.screen.jet-lobby',
-    { style: `--bg:url('${assetUrl('assets/ui/jetski-marina.webp')}')` },
+    { style: `--bg:url('${new URL(assetUrl('assets/ui/jetski-marina.webp'), document.baseURI).href}')` },
     h(
       'header.jl-head',
       {},

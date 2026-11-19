@@ -20,7 +20,7 @@ export interface MainMenuHandlers {
 let attractShown = false;
 
 // the menu's key art doubles as the backdrop of the game's other screens (settings, move list, results...)
-document.documentElement.style.setProperty('--menu-bg', `url('${assetUrl('assets/ui/menu-bg.webp')}')`);
+document.documentElement.style.setProperty('--menu-bg', `url('${new URL(assetUrl('assets/ui/menu-bg.webp'), document.baseURI).href}')`);
 
 export function keyHints(pairs: Array<[string[], string]>): HTMLElement {
   return h('ul.key-hints', {}, ...pairs.map(([keys, label]) => h('li', {}, ...keys.map((k) => h('kbd', {}, k)), h('span', {}, label))));
@@ -261,7 +261,7 @@ function foxLobby(hd: MainMenuHandlers, profiles: Profiles, toTitle: () => void)
   render();
   const root = h(
     'div.fx-lobby',
-    { style: `--bg:url('${assetUrl('assets/ui/menu-bg.webp')}')` },
+    { style: `--bg:url('${new URL(assetUrl('assets/ui/menu-bg.webp'), document.baseURI).href}')` },
     h('img.fx-logo', { src: assetUrl('assets/ui/fox-fighters-logo-v3.webp'), alt: 'FOX FIGHTERS', draggable: 'false' }),
     player,
     wallet,
