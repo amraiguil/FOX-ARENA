@@ -1585,15 +1585,16 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .jl-mark.tab-dim { background: rgba(10, 50, 70, 0.5); }
 .jl-mark.tab-lit { background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(220, 250, 255, 0.2)); }
 
-/* another rider than FOX: their card is laid over the painted one */
+/* another rider than FOX: the picture with FOX taken out of his card shows over that area, the rider stands in the card */
 .jl-alt { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.18s; }
 .jl-alt.on { opacity: 1; }
-.jl-alt-card { position: absolute; overflow: hidden; border-radius: 0.5cqw; background: linear-gradient(160deg, rgba(190, 235, 250, 0.82), rgba(120, 190, 215, 0.78)); box-shadow: inset 0 0 0 0.1cqw rgba(225, 250, 255, 0.85), 0 0 1.4cqw rgba(160, 240, 255, 0.45); backdrop-filter: blur(20px); }
-.jl-alt-art { position: absolute; left: 50%; top: -4%; height: 205%; width: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 0.6cqw 1cqw rgba(0, 20, 30, 0.45)); }
-.jl-alt-plate { position: absolute; left: 0; right: 0; bottom: 0; height: 10.2%; display: flex; align-items: center; justify-content: center; gap: 0.9cqw; background: linear-gradient(90deg, rgba(4, 40, 58, 0.55), rgba(4, 40, 58, 0.85) 45%, rgba(4, 40, 58, 0.6)); border-top: 0.08cqw solid rgba(120, 240, 255, 0.7); }
-.jl-alt-plate i { width: 9cqw; height: 0.12cqw; background: linear-gradient(90deg, transparent, rgba(200, 255, 255, 0.9)); }
-.jl-alt-plate b { font: italic 900 2.3cqw/1 var(--display); font-stretch: 78%; text-transform: uppercase; color: #b8ff2e; text-shadow: 0 0.12cqw 0 #153a06; }
-.jl-alt-plate span { font: 500 1.3cqw/1 var(--ui); color: #fff; }
+.jl-alt-clean { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; clip-path: inset(11.1% 55.8% 27.4% 0); }
+.jl-alt-stand { position: absolute; overflow: hidden; }
+.jl-alt-art { position: absolute; left: 50%; top: 0; height: 190%; width: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 0.6cqw 1cqw rgba(0, 20, 30, 0.45)); }
+.jl-alt-plate { position: absolute; display: flex; align-items: center; justify-content: center; gap: 0.8cqw; }
+.jl-alt-plate i { width: 9.5cqw; height: 0.12cqw; margin-right: 0.6cqw; background: linear-gradient(90deg, rgba(200, 255, 255, 0.15), rgba(225, 255, 255, 0.9)); }
+.jl-alt-plate b { font: italic 900 2.35cqw/1 var(--display); font-stretch: 78%; text-transform: uppercase; color: #b8ff2e; text-shadow: 0 0.12cqw 0 #153a06, 0 0 0.6cqw rgba(170, 255, 60, 0.45); }
+.jl-alt-plate span { font: 500 1.28cqw/1 var(--ui); color: #fff; text-shadow: 0 0.08cqw 0.2cqw rgba(0, 20, 30, 0.6); }
 
 /* the online race panel, over the painted CPU panel */
 .jl-pane { position: absolute; overflow: auto; padding: 1.4cqw 1.8cqw; background: linear-gradient(160deg, rgba(40, 110, 135, 0.9), rgba(20, 75, 100, 0.92)); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 0.08cqw rgba(200, 250, 255, 0.5); font-size: max(12px, 1.05cqw); }

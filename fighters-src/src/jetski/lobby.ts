@@ -221,11 +221,19 @@ export function jetLobby(opts: JetLobbyOpts, hd: JetLobbyHandlers): Screen {
   const pictureUrl = new URL(assetUrl('assets/ui/jetski-menu.webp'), document.baseURI).href;
   const stage = h('div.jl-stage', {});
   const marks = h('div.jl-marks', { 'aria-hidden': 'true' });
-  // another rider than the one painted in the picture: their card is laid over FOX's
+  // another rider than the one painted in the picture: the same picture with FOX taken out of
+  // his card (that area only) goes over it, and the chosen rider stands in the empty card
+  const cleanUrl = new URL(assetUrl('assets/ui/jetski-menu-card.webp'), document.baseURI).href;
   const altArt = h('img.jl-alt-art', { alt: '', draggable: 'false' }) as HTMLImageElement;
   const altName = h('b', {});
   const altTag = h('span', {});
-  const alt = h('div.jl-alt', { 'aria-hidden': 'true' }, h('div.jl-alt-card', { style: at(155, 205, 730, 672) }, altArt, h('div.jl-alt-plate', {}, h('i', {}), altName, altTag)));
+  const alt = h(
+    'div.jl-alt',
+    { 'aria-hidden': 'true' },
+    h('img.jl-alt-clean', { src: cleanUrl, alt: '', draggable: 'false' }),
+    h('div.jl-alt-stand', { style: at(160, 100, 726, 626) }, altArt),
+    h('div.jl-alt-plate', { style: at(160, 628, 726, 670) }, h('i', {}), altName, altTag),
+  );
   const pane = h('div.jl-pane', { style: at(892, 178, 1652, 528) });
   const live = h('p.jl-live', { 'aria-live': 'polite' });
 
