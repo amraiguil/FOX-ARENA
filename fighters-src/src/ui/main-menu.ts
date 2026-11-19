@@ -358,6 +358,8 @@ function foxArtMenu(hd: MainMenuHandlers, profiles: Profiles): HTMLElement {
     hot('menu-leaderboard', 'Leaderboard', [25, 640, 418, 715], comingSoon('Leaderboard'), '.art-slant'),
     hot('menu-events', 'Events', [25, 725, 410, 800], comingSoon('Events'), '.art-slant'),
     live.el,
+    // back to the game's main menu (all the games)
+    h('button.art-home', { 'data-nav': true, id: 'menu-home', onclick: () => hd.home(), style: artBox([30, 810, 300, 858]) }, h('span', { 'aria-hidden': 'true' }, '‹'), 'Main menu'),
     hot('menu-player', 'Player profile', [425, 15, 730, 92], hd.player),
     hot('menu-coins', 'Coins', [862, 18, 1052, 62], hd.player),
     hot('menu-gems', 'Gems', [1085, 18, 1257, 62], hd.player),

@@ -1632,3 +1632,8 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .hub-level b { font: italic 800 1.25cqw/1 var(--display); font-stretch: 80%; color: #0c1a02; }
 .hub-num { background: #071634; padding-left: 0.3cqw; }
 .hub-num b { font: italic 900 1.75cqw/1 var(--display); font-stretch: 80%; color: #fff; }
+/* Fox Fighters menu: back to the game's main menu, in the menu's own dark plate + lime style */
+.art-home { position: absolute; display: flex; align-items: center; justify-content: center; gap: 0.6cqw; padding: 0; border: 0; cursor: pointer; font: italic 900 1.45cqw/1 var(--display); font-stretch: 80%; text-transform: uppercase; color: #fff; background: linear-gradient(100deg, rgba(10, 16, 8, 0.92), rgba(24, 34, 14, 0.92)); box-shadow: inset 0 0 0 0.14cqw #b8ff2e, 0 0 1cqw rgba(184, 255, 46, 0.45); clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%); }
+.art-home span { color: #b8ff2e; font-size: 1.9cqw; }
+.art-home:hover, .art-home:focus-visible { outline: none; color: #0c1a02; background: linear-gradient(100deg, #e6ff6a, #b8ff2e 55%, #86e012); }
+.art-home:hover span, .art-home:focus-visible span { color: #0c1a02; }
