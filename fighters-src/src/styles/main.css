@@ -1589,10 +1589,10 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .jl-alt { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.18s; }
 .jl-alt.on { opacity: 1; }
 .jl-alt-clean { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; clip-path: inset(11.1% 55.8% 27.4% 0); }
-.jl-alt-stand { position: absolute; display: grid; place-items: center; }
-/* the painted bust, whole, framed like the rider tiles */
-.jl-alt-frame { height: 100%; aspect-ratio: 292 / 374; border-radius: 0.45cqw; overflow: hidden; box-shadow: 0 0 0 0.16cqw #19d4e6, 0 0 1.4cqw rgba(25, 212, 230, 0.55), 0 0.8cqw 1.8cqw rgba(0, 20, 30, 0.45); }
-.jl-alt-art { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.jl-alt-stand { position: absolute; overflow: hidden; }
+/* the painted rider, cut out and standing in the card like FOX: head above its top edge, body behind the name bar */
+.jl-alt-art { position: absolute; left: 50%; top: 2.2%; width: 82%; height: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 0.5cqw 0.9cqw rgba(0, 20, 30, 0.4));
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 11%, #000 89%, transparent 100%), linear-gradient(transparent 0, #000 9%); mask-image: linear-gradient(90deg, transparent 0, #000 11%, #000 89%, transparent 100%), linear-gradient(transparent 0, #000 9%); -webkit-mask-composite: source-in; mask-composite: intersect; }
 .jl-alt-plate { position: absolute; display: flex; align-items: center; justify-content: center; gap: 0.8cqw; }
 .jl-alt-plate i { width: 9.5cqw; height: 0.12cqw; margin-right: 0.6cqw; background: linear-gradient(90deg, rgba(200, 255, 255, 0.15), rgba(225, 255, 255, 0.9)); }
 .jl-alt-plate b { font: italic 900 2.35cqw/1 var(--display); font-stretch: 78%; text-transform: uppercase; color: #b8ff2e; text-shadow: 0 0.12cqw 0 #153a06, 0 0 0.6cqw rgba(170, 255, 60, 0.45); }
