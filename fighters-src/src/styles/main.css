@@ -1603,3 +1603,32 @@ body.ready #boot { opacity: 0; pointer-events: none; }
 .jl-pane[hidden] { display: none; }
 .jl-pane .jl-online { gap: 0.8cqw; padding: 0; }
 .jl-pane .cta { padding: 0.9cqw 2.4cqw; font-size: max(14px, 1.6cqw); }
+
+/* ------------------------------------------------ Main menu (hub): the supplied picture, untouched,
+   with see-through buttons over the painted ones */
+.hub-menu { display: block; padding: 0; overflow: hidden; background: #1a1240; pointer-events: auto; }
+.hub-menu::before { content: ''; position: absolute; inset: -40px; background: var(--pic) center / cover no-repeat; filter: blur(28px) saturate(1.1); opacity: 0.9; }
+.hub-stage { position: absolute; left: 50%; top: 50%; width: min(100vw, calc(100dvh * 1671 / 941)); aspect-ratio: 1671 / 941; transform: translate(-50%, -50%); container-type: inline-size; }
+.hub-picture { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; user-select: none; -webkit-user-drag: none; }
+.hub-hit { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 0.5cqw; transition: background-color 0.12s, box-shadow 0.12s; -webkit-tap-highlight-color: transparent; }
+.hub-hit:hover { background: rgba(255, 255, 255, 0.1); }
+.hub-hit:active { background: rgba(255, 255, 255, 0.2); }
+.hub-hit:focus-visible { outline: none; box-shadow: 0 0 0 0.22cqw #fff, 0 0 1.2cqw rgba(255, 255, 255, 0.8); }
+.hub-hit.hub-card:hover, .hub-hit.hub-banner:hover { background: rgba(255, 255, 255, 0.06); }
+.hub-hit.hub-slant { clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); border-radius: 0; }
+.hub-hit.hub-slant:focus-visible { box-shadow: inset 0 0 0 0.25cqw #fff; background: rgba(255, 255, 255, 0.2); }
+.hub-hit.hub-pill { border-radius: 2cqw; }
+.hub-menu .hub-toast { bottom: 22%; font-size: max(14px, 1.5cqw); }
+
+/* a logged-in player's own name, level, face, coins and gems over the picture's guest values */
+.hub-live { position: absolute; inset: 0; pointer-events: none; display: none; }
+.hub-live.on { display: block; }
+.hub-live > span { position: absolute; display: flex; align-items: center; }
+.hub-face { border-radius: 50%; overflow: hidden; background: #0a1a3a; }
+.hub-face img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.hub-name { background: #08204d; padding-left: 0.5cqw; }
+.hub-name b { font: italic 900 1.9cqw/1 var(--display); font-stretch: 80%; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-level { justify-content: center; background: #d4f80a; border-radius: 0.35cqw; clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); }
+.hub-level b { font: italic 800 1.25cqw/1 var(--display); font-stretch: 80%; color: #0c1a02; }
+.hub-num { background: #071634; padding-left: 0.3cqw; }
+.hub-num b { font: italic 900 1.75cqw/1 var(--display); font-stretch: 80%; color: #fff; }

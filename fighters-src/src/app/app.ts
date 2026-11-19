@@ -13,6 +13,7 @@ import { h, navigate, type Screen } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { versusScreen } from '../ui/versus-screen';
 import { mainMenu } from '../ui/main-menu';
+import { hubMenu } from '../ui/hub-menu';
 import { moveList } from '../ui/move-list';
 import { pauseMenu } from '../ui/pause-menu';
 import { resultsScreen, type ResultsData } from '../ui/results-screen';
@@ -127,7 +128,32 @@ export class App {
     }
   }
 
+  /** The game's main menu: the hub picture with FOX Fighters, Jetski Racing and the 3 games challenge. */
   private showTitle(): void {
+    this.endFight();
+    this.endJet();
+    this.challenge = null;
+    this.clearScreens();
+    this.screen = 'title';
+    this.menuScene.mode = 'title';
+    this.menuScene.clearCharacters();
+    this.push(
+      hubMenu(
+        {
+          fighters: () => this.showFighters(),
+          jetski: () => this.showJetLobby(),
+          challenge: () => this.openChallenge(),
+          settings: () => this.openSettings(),
+          player: () => this.openPlayer(),
+          login: () => this.openLogin(),
+        },
+        { profiles: this.profiles },
+      ),
+    );
+  }
+
+  /** FOX Fighters' own menu (fight the CPU, versus, training, characters...). */
+  private showFighters(): void {
     this.endFight();
     this.endJet();
     this.challenge = null;
@@ -141,8 +167,7 @@ export class App {
           cpu: () => this.showSelect('cpu'),
           versus: () => this.showSelect('versus'),
           training: () => this.showSelect('training'),
-          jetski: () => this.showJetLobby(),
-          challenge: () => this.openChallenge(),
+          home: () => this.showTitle(),
           moveLists: (id?: string) => this.push(moveList(id ?? ROSTER[0].id, () => this.pop())),
           settings: () => this.openSettings(),
           player: () => this.openPlayer(),
@@ -164,7 +189,8 @@ export class App {
       characterSelect(mode, { difficulty: this.settings.difficulty, arena: this.lastSelect?.arena.id ?? 'robinhood_castle' }, {
         hover: (c, slot) => void this.menuScene.showCharacter(c, slot).catch((e) => console.warn(e)),
         start: (r) => void this.startFight(mode, r),
-        back: () => this.showTitle(),
+        // the challenge was started from the main menu: going back from it returns there
+        back: () => (this.challenge ? this.showTitle() : this.showFighters()),
         moveList: (id) => this.push(moveList(id, () => this.pop())),
       }),
     );
@@ -461,7 +487,7 @@ export class App {
             this.resume();
           },
           characterSelect: () => this.showSelect(this.lastMode),
-          mainMenu: () => this.showTitle(),
+          mainMenu: () => (this.challenge ? this.showTitle() : this.showFighters()),
           dummy: (m) => {
             this.dummyMode = m;
             fs.setDummyMode(m);
@@ -519,7 +545,7 @@ export class App {
             this.screen = 'fight';
           },
           select: () => this.showSelect(this.lastMode),
-          menu: () => this.showTitle(),
+          menu: () => this.showFighters(),
         },
       ),
     );
