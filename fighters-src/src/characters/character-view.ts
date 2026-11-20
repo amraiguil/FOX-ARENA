@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CharacterDef } from '../combat/types';
 import type { Fighter } from './fighter';
 import { AnimationController, RigInfo } from './animation-controller';
+import { LifeLayer } from './life-layer';
 
 const YAW = (60 * Math.PI) / 180;
 
@@ -33,6 +34,10 @@ export class FighterView {
   /** a spread of skinned vertices used to keep the whole body above the floor */
   private readonly floorSamples: Array<{ mesh: THREE.SkinnedMesh; index: number }> = [];
   private floorLift = 0;
+  /** breathing, momentum, gaze and pose smoothing (characters with `life: true`) */
+  private readonly life: LifeLayer | null;
+  /** testing aid: turn the life layer off to compare */
+  lifeOn = true;
 
   constructor(
     readonly def: CharacterDef,
@@ -48,6 +53,7 @@ export class FighterView {
     this.footL = this.rig.bones.get('Foot_L');
     this.footR = this.rig.bones.get('Foot_R');
     this.accent = new THREE.Color(def.color);
+    this.life = def.life ? new LifeLayer(this.rig, this.root) : null;
     model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
@@ -65,12 +71,21 @@ export class FighterView {
     });
   }
 
+  /** testing aid: a bone's world position and quaternion */
+  boneWorld(name: string): number[] | null {
+    const b = this.rig.bones.get(name);
+    if (!b) return null;
+    const p = b.getWorldPosition(new THREE.Vector3());
+    const q = b.getWorldQuaternion(new THREE.Quaternion());
+    return [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
+  }
+
   /** Skeleton problems surfaced to the loading report. */
   get missingBones(): string[] {
     return this.rig.missingBones;
   }
 
-  sync(f: Fighter, dt: number, freeze: boolean): void {
+  sync(f: Fighter, dt: number, freeze: boolean, other?: Fighter): void {
     this.root.position.set(f.x, f.y, 0);
     // turn toward the facing direction (3/4 toward the camera)
     const targetYaw = f.facing === 1 ? YAW : -YAW;
@@ -89,6 +104,8 @@ export class FighterView {
     const fade = f.state === 'attack' ? 2 : f.state === 'hitstun' || f.state === 'blockstun' ? 1 : 5;
     this.anim.play(a.anim, a.frame, timing, a.loop, f.facing === -1, fade);
     this.anim.update(freeze ? 0 : dt);
+    if (this.lifeOn) this.life?.apply(f, other, dt, freeze);
+    else this.life?.reset();
 
     // keep the lowest foot on the floor for grounded poses (crouches, lunges)
     let want = 0;

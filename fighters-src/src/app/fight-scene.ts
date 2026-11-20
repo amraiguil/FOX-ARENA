@@ -190,8 +190,8 @@ export class FightScene {
   private syncViews(dt: number): void {
     const w = this.match.world;
     const freeze = w.freeze > 0;
-    this.views[0].sync(w.fighters[0], dt, freeze && w.freezeOwner !== 0);
-    this.views[1].sync(w.fighters[1], dt, freeze && w.freezeOwner !== 1);
+    this.views[0].sync(w.fighters[0], dt, freeze && w.freezeOwner !== 0, w.fighters[1]);
+    this.views[1].sync(w.fighters[1], dt, freeze && w.freezeOwner !== 1, w.fighters[0]);
   }
 
   render(dt: number): void {

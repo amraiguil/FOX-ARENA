@@ -651,6 +651,13 @@ export class App {
       get simFrames() {
         return app.loop.simFrames;
       },
+      /** testing aid: a fighter's bone in world space, and the life layer on/off */
+      bone(i: 0 | 1, name: string) {
+        return app.fight?.views[i].boneWorld(name) ?? null;
+      },
+      setLife(i: 0 | 1, on: boolean) {
+        if (app.fight) app.fight.views[i].lifeOn = on;
+      },
       /** recorded sounds started most recently */
       get audioPlayed() {
         return [...app.audio.played];

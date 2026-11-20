@@ -33,6 +33,8 @@ export const MIRA: CharacterDef = {
   portraitPath: 'assets/ui/portraits/mira.png',
   scale: 1,
   facingYawOffset: 0,
+  // breathing, momentum, gaze and smoothed transitions on top of her clips
+  life: true,
   color: COLOR,
   accent: '#e8f4f2',
   stats: {
