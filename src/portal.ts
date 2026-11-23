@@ -44,7 +44,7 @@ export class Portal{
   this.dashboard?.dispose();this.dashboard=null;
   const request=++this.request;this.scene?.dispose();this.scene=null;this.observer?.disconnect();document.body.dataset.page=this.route;
   let content='';if(this.route==='home')content=this.home();else if(['game','anime','manga'].includes(this.route)&&!this.settings[`${this.route as 'game'|'anime'|'manga'}_enabled`])content=`<section class="empty-page"><p class="story-kicker">FOX ${esc(this.route.toUpperCase())}</p><h1>A new chapter<br/>is <em>coming.</em></h1><p>This world is getting ready for its next release.</p>${this.link('home','EXPLORE FOX ↗','hub-button')}</section>`;
-  else if(this.route==='anime'||this.route==='manga')content=await this.library(this.route).catch(()=>'<section class="empty-page"><h1>The library is taking a breather.</h1><p>Please try again soon.</p></section>');else if(this.route==='admin')content=this.admin();else content=authPage(this.route as AuthMode,this.store);
+  else if(this.route==='anime'||this.route==='manga')content=await this.library(this.route).catch(()=>'<section class="empty-page"><h1>The library is taking a breather.</h1><p>Please try again soon.</p></section>');else if(this.route==='admin'){if(this.store.cloud)await this.store.restore().catch(()=>null);content=this.admin();}else content=authPage(this.route as AuthMode,this.store);
   if(request!==this.request)return;this.root.innerHTML=this.shell(content);
   const workspace=this.root.querySelector<HTMLElement>('#admin-workspace');if(workspace){this.dashboard=new AdminDashboard(workspace,this.store,this.settings,settings=>{this.settings=settings;});void this.dashboard.start();}
   this.root.classList.remove('scene-fallback');
