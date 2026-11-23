@@ -123,14 +123,15 @@ function csStats(c: CharacterDef): Array<[string, number]> {
 
 export function characterSelect(
   mode: FightMode,
-  defaults: { difficulty: Difficulty; arena: string; focus?: string },
+  defaults: { difficulty: Difficulty; arena: string; focus?: string; stages?: ArenaDef[]; label?: string },
   hd: SelectHandlers,
 ): Screen {
   let phase: "p1" | "p2" | "setup" = "p1";
   let p1: CharacterDef | null = null;
   let p2: CharacterDef | null = null;
   let difficulty = defaults.difficulty;
-  let arena = ARENAS.find((a) => a.id === defaults.arena) ?? ARENAS[0];
+  const stages = defaults.stages ?? ARENAS;
+  let arena = stages.find((a) => a.id === defaults.arena) ?? stages[0];
   const p2Label =
     mode === "versus"
       ? "Player 2"
@@ -481,7 +482,7 @@ export function characterSelect(
       h(
         "div.stage-cards",
         {},
-        ...ARENAS.map((a) =>
+        ...stages.map((a) =>
           h(
             "button.arena-card",
             {
@@ -607,7 +608,7 @@ export function characterSelect(
   const el = wide
     ? h(
         "section.screen.select-screen.cs-art",
-        { style: `--cs-art:url('${assetUrl("assets/ui/select-art.webp")}')` },
+        { style: `--cs-art:url('${new URL(assetUrl("assets/ui/select-art.webp"), document.baseURI).href}')` },
         h(
           "div.cs-stage",
           {},
@@ -661,7 +662,7 @@ export function characterSelect(
           {},
           h("button.back-btn", { "data-nav": true, onclick: back }, "Back"),
           prompt,
-          h("span.mode-tag", {}, MODE_LABEL[mode]),
+          h("span.mode-tag", {}, defaults.label ?? MODE_LABEL[mode]),
         ),
         sides[0],
         sides[1],
