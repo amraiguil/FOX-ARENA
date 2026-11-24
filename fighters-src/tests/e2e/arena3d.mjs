@@ -167,8 +167,8 @@ await step('5a. sprint is faster than running and uses the sprint animation', as
 });
 
 await step('2. FOX runs around the entire circular arena', async () => {
-  // run a full lap close to the edge: steer along the tangent with camera-free world input
-  await place([0, 11.5], [0, -0.5]);
+  // run a full lap around the battle floor (the supplied arena's walls leave a 7 m clear radius all round)
+  await place([0, 6.5], [0, -0.5]);
   await page.evaluate(() => { window.__fox.arenaDebug().fighters[1].pos.set(0, window.__fox.arenaDebug().world.floorY, 0); });
   let angle = Math.atan2(11.5, 0);
   let swept = 0;
@@ -186,7 +186,7 @@ await step('2. FOX runs around the entire circular arena', async () => {
     // tangent (counter-clockwise) in world space, converted back to camera-relative input
     const tx = -Math.sin(ang), tz = Math.cos(ang);
     const r = Math.hypot(p.x, p.z);
-    const inward = r > 11.8 ? 0.3 : r < 10.5 ? -0.2 : 0;
+    const inward = r > 6.8 ? 0.3 : r < 6.0 ? -0.2 : 0;
     const wx = tx - Math.cos(ang) * inward, wz = tz - Math.sin(ang) * inward;
     const cam = await page.evaluate(() => { const c = window.__fox.arenaDebug().camera.cam; const v = c.getWorldDirection(new c.position.constructor()); return [v.x, v.z]; });
     const fl = Math.hypot(cam[0], cam[1]);
@@ -210,8 +210,11 @@ await step('11. characters cannot leave the arena or sink through the floor', as
   const a = await A();
   const p = a.fighters[0];
   const r = Math.hypot(p.x, p.z);
-  assert(r <= a.boundaryR + 0.01, `left the arena: r=${r.toFixed(2)} > ${a.boundaryR}`);
-  assert(Math.abs(p.y - a.floorY) < 0.01, `not on the floor: y=${p.y}`);
+  const inside = await page.evaluate(([x, z]) => { const w = window.__fox.arenaDebug().world; if (!w.boundary) return Math.hypot(x, z) <= w.boundaryR + 0.01; let ins = false; const b = w.boundary; for (let i = 0, j = b.length - 1; i < b.length; j = i++) { const [xi, zi] = b[i]; const [xj, zj] = b[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ins = !ins; } return ins || false; }, [p.x, p.z]);
+  const ground = await page.evaluate(([x, z]) => window.__fox.arenaDebug().world.groundAt(x, z), [p.x, p.z]);
+  console.log('       stopped at', p.x.toFixed(2), p.z.toFixed(2), 'r', r.toFixed(2), 'inside the floor outline', inside);
+  assert(inside, `left the arena at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`);
+  assert(Math.abs(p.y - ground) < 0.03, `not on the floor: y=${p.y} ground ${ground}`);
   await shot('08_boundary');
   // obstacles: run into a crystal pylon
   const ob = await page.evaluate(() => { const o = window.__fox.arenaDebug().world.obstacles[0]; return { x: o.x, z: o.z, r: o.r }; });

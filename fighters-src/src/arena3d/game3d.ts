@@ -199,8 +199,8 @@ export class ArenaGame {
   private startRound(): void {
     const [p, c] = this.fighters;
     const s = this.world.spawns;
-    p.reset(new THREE.Vector3(s[0].x, this.world.floorY, s[0].z), Math.atan2(s[1].x - s[0].x, s[1].z - s[0].z));
-    c.reset(new THREE.Vector3(s[1].x, this.world.floorY, s[1].z), Math.atan2(s[0].x - s[1].x, s[0].z - s[1].z));
+    p.reset(new THREE.Vector3(s[0].x, this.world.groundAt(s[0].x, s[0].z), s[0].z), Math.atan2(s[1].x - s[0].x, s[1].z - s[0].z));
+    c.reset(new THREE.Vector3(s[1].x, this.world.groundAt(s[1].x, s[1].z), s[1].z), Math.atan2(s[0].x - s[1].x, s[0].z - s[1].z));
     p.ult = Math.min(100, p.ult);
     this.world.resetObstacles();
     this.combat.clear();

@@ -162,7 +162,8 @@ export class Combat3D {
         p.vel.copy(cur.multiplyScalar(p.spec.speed));
       }
       p.pos.addScaledVector(p.vel, DT);
-      if (p.life <= 0 || p.pos.y < world.floorY - 0.2 || Math.hypot(p.pos.x, p.pos.z) > world.boundaryR + 4) {
+      const g = world.groundAt ? world.groundAt(p.pos.x, p.pos.z) : world.floorY;
+      if (p.life <= 0 || p.pos.y < g - 0.2 || Math.hypot(p.pos.x, p.pos.z) > world.boundaryR + 4) {
         p.alive = false;
         continue;
       }

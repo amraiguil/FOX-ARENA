@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CharacterDef } from '../combat/types';
+import { closestOnPoly, insidePoly, type Poly } from './boundary';
 import { buildMoveSet, moveStats, type Move3D, type MoveSet3D, type MoveStats3D } from './moves3d';
 
 /**
@@ -59,6 +60,10 @@ export interface WorldShape {
   boundaryR: number;
   floorY: number;
   obstacles: Obstacle[];
+  /** non-circular arenas: walkable outline (x, z) */
+  boundary?: Poly | null;
+  /** ground height under a point (domed or uneven floors) */
+  groundAt?(x: number, z: number): number;
 }
 
 export interface ActiveMove {
@@ -119,6 +124,8 @@ export class Fighter3D {
   heldBy: Fighter3D | null = null;
   doubleJumped = false;
   lastLandSpeed = 0;
+  /** ground height under the fighter (updated every step) */
+  groundY = 0;
   /** event sink for effects and sound */
   events: Array<{ type: string; [k: string]: unknown }> = [];
 
@@ -626,8 +633,11 @@ export class Fighter3D {
       if (this.state === 'attack' && this.move && this.move.def.kind === 'air' && this.vel.y < 0) this.vel.y *= 0.9;
     }
     this.pos.addScaledVector(this.vel, DT);
-    // ground detection
-    if (this.pos.y <= world.floorY) {
+    const gy = world.groundAt ? world.groundAt(this.pos.x, this.pos.z) : world.floorY;
+    this.groundY = gy;
+    // ground detection (snaps down gentle slopes while running, so the fighter does not skip)
+    if (this.grounded && this.pos.y > gy && this.pos.y - gy < 0.25 && this.vel.y <= 0) this.pos.y = gy;
+    if (this.pos.y <= gy) {
       if (!this.grounded) {
         this.lastLandSpeed = -this.vel.y;
         this.grounded = true;
@@ -642,14 +652,27 @@ export class Fighter3D {
           this.events.push({ type: 'land', speed: this.lastLandSpeed });
         }
       }
-      this.pos.y = world.floorY;
+      this.pos.y = gy;
       if (this.vel.y < 0) this.vel.y = 0;
-    } else if (this.grounded && this.pos.y > world.floorY + 0.001) {
+    } else if (this.grounded && this.pos.y > gy + 0.001) {
       this.grounded = false;
     }
-    // arena boundary: a circle the fighters cannot leave
+    // arena boundary: the measured floor outline, or a circle
+    if (world.boundary && !insidePoly(world.boundary, this.pos.x, this.pos.z)) {
+      const c = closestOnPoly(world.boundary, this.pos.x, this.pos.z);
+      const nx = (this.pos.x - c.x) / (c.d || 1);
+      const nz = (this.pos.z - c.z) / (c.d || 1);
+      this.pos.x = c.x - nx * 0.01;
+      this.pos.z = c.z - nz * 0.01;
+      const out = this.vel.x * nx + this.vel.z * nz;
+      if (out > 0) {
+        this.vel.x -= nx * out;
+        this.vel.z -= nz * out;
+        if (out > 6 && (this.state === 'launched' || this.state === 'hitstun')) this.events.push({ type: 'wall', speed: out });
+      }
+    }
     const r = Math.hypot(this.pos.x, this.pos.z);
-    if (r > world.boundaryR) {
+    if (!world.boundary && r > world.boundaryR) {
       const nx = this.pos.x / r;
       const nz = this.pos.z / r;
       this.pos.x = nx * world.boundaryR;

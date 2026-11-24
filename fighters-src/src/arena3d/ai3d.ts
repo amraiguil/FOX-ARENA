@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { closestOnPoly } from './boundary';
 import { NO_INTENT, type Fighter3D, type Intent, type WorldShape } from './fighter3d';
 
 export type Difficulty3D = 'easy' | 'normal' | 'hard';
@@ -136,8 +137,10 @@ export class ArenaAI {
     // ---------------------------------------------------------------- positioning
     const steer = dir.clone();
     // keep away from the arena edge and from obstacles
+    // near the edge of the floor (or a wall): steer back toward the middle
     const rr = Math.hypot(me.pos.x, me.pos.z);
-    if (rr > world.boundaryR - 2.2) steer.add(new THREE.Vector3(-me.pos.x / rr, 0, -me.pos.z / rr).multiplyScalar(1.4));
+    const edge = world.boundary ? closestOnPoly(world.boundary, me.pos.x, me.pos.z).d : world.boundaryR - rr;
+    if (edge < 2.2 && rr > 0.5) steer.add(new THREE.Vector3(-me.pos.x / rr, 0, -me.pos.z / rr).multiplyScalar(1.4 * (1 - edge / 2.2) + 0.4));
     for (const o of world.obstacles) {
       if (!o.alive) continue;
       const ox = me.pos.x - o.x;

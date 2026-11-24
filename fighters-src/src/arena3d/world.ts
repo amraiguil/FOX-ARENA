@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AssetLoader } from '../engine/asset-loader';
 import type { Obstacle, WorldShape } from './fighter3d';
 import { toonify, toonRamp } from './toon';
+import { heightAt, type HeightGrid, type Poly } from './boundary';
 
 export type Quality3D = 'low' | 'medium' | 'high';
 
@@ -40,6 +41,8 @@ export class ArenaWorld implements WorldShape {
   boundaryR = 13.5;
   floorY = 0.065;
   readonly obstacles: Obstacle[] = [];
+  boundary: Poly | null = null;
+  private hgrid: HeightGrid | null = null;
   readonly cameraColliders: THREE.Object3D[] = [];
   readonly spawns: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(0, 0, 5.5), new THREE.Vector3(0, 0, -5.5)];
   readonly sun: THREE.DirectionalLight;
@@ -79,6 +82,12 @@ export class ArenaWorld implements WorldShape {
       if (name === 'COL_walk') {
         this.boundaryR = Number(o.userData.boundary_r ?? this.boundaryR);
         this.floorY = Number(o.userData.floor_y ?? this.floorY);
+        try {
+          if (o.userData.boundary) this.boundary = JSON.parse(String(o.userData.boundary)) as Poly;
+          if (o.userData.hgrid) this.hgrid = JSON.parse(String(o.userData.hgrid)) as HeightGrid;
+        } catch (e) {
+          console.warn('[arena] floor data unreadable', e);
+        }
         o.visible = false;
         this.report.colliders++;
         return;
@@ -101,7 +110,7 @@ export class ArenaWorld implements WorldShape {
       if (name === 'CROWD') {
         try {
           const seats = JSON.parse(String(o.userData.seats ?? '[]')) as number[];
-          this.buildCrowd(seats, q.crowd);
+          if (seats.length) this.buildCrowd(seats, q.crowd);
         } catch (e) {
           console.warn('[arena] crowd data unreadable', e);
         }
@@ -145,7 +154,9 @@ export class ArenaWorld implements WorldShape {
     this.addSky();
     this.addPetals(q.petals);
     this.addGrass(q.grass, q.flowers);
-    this.addMist();
+    let falls = false;
+    root.traverse((o) => (falls ||= o.name.startsWith('Waterfall')));
+    if (falls) this.addMist();
   }
 
   private fixMaterial(mesh: THREE.Mesh): void {
@@ -153,7 +164,8 @@ export class ArenaWorld implements WorldShape {
     const n = mat.name;
     const castNames = ['Statue', 'Crystals', 'BREAK', 'Trees', 'Stand', 'Banner', 'Screen_frame', 'Bridge', 'Gate', 'Lantern', 'Rocks', 'Castle', 'Aqueduct'];
     mesh.castShadow = castNames.some((c) => mesh.name.startsWith(c));
-    mesh.receiveShadow = /^(Floor|Ground|Arena_band|Neon|Statue_pedestal|Rocks|Stand|Platform|Bridge|Lantern|Gate|Cliff)/.test(mesh.name);
+    if (mesh.name.startsWith('Arena_main')) mesh.castShadow = true;
+    mesh.receiveShadow = /^(Arena_main|Floor|Ground|Arena_band|Neon|Statue_pedestal|Rocks|Stand|Platform|Bridge|Lantern|Gate|Cliff)/.test(mesh.name);
     if (n.startsWith('neon')) {
       mat.emissiveIntensity = n === 'neon_emblem' ? 1.5 : 1.4;
       mat.toneMapped = false;
@@ -539,6 +551,11 @@ export class ArenaWorld implements WorldShape {
         this.group.add(s);
         this.mist.push(s);
       }
+  }
+
+  /** Ground height under a point (the supplied arena's floor is gently domed). */
+  groundAt(x: number, z: number): number {
+    return this.hgrid ? heightAt(this.hgrid, x, z, this.floorY) : this.floorY;
   }
 
   /** Make the crowd jump and cheer for a moment (big hits, KOs). */

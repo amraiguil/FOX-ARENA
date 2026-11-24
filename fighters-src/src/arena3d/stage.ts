@@ -5,7 +5,7 @@ import { ARENA_GLB } from './world';
 export const ARENA_360: ArenaDef = {
   id: 'fox_arena_360',
   name: 'FOX Arena 360',
-  description: 'The neon FOX battlefield below the castle falls: fight anywhere around the circle.',
+  description: 'The FOX Fighters arena: the neon emblem floor between the wolf statues, screens and crystal walls.',
   kind: 'gltf',
   modelPath: ARENA_GLB,
   stageHalfWidth: 13.5,

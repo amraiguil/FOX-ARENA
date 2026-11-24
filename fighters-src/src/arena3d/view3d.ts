@@ -144,9 +144,10 @@ export class ArenaView {
     this.model.position.y = this.snapOffset;
 
     // contact shadow: shrinks and fades with height
-    const h = Math.max(0, f.pos.y - floorY);
+    const gy = Number.isFinite(f.groundY) && f.groundY !== 0 ? f.groundY : floorY;
+    const h = Math.max(0, f.pos.y - gy);
     const s = Math.max(0.35, 1 - h * 0.25) * (f.stats.radius / 0.4);
-    this.blob.position.set(f.pos.x, floorY + 0.012, f.pos.z);
+    this.blob.position.set(f.pos.x, gy + 0.03, f.pos.z);
     this.blob.scale.setScalar(s);
     (this.blob.material as THREE.MeshBasicMaterial).opacity = Math.max(0.2, 1 - h * 0.3);
 
