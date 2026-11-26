@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AssetLoader } from '../engine/asset-loader';
+import { assetUrl, type AssetLoader } from '../engine/asset-loader';
 import type { Obstacle, WorldShape } from './fighter3d';
 import { toonify, toonRamp } from './toon';
 import { heightAt, type HeightGrid, type Poly } from './boundary';
@@ -7,6 +7,20 @@ import { heightAt, type HeightGrid, type Poly } from './boundary';
 export type Quality3D = 'low' | 'medium' | 'high';
 
 export const ARENA_GLB = 'assets/arenas/fox_arena/fox_arena.glb';
+/** floor outline, obstacles, ground and structure heights measured from the model in Blender */
+export const ARENA_FLOOR = 'assets/arenas/fox_arena/fox_arena_floor.json';
+
+interface FloorData {
+  scale: number;
+  offset: [number, number, number];
+  floor_y: number;
+  boundary_r: number;
+  boundary: Poly;
+  obstacles: Array<{ x: number; z: number; r: number }>;
+  spawns: [[number, number, number], [number, number, number]];
+  hgrid: HeightGrid;
+  tops: HeightGrid;
+}
 
 const Q = {
   low: { petals: 140, grass: 700, flowers: 140, crowd: 0.5, shadows: 0 },
@@ -64,11 +78,53 @@ export class ArenaWorld implements WorldShape {
 
   static async load(loader: AssetLoader, quality: Quality3D, onProgress?: (f: number) => void): Promise<ArenaWorld> {
     const w = new ArenaWorld(quality);
-    const gltf = await loader.loadGLTF(ARENA_GLB, onProgress);
+    const [gltf, floor] = await Promise.all([
+      loader.loadGLTF(ARENA_GLB, onProgress),
+      fetch(assetUrl(ARENA_FLOOR)).then((r) => (r.ok ? (r.json() as Promise<FloorData>) : null)).catch(() => null),
+    ]);
     const scene = gltf.scene.clone(true);
     w.group.add(scene);
-    w.setup(scene);
+    if (floor) w.setupOriginal(scene, floor);
+    else w.setup(scene);
     return w;
+  }
+
+  /**
+   * The supplied arena model, shown exactly as supplied: it is only scaled and placed (its own
+   * materials and textures, no cel shading, nothing added to it). The fighters use the floor data.
+   */
+  original = false;
+  private tops: HeightGrid | null = null;
+  private setupOriginal(root: THREE.Object3D, f: FloorData): void {
+    this.original = true;
+    root.scale.setScalar(f.scale);
+    root.position.set(f.offset[0], f.offset[1], f.offset[2]);
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.receiveShadow = true;
+      m.castShadow = false;
+      this.report.meshes++;
+      const g = m.geometry;
+      this.report.triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    });
+    this.floorY = f.floor_y;
+    this.boundary = f.boundary;
+    this.boundaryR = f.boundary_r;
+    this.hgrid = f.hgrid;
+    this.tops = f.tops;
+    for (const [k, o] of f.obstacles.entries()) this.obstacles.push({ name: `post${k}`, x: o.x, z: o.z, r: o.r, breakable: false, hp: 1, maxHp: 1, alive: true });
+    this.spawns[0].set(...f.spawns[0]);
+    this.spawns[1].set(...f.spawns[1]);
+    this.report.obstacles = this.obstacles.length;
+    this.addLights(Q[this.quality].shadows);
+    this.addSky();
+  }
+
+  /** Height of the arena's structures under a point (keeps the camera out of walls and statues). */
+  topAt(x: number, z: number): number {
+    return this.tops ? heightAt(this.tops, x, z, -50) : -50;
   }
 
   private setup(root: THREE.Object3D): void {

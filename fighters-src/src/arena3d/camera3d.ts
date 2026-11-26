@@ -21,6 +21,8 @@ export class ArenaCamera {
   private readonly ray = new THREE.Raycaster();
   colliders: THREE.Object3D[] = [];
   floorY = 0;
+  /** height of solid structures under a point (walls, statues): the camera pulls in before them */
+  topAt: ((x: number, z: number) => number) | null = null;
   /** cinematic shot: orbit a point for a while */
   private cine: { center: THREE.Vector3; t: number; dur: number; yaw0: number; spin: number; dist: number; height: number } | null = null;
   readonly minDist = 3.2;
@@ -123,6 +125,19 @@ export class ArenaCamera {
       this.ray.far = len + 0.3;
       const hit = this.ray.intersectObjects(this.colliders, false)[0];
       if (hit) desired.copy(look).addScaledVector(dir, Math.max(1.2, hit.distance - 0.35));
+    }
+    if (this.topAt) {
+      // walk from the fighters toward the wanted spot; stop just before anything solid above the camera line
+      const d = desired.clone().sub(look);
+      const L = d.length();
+      const steps = Math.ceil(L / 0.4);
+      for (let i = 1; i <= steps; i++) {
+        const p = look.clone().addScaledVector(d, i / steps);
+        if (this.topAt(p.x, p.z) > p.y - 0.3) {
+          desired.copy(look).addScaledVector(d, Math.max(1.2 / L, (i - 1.5) / steps));
+          break;
+        }
+      }
     }
     desired.y = Math.max(this.floorY + 0.4, desired.y);
     if (!this.inited) {

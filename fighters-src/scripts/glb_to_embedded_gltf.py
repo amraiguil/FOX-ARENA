@@ -21,14 +21,36 @@ def convert(src, dst):
             binary = chunk
         off += 8 + clen
     stem = os.path.basename(dst).split('.')[0]
+    dropped = set()
     for i, img in enumerate(js.get('images', [])):
         if 'bufferView' not in img:
             continue
+        dropped.add(img['bufferView'])
         bv = js['bufferViews'][img['bufferView']]
         start = bv.get('byteOffset', 0)
         name = f"{stem}_tex{i}.{EXT.get(img.get('mimeType'), 'jpg')}"
         open(os.path.join(os.path.dirname(dst), name), 'wb').write(binary[start:start + bv['byteLength']])
         js['images'][i] = {'uri': name, 'mimeType': img.get('mimeType', 'image/jpeg'), **({'name': img['name']} if 'name' in img else {})}
+    # drop the image bytes from the geometry buffer (they now live in their own files) and repack it
+    keep = bytearray()
+
+    def take(start, length):
+        keep.extend(b'\0' * ((-len(keep)) % 16))
+        at = len(keep)
+        keep.extend(binary[start:start + length])
+        return at
+    for k, bv in enumerate(js['bufferViews']):
+        if k in dropped:
+            bv['byteOffset'] = 0
+            bv['byteLength'] = 1
+            continue
+        mo = (bv.get('extensions') or {}).get('EXT_meshopt_compression')
+        if mo and mo.get('buffer', 0) == 0:
+            mo['byteOffset'] = take(mo.get('byteOffset', 0), mo['byteLength'])
+        if bv.get('buffer', 0) == 0:
+            bv['byteOffset'] = take(bv.get('byteOffset', 0), bv['byteLength'])
+    binary = bytes(keep)
+    js['buffers'][0]['byteLength'] = len(binary)
     js['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(binary).decode('ascii')
     json.dump(js, open(dst, 'w'), separators=(',', ':'))
 

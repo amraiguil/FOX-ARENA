@@ -125,6 +125,7 @@ export class ArenaGame {
     this.scene.add(world.group);
     this.scene.fog = new THREE.Fog(0xb8d8f5, 80, 420);
     this.camera.colliders = world.cameraColliders;
+    if (world.original) this.camera.topAt = (x, z) => world.topAt(x, z);
     this.camera.floorY = world.floorY;
     this.views = [new ArenaView(this.fighters[0], m1, c1), new ArenaView(this.fighters[1], m2, c2)];
     for (const v of this.views) {
@@ -168,17 +169,21 @@ export class ArenaGame {
     this.sceneRT = null;
     this.ink = null;
     this.bloom = null;
-    if (q !== 'low') {
+    // the supplied arena is drawn directly (no bloom, outlines or grading over it)
+    if (q !== 'low' && !this.world?.original) {
       // scene -> (colour + depth) -> ink outlines and grading -> bloom -> tone mapping / sRGB
       const size = r.three.getDrawingBufferSize(new THREE.Vector2());
       const depth = new THREE.DepthTexture(size.x, size.y);
       depth.type = THREE.UnsignedIntType;
       this.sceneRT = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q === 'high' ? 4 : 0, depthTexture: depth });
       this.composer = new EffectComposer(r.three);
-      this.ink = inkPass(this.sceneRT, this.camera.cam);
-      this.ink.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
-      this.ink.uniforms.uThick.value = Math.max(1, size.y / 900);
-      this.composer.addPass(this.ink);
+      // ink outlines and colour grading only for the procedural arena: the supplied arena is shown as made
+      {
+        this.ink = inkPass(this.sceneRT, this.camera.cam);
+        this.ink.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
+        this.ink.uniforms.uThick.value = Math.max(1, size.y / 900);
+        this.composer.addPass(this.ink);
+      }
       this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), q === 'high' ? 0.3 : 0.24, 0.3, 0.92);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
