@@ -29,10 +29,8 @@ import { challengeIntro, challengeResults, challengeTransfer } from '../ui/chall
 import { JetskiGame, type JetConfig, type JetOutcome } from '../jetski/game';
 import { jetLobby } from '../jetski/lobby';
 import type { JetRoom } from '../jetski/net';
-import { ArenaGame } from '../arena3d/game3d';
-import { ARENA_STAGES } from '../arena3d/stage';
 
-type ScreenName = 'boot' | 'title' | 'select' | 'loading' | 'fight' | 'results' | 'jetlobby' | 'jet' | 'challenge' | 'arena';
+type ScreenName = 'boot' | 'title' | 'select' | 'loading' | 'fight' | 'results' | 'jetlobby' | 'jet' | 'challenge';
 
 export class App {
   readonly settings: Settings;
@@ -56,9 +54,6 @@ export class App {
   private dummyMode: DummyMode = 'stand';
   /** FOX Jetski Racing, while a match is on */
   jet: JetskiGame | null = null;
-  /** FOX Fighters 3D arena match, while one is on */
-  arena: ArenaGame | null = null;
-  private lastArena: SelectResult | null = null;
   private jetRider: string | undefined;
   /** FOX Ultimate Challenge in progress (null when the games are played separately) */
   private challenge: Challenge | null = null;
@@ -84,7 +79,6 @@ export class App {
       this.menuScene.resize(w, hh);
       this.fight?.resize(w, hh);
       this.jet?.resize(w, hh);
-      this.arena?.resize(w, hh);
     });
     this.audio.setVolume(this.settings.sfxVolume);
     this.audio.musicVolume = this.settings.musicVolume;
@@ -138,7 +132,6 @@ export class App {
   private showTitle(): void {
     this.endFight();
     this.endJet();
-    this.endArena();
     this.challenge = null;
     this.clearScreens();
     this.screen = 'title';
@@ -147,7 +140,7 @@ export class App {
     this.push(
       hubMenu(
         {
-          fighters: () => this.showArenaSelect(),
+          fighters: () => this.showFighters(),
           jetski: () => this.showJetLobby(),
           challenge: () => this.openChallenge(),
           settings: () => this.openSettings(),
@@ -163,7 +156,6 @@ export class App {
   private showFighters(): void {
     this.endFight();
     this.endJet();
-    this.endArena();
     this.challenge = null;
     this.clearScreens();
     this.screen = 'title';
@@ -202,67 +194,6 @@ export class App {
         moveList: (id) => this.push(moveList(id, () => this.pop())),
       }),
     );
-  }
-
-  /* ------------------------------------------------------- FOX Fighters 3D arena */
-
-  /** Character select for the 3D arena (the FOX Fighters card on the main menu opens it). */
-  private showArenaSelect(): void {
-    this.endFight();
-    this.endJet();
-    this.endArena();
-    this.challenge = null;
-    this.clearScreens();
-    this.screen = 'select';
-    this.menuScene.mode = 'select';
-    const scr = characterSelect('cpu', { difficulty: this.settings.difficulty, arena: ARENA_STAGES[0].id, stages: ARENA_STAGES, label: 'FOX Arena 360', focus: this.lastArena?.p1.id }, {
-      hover: (c, slot) => void this.menuScene.showCharacter(c, slot).catch((e) => console.warn(e)),
-      start: (r) => void this.startArena(r),
-      back: () => this.showTitle(),
-      moveList: (id) => this.push(moveList(id, () => this.pop())),
-    });
-    // the classic side-view game (versus, training, all modes) stays one click away
-    const classic = h('button.back-btn.classic-btn', { 'data-nav': true, id: 'classic-modes', onclick: () => this.showFighters() }, 'Classic 2D modes');
-    const header = scr.el.querySelector('header.select-top');
-    if (header) header.append(classic);
-    else {
-      classic.classList.add('classic-float');
-      scr.el.append(classic);
-    }
-    this.push(scr);
-  }
-
-  private async startArena(r: SelectResult): Promise<void> {
-    this.lastArena = r;
-    this.endFight();
-    this.endJet();
-    this.endArena();
-    this.clearScreens();
-    this.screen = 'loading';
-    const bar = h('div.load-bar-fill', {});
-    const label = h('p.load-label', {}, 'Loading the arena');
-    this.push({ el: versusScreen(r.p1, r.p2, `CPU, ${r.difficulty}`, r.arena.name, bar, label) });
-    try {
-      const game = new ArenaGame({ renderer: this.renderer, loader: this.loader, audio: this.audio, layer: this.hudLayer }, { p1: r.p1, p2: r.p2, difficulty: r.difficulty }, { select: () => this.showArenaSelect(), menu: () => this.showTitle() });
-      this.arena = game;
-      await game.start((f, l) => {
-        bar.style.transform = `scaleX(${f})`;
-        label.textContent = l;
-      });
-      if (this.arena !== game) return;
-      this.clearScreens();
-      this.hudLayer.hidden = false;
-      this.screen = 'arena';
-    } catch (err) {
-      this.endArena();
-      this.showError(err, () => this.showArenaSelect(), 'Back to character select', 'The arena could not start');
-    }
-  }
-
-  private endArena(): void {
-    if (!this.arena) return;
-    this.arena.dispose();
-    this.arena = null;
   }
 
   /* ------------------------------------------------------- jetski racing */
@@ -659,7 +590,6 @@ export class App {
       }
     }
     if (this.jet && this.screen === 'jet') this.jet.simulate();
-    if (this.arena && this.screen === 'arena') this.arena.simulate();
   }
 
   private render(dt: number): void {
@@ -684,9 +614,6 @@ export class App {
     if (this.jet && this.screen === 'jet') {
       this.loop.timeScale = 1;
       this.jet.render(dt);
-    } else if (this.arena && this.screen === 'arena') {
-      this.loop.timeScale = 1;
-      this.arena.render(dt);
     } else if (this.fight && this.screen !== 'loading') {
       this.loop.timeScale = this.fight.paused ? 1 : this.fight.match.slowmo;
       this.fight.render(dt);
@@ -723,35 +650,6 @@ export class App {
       },
       get simFrames() {
         return app.loop.simFrames;
-      },
-      /** 3D arena: state snapshot, scripted player input and a still CPU (testing aids) */
-      get arena() {
-        return app.arena?.snapshot() ?? null;
-      },
-      arenaInput(raw: Record<string, unknown> | null) {
-        if (app.arena) app.arena.input.scripted = raw as never;
-      },
-      arenaHoldCpu(on: boolean) {
-        if (app.arena) app.arena.ai.hold = on;
-      },
-      arenaLog() {
-        return app.arena?.log.slice(-300) ?? [];
-      },
-      arenaDebug() {
-        return app.arena ?? null;
-      },
-      /** deterministic stepping for tests: stop the real-time clock and advance n frames */
-      arenaManual(on: boolean) {
-        if (app.arena) app.arena.manual = on;
-      },
-      arenaStep(n: number) {
-        const g = app.arena;
-        if (!g) return 0;
-        g.stepping = true;
-        for (let i = 0; i < n; i++) g.simulate();
-        g.stepping = false;
-        g.render(1 / 60);
-        return g.frames;
       },
       /** testing aid: a fighter's bone in world space, and the life layer on/off */
       bone(i: 0 | 1, name: string) {

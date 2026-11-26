@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /** Resolve a public asset path against Vite's base URL (works at "/" and sub-paths). */
 export function assetUrl(path: string): string {
@@ -35,8 +34,6 @@ export class AssetLoader {
     this.manager = new THREE.LoadingManager();
     if (onProgress) this.manager.onProgress = (url, loaded, total) => onProgress(loaded, total, url);
     this.loader = new GLTFLoader(this.manager);
-    // the FOX arena model is meshopt-compressed (same geometry, smaller download)
-    this.loader.setMeshoptDecoder(MeshoptDecoder);
   }
 
   /**
