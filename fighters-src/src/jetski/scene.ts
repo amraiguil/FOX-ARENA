@@ -18,8 +18,49 @@ import { RAMP_HALF, wrapDiff, type Track } from './tracks';
 /** jetski model: 0.979 units long in the file, bow toward +Z; 3.3 m long in the game */
 const JET_SCALE = 3.35;
 /** seat and handlebar positions on the scaled jetski (metres; z forward) */
-const SEAT = new THREE.Vector3(0, 0.84, -0.5);
+const SEAT = new THREE.Vector3(0, 0.84, -0.15);
 const RIDER_HEIGHT = 1.62;
+/**
+ * Handlebar grips on the scaled jetski (tilt space; the rider's left is +x). Measured on the model in
+ * Blender (blender/scripts/measure_jetski.py): the bar is the widest part of the hull top, 0.07 units
+ * ahead of the middle, 0.355 units up; scaled by JET_SCALE and lowered with the hull (-0.28).
+ */
+const GRIP_L = new THREE.Vector3(0.37, 0.91, 0.17);
+const GRIP_R = new THREE.Vector3(-0.37, 0.91, 0.17);
+
+const _v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+const _q = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+/** Turn `bone` (in world space) by the rotation that carries direction `from` onto `to`. */
+function aimBone(bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3): void {
+  const delta = _q[0].setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+  const world = bone.getWorldQuaternion(_q[1]);
+  const parent = bone.parent ? bone.parent.getWorldQuaternion(_q[2]) : _q[2].identity();
+  bone.quaternion.copy(parent.invert().multiply(delta.multiply(world)));
+  bone.updateMatrixWorld(true);
+}
+/**
+ * Two-bone IK: put the wrist of upper -> lower -> hand on `target` (world), the elbow bending toward
+ * `pole` (world direction). Keeps both bone lengths, so the arm never stretches.
+ */
+function reachArm(upper: THREE.Bone, lower: THREE.Bone, hand: THREE.Bone, target: THREE.Vector3, pole: THREE.Vector3): void {
+  const S = upper.getWorldPosition(_v[0]).clone();
+  const E = lower.getWorldPosition(_v[1]).clone();
+  const W = hand.getWorldPosition(_v[2]).clone();
+  const a = S.distanceTo(E);
+  const b = E.distanceTo(W);
+  const toT = target.clone().sub(S);
+  const d = Math.min(Math.max(toT.length(), Math.abs(a - b) + 1e-3), a + b - 1e-3);
+  const dir = toT.normalize();
+  // elbow: along the shoulder-target line, pushed off it toward the pole
+  const x = (a * a - b * b + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, a * a - x * x));
+  const side = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+  const E2 = S.clone().addScaledVector(dir, x).addScaledVector(side, h);
+  aimBone(upper, E.clone().sub(S), E2.clone().sub(S));
+  const E3 = lower.getWorldPosition(_v[3]).clone();
+  const W3 = hand.getWorldPosition(_v[4]).clone();
+  aimBone(lower, W3.sub(E3), S.clone().addScaledVector(dir, d).sub(E3));
+}
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -37,10 +78,11 @@ function ridePose(lean: number, steer: number, crouch: number): Pose {
   const reach = 0.86 - crouch * 0.05;
   return {
     hips: { rot: [8 + crouch * 10, steer * 6, -l * 0.6] },
-    spine: [14 + crouch * 10, steer * 5, -l * 0.3],
-    chest: [9 + crouch * 6, steer * 6, -l * 0.25],
-    neck: [-10 - crouch * 8, steer * 10, l * 0.3],
-    head: [-9 - crouch * 6, steer * 14, l * 0.35],
+    // leaning forward over the bars, so the hands reach the grips with the elbows bent
+    spine: [34 + crouch * 6, steer * 5, -l * 0.3],
+    chest: [20 + crouch * 5, steer * 6, -l * 0.25],
+    neck: [-24 - crouch * 6, steer * 10, l * 0.3],
+    head: [-20 - crouch * 5, steer * 14, l * 0.35],
     // arms out to the handlebars; steering pushes one hand forward and pulls the other back
     armL: { upper: [0.3, -0.42, reach + steer * 0.1], lower: [-0.1, -0.12, 0.98 + steer * 0.12] },
     armR: { upper: [-0.3, -0.42, reach - steer * 0.1], lower: [0.1, -0.12, 0.98 - steer * 0.12] },
@@ -618,6 +660,19 @@ export class JetskiScene {
         v.tilt.worldToLocal(hw);
         v.rider.model.position.set(SEAT.x - hw.x, SEAT.y - hw.y + 0.08, SEAT.z - hw.z);
       }
+      // hands on the grips: two-bone IK onto the handlebar, elbows bent out and down
+      const rig = v.rider.rig.bones;
+      v.rider.model.updateMatrixWorld(true);
+      const down = new THREE.Vector3(0, -1, 0).transformDirection(v.tilt.matrixWorld);
+      for (const [side, grip] of [['L', GRIP_L], ['R', GRIP_R]] as const) {
+        const up = rig.get(`UpperArm_${side}`);
+        const lo = rig.get(`LowerArm_${side}`);
+        const hand = rig.get(`Hand_${side}`);
+        if (!up || !lo || !hand) continue;
+        const target = v.tilt.localToWorld(grip.clone().add(new THREE.Vector3(0, 0, side === 'L' ? j.steer * 0.04 : -j.steer * 0.04)));
+        const out = new THREE.Vector3(side === 'L' ? 1 : -1, 0, 0).transformDirection(v.tilt.matrixWorld);
+        reachArm(up, lo, hand, target, out.multiplyScalar(0.8).add(down.clone().multiplyScalar(0.6)));
+      }
     }
     // spray from the stern, more of it when turning hard or boosting
     const fx = Math.sin(j.h);
@@ -723,11 +778,12 @@ export class JetskiScene {
       let d = me.h - this.camYaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.camYaw += d * Math.min(1, dt * (3.2 + k * 2));
-      const dist = 7.6 - k * 0.7 + (me.boosting ? 1.5 : 0);
+      // (a little closer than before: the jetski and rider fill more of the screen)
+      const dist = 6.3 - k * 0.6 + (me.boosting ? 1.2 : 0);
       const cx = me.x - Math.sin(this.camYaw) * dist + Math.cos(this.camYaw) * me.lean * 1.3;
       const cz = me.z - Math.cos(this.camYaw) * dist - Math.sin(this.camYaw) * me.lean * 1.3;
       // low behind the rider, but never under the wave the camera itself is over
-      const want = new THREE.Vector3(cx, Math.max(y0 + 2.9 + k * 0.4, swell(cx, cz, this.time) + 1.6), cz);
+      const want = new THREE.Vector3(cx, Math.max(y0 + 2.45 + k * 0.35, swell(cx, cz, this.time) + 1.5), cz);
       this.camPos.lerp(want, Math.min(1, dt * 9));
       this.fov += (62 + k * 9 + (me.boosting ? 14 : 0) - this.fov) * Math.min(1, dt * 4);
       this.camera.position.copy(this.camPos);
