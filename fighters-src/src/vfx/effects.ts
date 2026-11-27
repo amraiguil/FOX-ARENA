@@ -5,6 +5,7 @@ import type { Fighter } from '../characters/fighter';
 import { AnimeFx, paletteFrom } from './anime-fx';
 import { EclipseFx } from './eclipse-fx';
 import { SignatureFx } from './signature-fx';
+import { BloodMoonFx } from './blood-moon-fx';
 
 /* ------------------------------------------------------------ textures */
 
@@ -260,6 +261,8 @@ export class Effects {
   readonly eclipse = new EclipseFx(this.group, (o) => this.emit(o));
   /** the signature supers and climaxes of BASTION, PIP, NYX, MIRA and NOVA */
   readonly signature = new SignatureFx(this.group, (o) => this.emit(o));
+  /** NULL's climax, Blood Moon (its own world, camera and staging) */
+  readonly bloodMoon = new BloodMoonFx(this.group, (o) => this.emit(o));
   showHitboxes = false;
 
   constructor(private readonly maxParticles = 600) {
@@ -419,6 +422,14 @@ export class Effects {
           this.emit({ tex: 'glow', pos: p, color: '#ffffff', life: 0.07, size: 0.8, size1: 1.2, opacity: 0.8, onTop: true });
           this.emit({ tex: 'star', pos: p.clone(), color, life: 0.16, size: 0.7, size1: 1.8, spin: (Math.random() - 0.5) * 6, onTop: true });
           this.burst(p, color, 8, 7, 0.35, 0.3);
+          break;
+        }
+        if (ev.vfx === 'bloodmoon') {
+          // Blood Moon stages its own big moments: each blow is a tight crimson spark at the contact
+          const p = pos.clone().setZ(0.6);
+          this.emit({ tex: 'glow', pos: p, color: '#ffffff', life: 0.05, size: 0.45, size1: 0.7, opacity: 0.7, onTop: true });
+          this.emit({ tex: 'star', pos: p.clone(), color: '#ff2b4a', life: 0.12, size: 0.5, size1: 1.2, spin: (Math.random() - 0.5) * 6, opacity: 0.8, onTop: true });
+          this.burst(p, '#ff5a5a', 6, 7, 0.22, 0.2);
           break;
         }
         if (ev.vfx === 'eclipse') {
@@ -680,6 +691,7 @@ export class Effects {
       this.anime.update(dt, fighters);
       this.eclipse.update(dt, fighters);
       this.signature.update(dt, fighters);
+      this.bloodMoon.update(dt, fighters);
     }
     for (const p of this.pool) {
       if (!p.alive) continue;
@@ -745,6 +757,7 @@ export class Effects {
     this.anime.clear();
     this.eclipse.clear();
     this.signature.clear();
+    this.bloodMoon.clear();
     for (const p of this.pool) {
       p.alive = false;
       p.sprite.visible = false;
@@ -759,6 +772,7 @@ export class Effects {
     this.anime.dispose();
     this.eclipse.dispose();
     this.signature.dispose();
+    this.bloodMoon.dispose();
     for (const t of this.textures.values()) t.dispose();
     for (const g of Object.values(this.geo)) g.dispose();
     for (const m of this.materialsByTex.values()) m.dispose();

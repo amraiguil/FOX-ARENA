@@ -18,7 +18,9 @@ import { assetUrl } from '../engine/asset-loader';
  */
 
 export type EmitFn = (o: {
-  tex: 'glow' | 'star' | 'ring' | 'spark' | 'streak' | 'shard';
+  tex: 'glow' | 'star' | 'ring' | 'spark' | 'streak' | 'shard' | 'rock';
+  /** false = normal blending (smoke, dust, rubble) */
+  additive?: boolean;
   pos: THREE.Vector3;
   vel?: THREE.Vector3;
   color: string;

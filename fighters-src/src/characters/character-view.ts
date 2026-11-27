@@ -12,6 +12,8 @@ export interface FighterLook {
   dy: number;
   mode: 'normal' | 'hidden' | 'silhouette' | 'xray';
   amt: number;
+  /** roll in the screen plane about the body's middle (radians; a tumbling, flung fighter) */
+  rz?: number;
 }
 
 /** Visual representation of one fighter: model, skeleton animation, hit flash, turn and ground contact. */
@@ -97,7 +99,7 @@ export class FighterView {
     const targetYaw = f.facing === 1 ? YAW : -YAW;
     const k = 1 - Math.exp(-dt * 22);
     this.yaw += (targetYaw - this.yaw) * k;
-    this.root.rotation.y = this.yaw;
+    this.root.rotation.set(0, this.yaw, 0);
 
     const a = f.animationState();
     let timing: { startup: number; active: number; recovery: number; hitFrames?: number[] } = { startup: 0, active: 0, recovery: a.length };
@@ -231,6 +233,13 @@ export class FighterView {
     const l = look ?? { dx: 0, dy: 0, mode: 'normal' as const, amt: 0 };
     this.root.position.x += l.dx;
     this.root.position.y += l.dy;
+    if (l.rz) {
+      // roll about the middle of the body, not the feet
+      const h = this.def.stats.height * 0.5;
+      this.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), l.rz));
+      this.root.position.x += Math.sin(l.rz) * h;
+      this.root.position.y += h - Math.cos(l.rz) * h;
+    }
     if (l.mode === 'normal' && this.lookMode === 'normal') return;
     if (!this.baseColors) this.baseColors = this.materials.map((m) => m.color.clone());
     const amt = l.mode === 'normal' ? 0 : Math.max(0, Math.min(1, l.amt));

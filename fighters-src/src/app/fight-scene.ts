@@ -83,6 +83,11 @@ export class FightScene {
     fs.effects.anime.setViews(fs.views);
     fs.effects.eclipse.onCue = (kind, amount) => (kind === 'shake' ? fs.cam.shake(amount, 22) : fs.cam.punch(amount));
     fs.effects.signature.onCue = fs.effects.eclipse.onCue;
+    fs.effects.bloodMoon.onCue = fs.effects.eclipse.onCue;
+    fs.effects.bloodMoon.handPos = (i) => {
+      const b = fs.views[i]?.boneWorld('Hand_R');
+      return b ? new THREE.Vector3(b[0], b[1], b[2]) : null;
+    };
     for (const v of fs.views) fs.scene.add(v.root);
     fs.scene.add(fs.effects.group);
     fs.match = new MatchManager(setup.p1, setup.p2, {
@@ -207,10 +212,26 @@ export class FightScene {
     this.effects.syncProjectiles(w.projectiles, fxDt);
     this.effects.update(fxDt, w.fighters);
     // a climax can restyle the fighters (hide, silhouette, X-ray, shift) for the frame
-    this.views[0].applyLook(this.effects.signature.looks[0]);
-    this.views[1].applyLook(this.effects.signature.looks[1]);
+    const bm = this.effects.bloodMoon;
+    this.views[0].applyLook(bm.looks[0] ?? this.effects.signature.looks[0]);
+    this.views[1].applyLook(bm.looks[1] ?? this.effects.signature.looks[1]);
     this.effects.drawHitboxes(w.fighters, w.projectiles);
     this.cam.update(this.cameraTargets(), dt);
+    // a climax that films itself (Blood Moon) takes the camera, and can put its own world up
+    const shot = bm.shot;
+    const cam = this.cam.camera;
+    if (shot) {
+      cam.position.copy(shot.pos);
+      cam.lookAt(shot.look);
+      if (cam.fov !== shot.fov) {
+        cam.fov = shot.fov;
+        cam.updateProjectionMatrix();
+      }
+    } else if (cam.fov !== 36) {
+      cam.fov = 36;
+      cam.updateProjectionMatrix();
+    }
+    this.arena.group.visible = !bm.hideArena;
     this.arena.update(this.time, this.cam.camera);
     this.svc.renderer.render(this.scene, this.cam.camera);
   }

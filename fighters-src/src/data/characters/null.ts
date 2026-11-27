@@ -1,11 +1,35 @@
 import type { CharacterDef } from '../../combat/types';
 import { activeBox, box, projectile, special } from '../moves/builders';
 import { buildNormals, buildThrow } from '../moves/normals';
+import { CLIMAX_COST } from '../moves/universal';
 import { COMMON_MISSING } from './common';
 
 const ID = 'null';
 const H = 1.9;
 const COLOR = '#ff2b4a';
+
+/**
+ * Blood Moon: NULL's scripted, cinematic climax (after the user's reference animation).
+ * He seizes the opponent, works the body, then charges his right fist until it blazes like a
+ * rocket, lunges and sends them flying the length of the world into a stone wall, and looks back.
+ * `at` = move frame of each hit (60 Hz); the clip's contact frames (24 fps, `hitAt` below) are
+ * matched to these. The lunge, the wall and the last hit leave the victim held where they stand in
+ * the simulation: the flight and the wall are staged by the climax's visuals only.
+ */
+export const BLOOD_MOON_HITS: Array<{ at: number; y?: number; d?: number }> = [
+  { at: 16, d: 0.75 }, // seize
+  { at: 34 }, // body hook
+  { at: 54 }, // body hook
+  { at: 98 }, // overhand
+  { at: 120 }, // flurry
+  { at: 152 },
+  { at: 172, d: 1.0 },
+  { at: 296 }, // the rocket fist
+  { at: 352 }, // the wall
+  { at: 470 }, // it is over
+];
+/** frames of the staging (BloodMoonFx) */
+export const BLOOD_MOON = { lunge: 296, wall: 352, end: 470, total: 495, blackout: [264, 280] as [number, number] };
 
 export const NULL_CHAR: CharacterDef = {
   id: ID,
@@ -146,7 +170,36 @@ export const NULL_CHAR: CharacterDef = {
       ai: { role: 'finisher', minRange: 0, maxRange: 3.4, weight: 2 },
     }),
   ],
-  animations: {},
+  climax: special(ID, 'blood_moon_climax', {
+    name: 'Blood Moon',
+    description: 'CLIMAX (2 bars): seizes the opponent, a storm of body blows, then a charged rocket fist that sends them flying into a wall. If the seize lands, the rest cannot be escaped.',
+    category: 'super',
+    motion: '236236',
+    button: 'K',
+    startup: 15,
+    active: 460,
+    recovery: 20,
+    meterCost: CLIMAX_COST,
+    damage: 52,
+    chip: 12,
+    hitstun: 40,
+    hitstop: 10,
+    invuln: [{ from: 1, to: 495, kind: 'full' }],
+    movement: [{ from: 3, to: 15, vx: 0.1 }],
+    hitboxes: [activeBox(16, 6, box(0.6, 1.1, 1.1, 1.4))],
+    hits: BLOOD_MOON_HITS.length,
+    hitInterval: 12,
+    script: { hold: 0.75, hits: BLOOD_MOON_HITS },
+    knockback: { x: 0, y: 0 },
+    pushback: 0.05,
+    finish: { knockback: { x: 0.06, y: 0.1 }, launch: true },
+    hidden: true,
+    anim: 'baked_blood_moon',
+    vfx: 'bloodmoon',
+    color: COLOR,
+    ai: { role: 'finisher', minRange: 0, maxRange: 1.7, weight: 2 },
+  }),
+  animations: { baked_blood_moon: 'sp_slash_frenzy' },
   // clips from NULL's own FBX (Mixamo-rigged Tripo model, 24 fps). hitAt = the frame the fist or foot is fully out.
   bakedAnims: {
     // his normal pose during the fight: the on-the-spot jump, looped
@@ -166,6 +219,9 @@ export const NULL_CHAR: CharacterDef = {
     intro: { clip: 'kung fu moves', from: 10, to: 110, fps: 24, speed: 1.3, inPlace: true },
     // when he loses the match (and each lost round)
     lose: { clip: 'angry_01', from: 0, to: 84, fps: 24, speed: 1.1, inPlace: true },
+    // Blood Moon: authored in Blender from his own clips (blender/scripts/build_blood_moon.py):
+    // seize, body blows, flurry, wind-up, rocket lunge held through the flight, look back
+    baked_blood_moon: { clip: 'blood_moon', from: 0, to: 236, fps: 24, hitAt: [6, 16, 27, 49, 60, 76, 86, 148, 176, 235], inPlace: true },
   },
   cpu: { preferredRange: 2.0, aggression: 0.75, zoning: 0.25, jumpiness: 0.3 },
   missingAssets: [...COMMON_MISSING, 'The crimson blade is part of the sculpted mesh (skinned to the right hand).'],

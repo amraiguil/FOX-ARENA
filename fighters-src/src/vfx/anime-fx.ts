@@ -347,7 +347,8 @@ export class AnimeFx {
       if (m) {
         const d = m.data;
         const live = m.frame >= d.startup - 3 && m.frame <= d.startup + d.active + 2;
-        if (live && d.category !== 'throw' && this.strikePoint(v, f, this.tmp)) {
+        // (Blood Moon is a fist fight on camera: no blade ribbons over it)
+        if (live && d.category !== 'throw' && d.vfx !== 'bloodmoon' && this.strikePoint(v, f, this.tmp)) {
           const p = this.tmp.clone();
           p.z += 0.15;
           const last = tr.samples[tr.samples.length - 1];
