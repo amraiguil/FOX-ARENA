@@ -6,6 +6,8 @@ import type { AssetLoader } from '../engine/asset-loader';
 import { PHYS, speedOf, type Jet, type Race } from './sim';
 import { buildMarina, marinaBanner, type Marina } from './city';
 import { RideMotes } from './ride-motes';
+import { SprayPlume } from './spray-plume';
+import { SpeedBlur } from './speed-blur';
 import { buildIslands, LOOKS, NO_MIRROR, Ocean, Sky, swell, type Islands } from './environment';
 import { RAMP_HALF, wrapDiff, type Track } from './tracks';
 
@@ -142,6 +144,13 @@ export class JetskiScene {
   readonly sky: Sky;
   /** windborne motes the racer rides through (see ride-motes.ts) */
   readonly motes: RideMotes;
+  /** big white spray and foam sheets behind every jetski (the marina look) */
+  readonly plume: SprayPlume;
+  private plumeOn = false;
+  /** wake strength, shared by every wake (softer over the clear marina water) */
+  private readonly wakeAmt = { value: 1 };
+  /** speed blur and vignette over the chase camera (high quality, marina) */
+  private readonly blur: SpeedBlur | null;
   isles: Islands | null = null;
   private course = new THREE.Group();
   private jets: JetView[] = [];
@@ -170,6 +179,7 @@ export class JetskiScene {
   private camPos = new THREE.Vector3();
   private camShake = 0;
   private fov = 62;
+  private blurAmt = 0;
   private readonly disposables: Array<{ dispose(): void }> = [];
   private jetProto: THREE.Object3D | null = null;
   /** testing aid: when set, places the camera after the chase camera (review shots of sky and motes) */
@@ -191,6 +201,9 @@ export class JetskiScene {
     this.scene.add(this.ocean.mesh, this.sky.mesh);
     this.motes = new RideMotes(quality);
     this.scene.add(this.motes.mesh);
+    this.plume = new SprayPlume(quality);
+    this.blur = quality === 'high' ? new SpeedBlur() : null;
+    this.scene.add(this.plume.mesh);
     // spray
     const N = quality === 'high' ? 700 : 350;
     for (let i = 0; i < N; i++) this.drops.push({ alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0, max: 1, size: 1 });
@@ -233,7 +246,11 @@ export class JetskiScene {
     }
     this.track = track;
     // light, sky and water for this course
-    const look = LOOKS[track.theme === 'marina' ? 'sunset' : 'tropical'];
+    const look = { ...LOOKS[track.theme === 'marina' ? 'sunset' : 'tropical'] };
+    if (track.theme === 'marina') {
+      // the sun sits on the horizon straight down the start of the course (the reference shot)
+      look.sun = new THREE.Vector3(track.tx[0], 0, track.tz[0]).normalize().setY(0.06).normalize();
+    }
     this.sunLight.color.set(look.sunColor);
     this.sunLight.intensity = look.sunIntensity;
     this.sunLight.position.copy(look.sun).multiplyScalar(100);
@@ -249,6 +266,10 @@ export class JetskiScene {
     this.sky.setLook(look);
     this.motes.setLook(look, track.theme === 'marina' ? 'sunset' : 'tropical');
     this.motes.resetHistory();
+    this.plumeOn = track.theme === 'marina';
+    this.wakeAmt.value = this.plumeOn ? 0.45 : 1;
+    this.plume.clear();
+    this.plume.setLight(look.sun, look.sunColor, track.theme === 'marina' ? '#7d8fb4' : '#8fa4b8');
     this.envDirty = true;
     this.gates = [];
     this.floats = [];
@@ -503,6 +524,22 @@ export class JetskiScene {
       flame.position.set(0, 0.45, -2.6);
       flame.visible = false;
       tilt.add(flame);
+      // the red tail light on the back of the seat (as on the reference jetski), with a soft glow
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.03), new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false }));
+      tail.position.set(0, 0.78, -1.36);
+      tail.rotation.x = -0.35;
+      const glowTex = canvasTex(64, 64, (c) => {
+        const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(255,80,60,1)');
+        g.addColorStop(0.35, 'rgba(255,40,30,0.45)');
+        g.addColorStop(1, 'rgba(255,0,0,0)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, 64, 64);
+      });
+      const tailGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff3a2a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      tailGlow.scale.set(0.9, 0.45, 1);
+      tailGlow.position.set(0, 0.79, -1.39);
+      tilt.add(tail, tailGlow);
       // wake ribbon on the water behind the jetski
       const WN = 40;
       const wg = new THREE.BufferGeometry();
@@ -523,7 +560,8 @@ export class JetskiScene {
           side: THREE.DoubleSide,
           vertexShader: 'attribute float alpha; attribute vec2 side; varying float vA; varying vec2 vS; varying vec2 vW; void main(){ vA = alpha; vS = side; vW = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
           // a V of foam: two bright ragged lines along the edges, and churned white water close behind the stern
-          fragmentShader: `varying float vA; varying vec2 vS; varying vec2 vW;
+          uniforms: { uWakeAmt: this.wakeAmt },
+          fragmentShader: `uniform float uWakeAmt; varying float vA; varying vec2 vS; varying vec2 vW;
             float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
               return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -536,7 +574,7 @@ export class JetskiScene {
               float edge = smoothstep(0.55, 0.85, u) * (1.0 - smoothstep(0.9, 1.0, u));
               float core = (1.0 - smoothstep(0.0, 0.6, u)) * max(0.0, 1.0 - vS.y * 4.0);
               float a = edge * smoothstep(0.35, 0.7, n) * 0.95 + core * (0.25 + streak * 0.55) * smoothstep(0.3, 0.6, n) + streak * 0.18 * (1.0 - u);
-              gl_FragColor = vec4(0.95, 1.0, 1.0, clamp(a * vA, 0.0, 0.85));
+              gl_FragColor = vec4(0.95, 1.0, 1.0, clamp(a * vA * uWakeAmt, 0.0, 0.85));
             }`,
         }),
       );
@@ -685,6 +723,10 @@ export class JetskiScene {
       const out = 1.5 + Math.random() * 3 + Math.abs(j.lean) * 5;
       this.drop(p, new THREE.Vector3(-fx * sp * 0.25 + fz * side * out, 1.5 + Math.random() * 3.5 * (0.5 + k), -fz * sp * 0.25 - fx * side * out), 0.45 + Math.random() * 0.4, 0.35 + Math.random() * 0.45);
     }
+    if (this.plumeOn && v.air <= 0.05) {
+      const stern = new THREE.Vector3(j.x - fx * 1.55, y, j.z - fz * 1.55);
+      this.plume.emit(stern, new THREE.Vector3(fx, 0, fz), new THREE.Vector3(fz, 0, -fx), new THREE.Vector3(j.vx, 0, j.vz), k, j.lean, j.boosting, dt);
+    }
     // wake ribbon
     const last = v.wakePts[0];
     if (!last || Math.hypot(last.x - j.x, last.z - j.z) > 1.1) {
@@ -786,6 +828,7 @@ export class JetskiScene {
       const want = new THREE.Vector3(cx, Math.max(y0 + 2.45 + k * 0.35, swell(cx, cz, this.time) + 1.5), cz);
       this.camPos.lerp(want, Math.min(1, dt * 9));
       this.fov += (62 + k * 9 + (me.boosting ? 14 : 0) - this.fov) * Math.min(1, dt * 4);
+      this.blurAmt += ((this.plumeOn ? Math.max(0, k - 0.25) * 1.1 + (me.boosting ? 0.5 : 0) : 0) - this.blurAmt) * Math.min(1, dt * 5);
       this.camera.position.copy(this.camPos);
       if (this.camShake > 0) {
         this.camera.position.x += (Math.random() - 0.5) * this.camShake;
@@ -815,6 +858,15 @@ export class JetskiScene {
     this.ocean.update(this.time, this.camera);
     this.sky.update(this.time, this.camera.position);
     this.motes.update(this.time, this.camera);
+    this.plume.update(dt, (x, z) => swell(x, z, this.time));
+  }
+
+  /** Draw the frame: straight to the screen, or through the speed blur on the marina. */
+  render(renderer: THREE.WebGLRenderer): void {
+    if (this.blur && this.plumeOn) {
+      this.blur.amount = Math.min(1, this.blurAmt);
+      this.blur.render(renderer, this.scene, this.camera);
+    } else renderer.render(this.scene, this.camera);
   }
 
   /** Draw the water's mirror image for this frame (call just before rendering the scene). */
@@ -864,6 +916,8 @@ export class JetskiScene {
     this.ocean.dispose();
     this.sky.dispose();
     this.motes.dispose();
+    this.plume.dispose();
+    this.blur?.dispose();
     this.scene.clear();
   }
 }

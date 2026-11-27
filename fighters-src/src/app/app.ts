@@ -721,6 +721,15 @@ export class App {
             app.jet.fast = Math.max(1, Math.min(16, Math.floor(fast)));
           }
         },
+        /** testing aid (jetski): advance the race n steps at 60 Hz, drawing each one (review captures at real speed) */
+        jetFrames(n: number) {
+          const g = app.jet;
+          if (!g) return;
+          for (let i = 0; i < n; i++) {
+            g.simulate();
+            g.render(1 / 60);
+          }
+        },
         /** testing aid: hold the CPU still (true) or let it play again (false) */
         holdCpu(on: boolean) {
           if (app.fight) app.fight.cpuHeld = on;

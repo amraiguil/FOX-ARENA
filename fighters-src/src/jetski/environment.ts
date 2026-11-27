@@ -34,6 +34,14 @@ export interface Look {
   cloudCover: number;
   /** white caps on the swell (1 = open ocean) */
   foam: number;
+  /** a third sky colour between the horizon and the top (a pink band at sunset) */
+  skyMid?: string;
+  /** how choppy the small waves are (1 = calm sea) */
+  chop?: number;
+  /** crystal-clear water: 0 = opaque, 1 = see the bed through it */
+  clear?: number;
+  /** depth of the bed under clear water (m) */
+  bedDepth?: number;
 }
 
 export const LOOKS: Record<'tropical' | 'sunset', Look> = {
@@ -56,25 +64,31 @@ export const LOOKS: Record<'tropical' | 'sunset', Look> = {
     cloudCover: 0.5,
     foam: 1,
   },
-  // golden hour over a city marina: a low sun, warm haze, dark green water that throws back gold
+  // the marina at sunset, after the user's reference video: the sun sitting on the horizon at the
+  // end of the course, a sky of pink and violet clouds over a gold horizon, and deep blue, choppy
+  // water with white caps, a blazing sun path and big white wakes
   sunset: {
-    sun: new THREE.Vector3(0.86, 0.13, 0.49).normalize(),
-    sunColor: '#ffb070',
-    sunIntensity: 2.4,
-    hemiSky: '#a9b6d6',
-    hemiGround: '#5a3f2a',
-    hemiIntensity: 1.15,
-    sky: '#53709f',
-    horizon: '#f0b479',
-    fogNear: 260,
-    fogFar: 1350,
-    deep: '#06262b',
-    shallow: '#2b6b5f',
+    sun: new THREE.Vector3(0.86, 0.06, 0.49).normalize(),
+    sunColor: '#ffc27a',
+    sunIntensity: 2.7,
+    hemiSky: '#a08cc0',
+    hemiGround: '#0e2f44',
+    hemiIntensity: 0.85,
+    sky: '#6f4fc0',
+    skyMid: '#ff76ad',
+    horizon: '#ffb469',
+    fogNear: 300,
+    fogFar: 1500,
+    deep: '#0a6f8c',
+    shallow: '#3fd6d0',
     sand: '#4f7d6b',
-    cloudLit: '#ffcf9a',
-    cloudDark: '#7a6680',
-    cloudCover: 0.47,
-    foam: 0.12,
+    cloudLit: '#ffa6d2',
+    cloudDark: '#6a3a86',
+    cloudCover: 0.36,
+    foam: 0.55,
+    chop: 1.25,
+    clear: 1,
+    bedDepth: 2.6,
   },
 };
 
@@ -262,6 +276,9 @@ const SKY_GLSL = /* glsl */ `
 uniform vec3 uSun;
 uniform vec3 uSky;
 uniform vec3 uHorizon;
+uniform vec3 uSkyMid;
+uniform float uHasMid;
+uniform float uChop;
 uniform vec3 uSunCol;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudDark;
@@ -281,7 +298,12 @@ float sfbm(vec2 p) {
 // the sky without clouds (cheap: the water uses it where it has no mirror image)
 vec3 skyBase(vec3 d) {
   float h = max(d.y, 0.0);
+  // horizon -> a middle band -> the top of the sky
   vec3 col = mix(uHorizon, uSky, pow(clamp(h * 1.25 + 0.03, 0.0, 1.0), 0.55));
+  if (uHasMid > 0.5) {
+    col = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.16, h));
+    col = mix(col, uSky, smoothstep(0.1, 0.62, h));
+  }
   float s = max(dot(d, uSun), 0.0);
   // the glow round the sun, wider and stronger when it is low
   float low = 1.0 - clamp(uSun.y * 2.5, 0.0, 1.0);
@@ -399,6 +421,9 @@ function lookUniforms(sky: THREE.Color, horizon: THREE.Color): Record<string, TH
     uSun: { value: t.sun.clone() },
     uSky: { value: sky },
     uHorizon: { value: horizon },
+    uSkyMid: { value: horizon.clone().lerp(sky, 0.5) },
+    uChop: { value: 1 },
+    uHasMid: { value: 0 },
     uSunCol: { value: new THREE.Color(t.sunColor) },
     uCloudLit: { value: new THREE.Color(t.cloudLit) },
     uCloudDark: { value: new THREE.Color(t.cloudDark) },
@@ -410,6 +435,10 @@ function applyLook(u: Record<string, THREE.IUniform>, look: Look): void {
   u.uSun.value.copy(look.sun);
   u.uSky.value.set(look.sky);
   u.uHorizon.value.set(look.horizon);
+  if (look.skyMid) u.uSkyMid.value.set(look.skyMid);
+  else u.uSkyMid.value.set(look.horizon).lerp(new THREE.Color(look.sky), 0.5);
+  u.uChop.value = look.chop ?? 1;
+  u.uHasMid.value = look.skyMid ? 1 : 0;
   u.uSunCol.value.set(look.sunColor);
   u.uCloudLit.value.set(look.cloudLit);
   u.uCloudDark.value.set(look.cloudDark);
@@ -419,6 +448,8 @@ function applyLook(u: Record<string, THREE.IUniform>, look: Look): void {
     u.uShallow.value.set(look.shallow);
     u.uSand.value.set(look.sand);
     u.uFoamAmt.value = look.foam;
+    u.uClear.value = look.clear ?? 0;
+    u.uBedDepth.value = look.bedDepth ?? 3;
   }
 }
 
@@ -492,6 +523,8 @@ uniform vec3 uDeep;
 uniform vec3 uShallow;
 uniform vec3 uSand;
 uniform float uFoamAmt;
+uniform float uClear;
+uniform float uBedDepth;
 varying vec3 vWorld;
 varying float vH;
 varying vec4 vMirror;
@@ -507,7 +540,7 @@ void main() {
   vec2 r2 = texture2D(uRipple, p * 0.067 + uTime * vec2(-0.031, 0.019)).yx * 2.0 - 1.0;
   vec2 r3 = texture2D(uRipple, p * 0.21 - uTime * vec2(0.05, 0.043)).xy * 2.0 - 1.0;
   float near = 1.0 / (1.0 + dist * 0.02);
-  vec2 det = r1 * 0.34 + r2 * 0.26 * (0.35 + 0.65 * near) + r3 * 0.2 * near;
+  vec2 det = (r1 * 0.34 + r2 * 0.26 * (0.35 + 0.65 * near) + r3 * 0.2 * near) * uChop;
   vec2 big = swellGrad(p, uTime);
   vec3 n = normalize(vec3(-big.x - det.x, 1.0, -big.y - det.y));
   float ndv = max(dot(n, v), 0.0);
@@ -535,7 +568,38 @@ void main() {
   float through = pow(clamp(dot(v, -uSun) * 0.5 + 0.5, 0.0, 1.0), 2.0) * clamp(vH * 0.7 + 0.45, 0.0, 1.0);
   body += uShallow * through * 0.35;
   body *= 0.5 + 0.62 * diff;
-  vec3 col = mix(body, refl, clamp(fres, 0.0, 0.86));
+  // (choppy water mirrors less: the deep blue body shows through between the bright faces)
+  float reflAmt = clamp(fres, 0.0, 0.86) / (1.0 + (uChop - 1.0) * 0.9);
+  if (uClear > 0.0) {
+    // crystal-clear water: follow the refracted ray down to the bed, light it with dancing
+    // caustics, and let the water tint it only as much as the path through it is long
+    vec3 rd = refract(-v, n, 1.0 / 1.33);
+    float depth = uBedDepth + vH;
+    float t = depth / max(0.12, -rd.y);
+    vec2 bp = p + rd.xz * t;
+    // pale sand with soft ripples and a few darker stones
+    float sr = sin(bp.x * 1.7 + sin(bp.y * 0.6) * 2.0) * 0.5 + 0.5;
+    vec3 sand = mix(vec3(0.72, 0.68, 0.56), vec3(0.86, 0.82, 0.7), sr);
+    float stone = texture2D(uFoam, bp * 0.045).r;
+    // patches of darker stone and weed, so the bed reads as it slides past
+    sand = mix(sand, vec3(0.32, 0.4, 0.36), smoothstep(0.55, 0.85, stone) * 0.6);
+    float tile = texture2D(uFoam, bp * 0.012 + 0.3).r;
+    sand *= 0.8 + 0.35 * tile;
+    // caustics: two ripple layers crossing, sharpened into bright filaments
+    vec2 c1 = texture2D(uRipple, bp * 0.09 + uTime * vec2(0.03, 0.02)).xy;
+    vec2 c2 = texture2D(uRipple, bp * 0.13 - uTime * vec2(0.025, 0.035)).yx;
+    float caus = pow(1.0 - abs(c1.x + c2.y - 1.0), 9.0) * 2.4;
+    vec3 bed = sand * (0.55 + 0.45 * clamp(uSun.y * 3.0 + 0.4, 0.0, 1.0)) + uSunCol * caus * 0.55;
+    // absorption along the path: red goes first, then green, so deep water turns turquoise
+    float path = t + depth;
+    vec3 trans = exp(-vec3(0.26, 0.06, 0.045) * path);
+    vec3 seen = bed * trans + mix(uShallow, uDeep, 0.45) * 0.85 * (1.0 - trans);
+    // fades back to the water's own colour far away, where the bed can no longer be made out
+    float clarity = uClear * (1.0 - smoothstep(25.0, 90.0, dist));
+    body = mix(body, seen, clarity);
+    reflAmt *= 1.0 - clarity * 0.45;
+  }
+  vec3 col = mix(body, refl, reflAmt);
   // sun glitter
   vec3 rs = reflect(-v, n);
   float s = max(dot(rs, uSun), 0.0);
@@ -547,7 +611,9 @@ void main() {
   float lap = sin(shore * 26.0 - uTime * 1.5) * 0.035;
   float surf = smoothstep(0.52, 0.8, shore + lap + (f2 - 0.5) * 0.22) * (1.0 - smoothstep(0.93, 1.0, shore) * 0.4);
   float wash = smoothstep(0.45, 0.7, shore) * smoothstep(0.62, 0.92, f1 * 0.6 + f2 * 0.6) * 0.35;
-  float foam = clamp(caps * 0.6 * uFoamAmt + surf + wash, 0.0, 1.0);
+  // choppy water: small breaking crests scattered everywhere, streaked along the wind
+  float chopCaps = smoothstep(0.62, 0.9, f1 * 0.55 + f2 * 0.65 + (r2.x + r3.y) * 0.22) * max(0.0, uChop - 1.0) * 0.55 * (0.4 + 0.6 * near);
+  float foam = clamp(caps * 0.6 * uFoamAmt + chopCaps * uFoamAmt + surf + wash, 0.0, 1.0);
   col = mix(col, vec3(0.95, 0.99, 1.0) * (0.72 + 0.4 * diff), foam);
   col = mix(col, uHorizon, smoothstep(380.0, 1150.0, dist));
   gl_FragColor = vec4(col, 1.0);
@@ -580,6 +646,8 @@ export class Ocean {
         uShallow: { value: new THREE.Color('#1ac4c4') },
         uSand: { value: new THREE.Color('#9fe6cf') },
         uFoamAmt: { value: 1 },
+        uClear: { value: 0 },
+        uBedDepth: { value: 3 },
         uRipple: { value: ripple },
         uFoam: { value: foam },
         uReflect: { value: this.target?.texture ?? null },

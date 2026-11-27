@@ -544,7 +544,7 @@ export class JetskiGame {
     this.hud.update(this.race, dt);
     this.updateSound();
     this.scene.prerender(this.svc.renderer.three);
-    this.svc.renderer.render(this.scene.scene, this.scene.camera);
+    this.scene.render(this.svc.renderer.three);
   }
 
   resize(w: number, hh: number): void {
