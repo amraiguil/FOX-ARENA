@@ -147,6 +147,10 @@ export class JetskiScene {
   /** big white spray and foam sheets behind every jetski (the marina look) */
   readonly plume: SprayPlume;
   private plumeOn = false;
+  /** max anisotropic filtering of this GPU (set on the first render) */
+  maxAniso = 8;
+  /** a soft key light that follows the camera onto the racers */
+  private readonly keyLight = new THREE.DirectionalLight(0xfff0e6, 0);
   /** wake strength, shared by every wake (softer over the clear marina water) */
   private readonly wakeAmt = { value: 1 };
   /** speed blur and vignette over the chase camera (high quality, marina) */
@@ -193,7 +197,7 @@ export class JetskiScene {
     // sun and sky light
     this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.6);
     this.hemi = new THREE.HemisphereLight(0xbfe3ff, 0x1d5a66, 1.25);
-    this.scene.add(this.sunLight, this.hemi);
+    this.scene.add(this.sunLight, this.hemi, this.keyLight, this.keyLight.target);
     // the sea and the sky (see environment.ts); markers and spray are kept out of the water's mirror image
     this.camera.layers.enable(NO_MIRROR);
     this.ocean = new Ocean(quality, sky, horizon);
@@ -268,6 +272,7 @@ export class JetskiScene {
     this.motes.resetHistory();
     this.plumeOn = track.theme === 'marina';
     this.wakeAmt.value = this.plumeOn ? 0.45 : 1;
+    this.keyLight.intensity = this.plumeOn ? 1.7 : 0.6;
     this.plume.clear();
     this.plume.setLight(look.sun, look.sunColor, track.theme === 'marina' ? '#7d8fb4' : '#8fa4b8');
     this.envDirty = true;
@@ -502,6 +507,19 @@ export class JetskiScene {
       const tilt = new THREE.Group();
       root.add(tilt);
       const ski = this.jetProto!.clone(true);
+      // full anisotropic filtering: decals and seat stitching stay crisp at grazing angles
+      const aniso = this.maxAniso;
+      const sharpen = (o: THREE.Object3D) =>
+        o.traverse((m) => {
+          const mat = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if (!mat) return;
+          for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) if (t && t.anisotropy !== aniso) {
+            t.anisotropy = aniso;
+            t.needsUpdate = true;
+          }
+        });
+      sharpen(ski);
+      if (riders[i]) sharpen(riders[i]!.model);
       ski.scale.setScalar(JET_SCALE);
       // sit the hull a little into the water
       ski.position.y = -0.28;
@@ -859,6 +877,14 @@ export class JetskiScene {
     this.sky.update(this.time, this.camera.position);
     this.motes.update(this.time, this.camera);
     this.plume.update(dt, (x, z) => swell(x, z, this.time));
+    // the player's jetski: keep it clear of spray and sharp under the speed blur, and give it a
+    // key light from the camera side (with the sun low ahead, it would be lit only from behind)
+    const meAt = new THREE.Vector3(me.x, y0 + 1.0, me.z);
+    this.plume.setFocus(this.camera, meAt);
+    const sc = meAt.clone().project(this.camera);
+    this.blur?.setCenter(sc.x * 0.5 + 0.5, sc.y * 0.5 + 0.5);
+    this.keyLight.position.copy(this.camera.position).add(new THREE.Vector3(0, 3, 0));
+    this.keyLight.target.position.copy(meAt);
   }
 
   /** Draw the frame: straight to the screen, or through the speed blur on the marina. */
@@ -871,6 +897,7 @@ export class JetskiScene {
 
   /** Draw the water's mirror image for this frame (call just before rendering the scene). */
   prerender(renderer: THREE.WebGLRenderer): void {
+    this.maxAniso = renderer.capabilities.getMaxAnisotropy();
     if (this.envDirty) this.bakeEnvironment(renderer);
     this.ocean.renderReflection(renderer, this.scene, this.camera);
   }

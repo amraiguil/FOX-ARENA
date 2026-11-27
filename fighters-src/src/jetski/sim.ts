@@ -121,7 +121,8 @@ export function stepJet(j: Jet, inp: JetInput, track: Track): boolean {
   let vf = j.vx * fx + j.vz * fz;
   let vl = j.vx * rx + j.vz * rz;
   const throttle = j.finished ? 0 : inp.throttle;
-  j.boosting = !j.finished && inp.boost && throttle > 0 && j.boost > 0.01;
+  // the boost fires only from a full meter; once lit it runs while held, until the meter is empty
+  j.boosting = !j.finished && inp.boost && throttle > 0 && (j.boosting ? j.boost > 0.01 : j.boost >= 0.999);
   j.drifting = !j.finished && inp.drift && Math.abs(vf) > 6;
   const top = PHYS.maxSpeed * (j.boosting ? PHYS.boostSpeed : 1);
   if (throttle > 0 && vf < top) vf += PHYS.accel * (j.boosting ? PHYS.boostAccel : 1) * throttle * (1 - Math.max(0, vf) / top) * DT + 0.6 * DT;
@@ -426,7 +427,7 @@ export function cpuInput(j: Jet, track: Track, skill: number, rival?: Jet): JetI
     throttle: tooFast || sp > PHYS.maxSpeed * top ? 0 : 1,
     brake: tooFast && sp > 15 ? 0.5 : 0,
     steer: -Math.max(-1, Math.min(1, diff * 2.8)),
-    boost: !tight && Math.abs(diff) < 0.1 && j.boost > 0.5 && skill > 0.93,
+    boost: !tight && Math.abs(diff) < 0.1 && (j.boosting || j.boost >= 0.999) && skill > 0.93,
     drift: tight && sp > 15 && Math.abs(diff) > 0.2,
   };
 }

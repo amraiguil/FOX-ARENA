@@ -172,7 +172,7 @@ export class JetHud {
     this.arc.style.strokeDashoffset = (100 - Math.min(1, kmh / DIAL_MAX) * 100).toFixed(1);
     this.boost.style.width = `${(me.boost * 100).toFixed(0)}%`;
     this.boostBox.classList.toggle('on', me.boosting);
-    this.boostBox.classList.toggle('ready', me.boost > 0.3 && !me.boosting);
+    this.boostBox.classList.toggle('ready', me.boost >= 0.999 && !me.boosting);
     this.lines.classList.toggle('on', me.boosting);
     const total = t.n * t.laps;
     race.jets.forEach((j, i) => this.marks[i] && (this.marks[i].style.left = `${(Math.max(0, Math.min(1, j.finished ? 1 : j.prog / total)) * 100).toFixed(1)}%`));

@@ -24,6 +24,25 @@ describe('jetski tracks', () => {
 
 describe('jetski physics', () => {
   const t = TRACKS[0];
+  it('the boost fires only from a full meter, then runs while held until it is empty', () => {
+    const j = newJet(t, 0);
+    const go = { ...NO_INPUT, throttle: 1, boost: true };
+    j.boost = 0.9;
+    stepJet(j, { ...go, steer: cpuInput(j, t, 1).steer }, t);
+    expect(j.boosting).toBe(false);
+    j.boost = 1;
+    stepJet(j, { ...go, steer: cpuInput(j, t, 1).steer }, t);
+    expect(j.boosting).toBe(true);
+    // held: keeps going below full
+    for (let i = 0; i < 60; i++) stepJet(j, { ...go, steer: cpuInput(j, t, 1).steer }, t);
+    expect(j.boost).toBeLessThan(0.9);
+    expect(j.boosting).toBe(true);
+    // released, then pressed again: not until the meter is full again
+    stepJet(j, { ...go, boost: false, steer: cpuInput(j, t, 1).steer }, t);
+    stepJet(j, { ...go, steer: cpuInput(j, t, 1).steer }, t);
+    expect(j.boosting).toBe(false);
+  });
+
   it('accelerates to top speed, goes faster on boost, and stops when the throttle is released', () => {
     const j = newJet(t, 0);
     const straight = { ...NO_INPUT, throttle: 1 };

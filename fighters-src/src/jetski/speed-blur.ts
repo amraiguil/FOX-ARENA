@@ -56,6 +56,11 @@ export class SpeedBlur {
     this.scene.add(this.quad);
   }
 
+  /** keep this screen point (0..1 uv) sharp: the player's jetski */
+  setCenter(u: number, v: number): void {
+    this.mat.uniforms.uCenter.value.set(u, v);
+  }
+
   setVignette(c: THREE.ColorRepresentation): void {
     this.mat.uniforms.uVignette.value.set(c);
   }

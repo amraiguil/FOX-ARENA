@@ -721,6 +721,11 @@ export class App {
             app.jet.fast = Math.max(1, Math.min(16, Math.floor(fast)));
           }
         },
+        /** testing aid (jetski): fill a racer's boost meter */
+        jetFillBoost(i = 0) {
+          const r = app.jet?.debug.race;
+          if (r) r.jets[i].boost = 1;
+        },
         /** testing aid (jetski): advance the race n steps at 60 Hz, drawing each one (review captures at real speed) */
         jetFrames(n: number) {
           const g = app.jet;
