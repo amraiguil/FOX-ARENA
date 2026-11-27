@@ -349,20 +349,27 @@ export class Effects {
     const sup = big || !!ev.moveId && att.def.supers.some((m) => m.id === ev.moveId);
     this.anime.swoosh(pos, facing, color, heavy || sup, big);
     const dir = facing === 1 ? 0 : Math.PI;
-    // fiery explosion: orange-yellow flash and starburst
-    const fire = new THREE.Vector3(pos.x, pos.y, 0.68);
-    this.emit({ tex: 'glow', pos: fire, color: '#ff8a1a', life: heavy ? 0.28 : 0.18, size: heavy ? 2.4 : 1.5, size1: heavy ? 3.4 : 2.2, onTop: true });
-    this.emit({ tex: 'star', pos: fire.clone(), color: '#ffd23a', life: heavy ? 0.22 : 0.15, size: heavy ? 1.6 : 1.0, size1: heavy ? 3.2 : 2, spin: (Math.random() - 0.5) * 5, onTop: true });
-    // lightning bolts crackling out of the hit
-    const nBolt = sup ? 8 : heavy ? 5 : 3;
+    // fiery burst: an orange-yellow flash and starburst, set a little toward the attacker so the
+    // struck fighter's face and body stay visible (a big disc over the target hides the reaction)
+    const fire = new THREE.Vector3(pos.x - facing * 0.3, pos.y, 0.68);
+    this.emit({ tex: 'glow', pos: fire, color: '#ff8a1a', life: sup ? 0.26 : heavy ? 0.16 : 0.11, size: sup ? 2.0 : heavy ? 0.7 : 0.5, size1: sup ? 3.0 : heavy ? 1.05 : 0.75, opacity: 0.75, onTop: true });
+    this.emit({ tex: 'star', pos: fire.clone(), color: '#ffd23a', life: sup ? 0.2 : heavy ? 0.14 : 0.1, size: sup ? 1.4 : heavy ? 0.6 : 0.4, size1: sup ? 2.8 : heavy ? 1.2 : 0.8, spin: (Math.random() - 0.5) * 5, opacity: 0.8, onTop: true });
+    // lightning bolts crackling out of the hit: supers only (on every normal they read as electric)
+    const nBolt = sup ? 8 : 0;
     for (let i = 0; i < nBolt; i++) {
       const a = dir + (Math.random() - 0.5) * 2.4;
       const len = (sup ? 1.8 : heavy ? 1.3 : 0.9) * (0.6 + Math.random() * 0.6);
       const c = new THREE.Vector3(pos.x + Math.cos(a) * len * 0.5, pos.y + Math.sin(a) * len * 0.5, 0.7);
       this.emit({ tex: 'bolt', pos: c, color: Math.random() < 0.5 ? '#ffe27a' : '#ff9a2a', life: 0.13 + Math.random() * 0.08, size: len / 4, size1: len / 4.5, aspect: 4, rot: a, onTop: true });
     }
-    // rocks torn out of the floor under the target (heavy hits)
-    if (heavy || sup) {
+    // rocks torn out of the floor under the target: supers only (a standing punch does not break stone)
+    if (!sup && heavy && def.y < 0.05) {
+      // a heavy normal kicks up a low, dark puff at the target's feet instead
+      for (let i = 0; i < 5; i++) {
+        this.emit({ tex: 'glow', pos: new THREE.Vector3(def.x + (Math.random() - 0.5) * 0.7, 0.12, 0.45), vel: new THREE.Vector3(facing * (0.6 + Math.random() * 1.2), 0.25 + Math.random() * 0.4, 0), color: '#6f6250', life: 0.45, size: 0.35 + Math.random() * 0.2, size1: 0.7, opacity: 0.35, additive: false });
+      }
+    }
+    if (sup) {
       const n = sup ? 14 : 8;
       for (let i = 0; i < n; i++) {
         const v = new THREE.Vector3(facing * (1 + Math.random() * 4), 3 + Math.random() * 5, (Math.random() - 0.5) * 1.5);
@@ -373,12 +380,13 @@ export class Effects {
       }
     }
     // long speed lines streaking through the hit
-    const nLine = sup ? 7 : heavy ? 4 : 2;
+    // (normals get a couple of short, faint lines; long white dashes across the body wash it out)
+    const nLine = sup ? 7 : 0;
     for (let i = 0; i < nLine; i++) {
       const a = dir + (Math.random() - 0.5) * 0.5;
       const off = new THREE.Vector3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 1.2, 0.75);
-      const len = (sup ? 7 : heavy ? 5 : 3) * (0.6 + Math.random() * 0.5);
-      this.emit({ tex: 'streak', pos: pos.clone().add(off), vel: new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14, 0), color: i % 2 ? '#ffffff' : pal.light, life: 0.16, size: len / 3.2 * 0.18, size1: len / 3.2 * 0.12, aspect: 18, rot: a, onTop: true });
+      const len = (sup ? 7 : heavy ? 2.6 : 1.8) * (0.6 + Math.random() * 0.5);
+      this.emit({ tex: 'streak', pos: pos.clone().add(off), vel: new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14, 0), color: i % 2 ? '#ffffff' : pal.light, life: sup ? 0.16 : 0.1, size: len / 3.2 * 0.18, size1: len / 3.2 * 0.12, aspect: 18, rot: a, opacity: sup ? 1 : 0.55, onTop: true });
     }
     // embers spraying out with gravity
     const nEmber = sup ? 22 : heavy ? 14 : 7;
@@ -422,20 +430,21 @@ export class Effects {
         const hot = ev.counterHit || ev.punish;
         const c = hot ? new THREE.Color('#ff5a3a') : color.clone().lerp(new THREE.Color('#fff6d0'), 0.35);
         const k = heavy ? 1 : 0.6;
-        // white core flash, then a coloured starburst that spins open, then streaks flying out
-        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.08, size: 1.0 * k, size1: 1.5 * k, opacity: 0.8 });
-        this.emit({ tex: 'star', pos, color: '#ffffff', life: 0.1, size: 0.7 * k, size1: 1.4 * k, spin: (Math.random() - 0.5) * 6, opacity: 0.7 });
-        this.emit({ tex: 'star', pos: pos.clone().setZ(0.34), color: c, life: heavy ? 0.2 : 0.14, size: 1.0 * k, size1: 2.0 * k, spin: (Math.random() - 0.5) * 4, opacity: 0.7 });
-        this.emit({ tex: 'ring', pos, color: c, life: heavy ? 0.3 : 0.2, size: 0.2, size1: heavy ? 3 : 1.5 });
-        this.burst(pos, c, heavy ? 26 : 12, heavy ? 12 : 7, heavy ? 0.75 : 0.45, heavy ? 0.4 : 0.3);
+        // a small white-hot core (3 frames) at the contact point, then a coloured starburst that
+        // spins open and streaks flying out. Kept small so the struck fighter stays readable.
+        this.emit({ tex: 'glow', pos, color: '#ffffff', life: 0.05, size: 0.55 * k, size1: 0.8 * k, opacity: 0.75 });
+        this.emit({ tex: 'star', pos: pos.clone().setZ(0.34), color: c, life: heavy ? 0.16 : 0.12, size: 0.7 * k, size1: 1.5 * k, spin: (Math.random() - 0.5) * 4, opacity: 0.6 });
+        this.emit({ tex: 'ring', pos, color: c, life: heavy ? 0.24 : 0.16, size: 0.2, size1: heavy ? 2.2 : 1.2, opacity: 0.75 });
+        // fewer, smaller sparks: a cloud of big additive sparks washes the struck fighter out
+        this.burst(pos, c, heavy ? 12 : 7, heavy ? 12 : 7, heavy ? 0.34 : 0.24, heavy ? 0.26 : 0.2);
         if (ev.counterHit) this.emit({ tex: 'ring', pos, color: '#ffd35a', life: 0.4, size: 0.5, size1: 4.2 });
         this.animeImpact(ev, fighters, pos, heavy);
         if (ev.vfx === 'quake') {
           // heavy impact: red damage flare on the victim, a ground shockwave, flying debris and dust
           const victim = ev.target !== undefined ? fighters[ev.target] : null;
           const body = new THREE.Vector3(victim ? victim.x : ev.x, (victim ? victim.y : 0) + 1, 0.38);
-          this.emit({ tex: 'glow', pos: body, color: '#ff2a1a', life: 0.22, size: 2.2, size1: 3.2, opacity: 0.8 });
-          this.emit({ tex: 'star', pos: body, color: '#ff7a2a', life: 0.2, size: 1.4, size1: 3, spin: (Math.random() - 0.5) * 8 });
+          this.emit({ tex: 'glow', pos: body, color: '#ff2a1a', life: 0.18, size: 1.2, size1: 1.9, opacity: 0.5 });
+          this.emit({ tex: 'star', pos: body, color: '#ff7a2a', life: 0.16, size: 0.9, size1: 2, spin: (Math.random() - 0.5) * 8, opacity: 0.7 });
           this.emit({ tex: 'ring', pos: new THREE.Vector3(ev.x, 0.08, 0.3), color: '#ffb347', life: 0.35, size: 0.4, size1: 3.6 });
           this.burst(body, '#ff6a2a', 18, 10, 0.6, 0.35);
           this.burst(new THREE.Vector3(ev.x, 0.15, 0.3), '#8a6a48', 14, 7, 0.55, 0.4);

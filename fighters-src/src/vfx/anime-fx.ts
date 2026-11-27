@@ -411,7 +411,7 @@ export class AnimeFx {
     const center = new THREE.Vector3(contact.x - facing * radius * sx * 0.9, contact.y + radius * 0.05, 0.6);
     const a0 = facing === 1 ? 2.5 : Math.PI - 2.5;
     const a1 = facing === 1 ? -0.25 : Math.PI + 0.25;
-    const layers = big ? 3 : heavy ? 3 : 2;
+    const layers = big ? 3 : 2;
     for (let k = 0; k < layers; k++) {
       const ribbon = new Ribbon(22, this.tex(color, 77 + k));
       this.group.add(ribbon.mesh);
@@ -424,9 +424,10 @@ export class AnimeFx {
         delay: k * 0.025,
         a0,
         a1,
-        width: (big ? 1.0 : heavy ? 0.75 : 0.5) * (k === 0 ? 1 : 0.55),
-        life: big ? 0.45 : 0.32,
-        maxLife: big ? 0.45 : 0.32,
+        width: (big ? 1.0 : heavy ? 0.5 : 0.38) * (k === 0 ? 1 : 0.55),
+        // short for normals: a crescent that lingers reads as a laser, not a blow
+        life: big ? 0.45 : heavy ? 0.09 : 0.07,
+        maxLife: big ? 0.45 : heavy ? 0.09 : 0.07,
       });
     }
   }

@@ -14,8 +14,8 @@ export interface CastleOptions {
 
 export interface BuiltArena {
   group: THREE.Group;
-  /** called every render frame */
-  update(time: number): void;
+  /** called every render frame (after the camera is placed) */
+  update(time: number, camera?: THREE.PerspectiveCamera): void;
   dispose(): void;
   sunLight: THREE.DirectionalLight;
 }

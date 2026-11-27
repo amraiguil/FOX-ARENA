@@ -210,8 +210,8 @@ export class FightScene {
     this.views[0].applyLook(this.effects.signature.looks[0]);
     this.views[1].applyLook(this.effects.signature.looks[1]);
     this.effects.drawHitboxes(w.fighters, w.projectiles);
-    this.arena.update(this.time);
     this.cam.update(this.cameraTargets(), dt);
+    this.arena.update(this.time, this.cam.camera);
     this.svc.renderer.render(this.scene, this.cam.camera);
   }
 

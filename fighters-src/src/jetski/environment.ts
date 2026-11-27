@@ -308,6 +308,91 @@ vec3 skyColor(vec3 d) {
   return col;
 }`;
 
+/*
+ * 3D clouds (high quality): a real cloud layer between CLOUD_BASE and CLOUD_TOP world units.
+ * Each view ray is marched through the layer; density comes from 3D noise in world coordinates
+ * that the wind moves on its own (independent of the racers). At every step the light scattered
+ * toward the eye is added, then transmittance falls by exp(-density * stepLength). Light comes
+ * from the same sun as the sea, the jetskis and the ride particles. The dome is drawn behind all
+ * geometry, so islands and towers hide the cloud banks behind them.
+ */
+export const CLOUD_BASE = 230;
+export const CLOUD_TOP = 470;
+/**
+ * GLSL for a marched cloud layer between `base` and `top` (world units). `scale` sets the size of
+ * the cloud shapes (noise frequency per world unit), `reach` how far a ray marches through the layer.
+ * Needs uniforms uSun, uSunCol, uCloudLit, uCloudDark, uCloudCover, uTime and the define CLOUD_STEPS.
+ */
+export function cloudGlsl(base: number, top: number, scale = 0.0021, reach = 1600, density = 0.011, horizon: [number, number] = [0.015, 0.11]): string {
+  const B = base.toFixed(2);
+  const D = (top - base).toFixed(2);
+  const k = 240 / (top - base); // light steps and opacity keep the same look at any layer size
+  return /* glsl */ `
+float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float n3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y),
+    f.z);
+}
+// cloud density at world point p (0 = clear air)
+float cloudDensity(vec3 p, int oct) {
+  float hgt = clamp((p.y - ${B}) / ${D}, 0.0, 1.0);
+  // rounded bottoms, softer tops
+  float profile = smoothstep(0.0, 0.18, hgt) * (1.0 - smoothstep(0.45, 1.0, hgt));
+  vec3 q = p * ${scale.toFixed(5)} + vec3(uTime * 0.011, 0.0, uTime * 0.0045);
+  float base = n3(q) * 0.55 + n3(q * 2.07 + 3.1) * 0.27;
+  if (oct > 2) base += n3(q * 4.3 + 7.7 + uTime * 0.004) * 0.13 + n3(q * 9.1 + 1.3) * 0.05;
+  float d = (base - uCloudCover * 0.98 - (1.0 - profile) * 0.32) * 3.2;
+  return clamp(d, 0.0, 1.0) * ${(density * k).toFixed(5)};
+}
+// march the cloud layer along ray (o, d); returns scattered colour (rgb) and transmittance (a)
+vec4 marchClouds(vec3 o, vec3 d) {
+  if (d.y < ${horizon[0].toFixed(3)}) return vec4(0.0, 0.0, 0.0, 1.0);
+  float t0 = max(0.0, (${B} - o.y) / d.y);
+  float t1 = (${B} + ${D} - o.y) / d.y;
+  t1 = min(t1, t0 + ${reach.toFixed(1)});
+  float stepLen = (t1 - t0) / float(CLOUD_STEPS);
+  // a per-pixel offset hides the step bands
+  float t = t0 + stepLen * h3(vec3(gl_FragCoord.xy, 0.0));
+  float T = 1.0;
+  vec3 acc = vec3(0.0);
+  float sunDot = max(dot(d, uSun), 0.0);
+  // forward scattering: the silver edge when looking toward the sun
+  float phase = 0.55 + pow(sunDot, 8.0) * 1.4;
+  for (int i = 0; i < CLOUD_STEPS; i++) {
+    vec3 p = o + d * t;
+    float dens = cloudDensity(p, 4);
+    if (dens > 0.0) {
+      // light reaching this point: two short steps toward the sun
+      float toSun = cloudDensity(p + uSun * ${(28 / k).toFixed(2)}, 2) + cloudDensity(p + uSun * ${(70 / k).toFixed(2)}, 2);
+      float lit = exp(-toSun * ${(70 / k).toFixed(2)});
+      float hgt = clamp((p.y - ${B}) / ${D}, 0.0, 1.0);
+      vec3 col = mix(uCloudDark, uCloudLit, clamp(lit * 0.85 + hgt * 0.25, 0.0, 1.0)) + uSunCol * lit * phase * 0.32;
+      float a = 1.0 - exp(-dens * stepLen);
+      acc += T * a * col;
+      T *= 1.0 - a;
+      if (T < 0.03) break;
+    }
+    t += stepLen;
+  }
+  // far banks melt into the haze at the horizon
+  float far = smoothstep(${horizon[0].toFixed(3)}, ${horizon[1].toFixed(3)}, d.y);
+  return vec4(acc * far, mix(1.0, T, far));
+}
+`;
+}
+const CLOUD3D_GLSL = cloudGlsl(CLOUD_BASE, CLOUD_TOP) + /* glsl */ `
+vec3 skyColor3D(vec3 o, vec3 d) {
+  vec3 col = skyBase(d);
+  vec4 c = marchClouds(o, d);
+  col = col * c.a + c.rgb;
+  col += uSunCol * pow(max(dot(d, uSun), 0.0), 1400.0) * 9.0 * c.a;
+  return col;
+}`;
+
 function lookUniforms(sky: THREE.Color, horizon: THREE.Color): Record<string, THREE.IUniform> {
   const t = LOOKS.tropical;
   return {
@@ -340,17 +425,23 @@ function applyLook(u: Record<string, THREE.IUniform>, look: Look): void {
 export class Sky {
   readonly mesh: THREE.Mesh;
   private readonly mat: THREE.ShaderMaterial;
-  constructor(sky: THREE.Color, horizon: THREE.Color) {
+  /** true when the sky draws the marched 3D cloud layer (high quality) */
+  readonly clouds3D: boolean;
+  constructor(sky: THREE.Color, horizon: THREE.Color, quality: 'low' | 'high' = 'high') {
+    this.clouds3D = quality === 'high';
     this.mat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
+      defines: { CLOUD_STEPS: 18 },
       uniforms: lookUniforms(sky, horizon),
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `${SKY_GLSL}
+        ${this.clouds3D ? CLOUD3D_GLSL : ''}
         varying vec3 vDir;
         void main() {
-          gl_FragColor = vec4(skyColor(normalize(vDir)), 1.0);
+          // the dome is centred on the camera, so cameraPosition is the ray's origin in the world
+          gl_FragColor = vec4(${this.clouds3D ? 'skyColor3D(cameraPosition, normalize(vDir))' : 'skyColor(normalize(vDir))'}, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

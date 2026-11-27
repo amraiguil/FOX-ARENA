@@ -87,6 +87,12 @@ export class FighterView {
 
   sync(f: Fighter, dt: number, freeze: boolean, other?: Fighter): void {
     this.root.position.set(f.x, f.y, 0);
+    // a struck fighter shudders through the hit pause, so the blow reads the moment it lands
+    // (side to side on alternate frames, stronger for bigger hits, nothing once the pause ends)
+    if ((f.state === 'hitstun' || f.state === 'blockstun' || f.state === 'knockdown') && f.hitstop > 0) {
+      const amp = Math.min(0.07, 0.012 + f.hitstop * 0.004) * (f.state === 'blockstun' ? 0.5 : 1);
+      this.root.position.x += (f.hitstop % 2 === 0 ? 1 : -1) * amp;
+    }
     // turn toward the facing direction (3/4 toward the camera)
     const targetYaw = f.facing === 1 ? YAW : -YAW;
     const k = 1 - Math.exp(-dt * 22);
@@ -130,7 +136,10 @@ export class FighterView {
       const m = this.materials[i];
       m.emissive.copy(this.baseEmissive[i]);
       if (sup > 0) m.emissive.lerp(this.accent, sup);
-      if (hit > 0) m.emissive.lerp(this.flashColor, Math.min(0.32, hit * 0.4));
+      // a short warm flash (the body stays readable: a full cream wash hides the reaction)
+      // (emissive adds evenly over the whole body, so even a tenth reads as a pale wash: keep it a
+      // brief glint on the first frames of the hit; the hit-pause shudder carries the reaction)
+      if (hit > 0.6) m.emissive.lerp(this.flashColor, 0.035);
     }
     const alpha = f.state === 'attack' && f.move?.data.vfx === 'fade' && f.movePhase() !== 'recovery' ? 0.18 : f.state === 'attack' && f.move?.data.teleport && f.move.frame >= f.move.data.teleport.frame - 3 && f.move.frame <= f.move.data.teleport.frame + 1 ? 0 : 1;
     if (alpha !== this.opacity) {

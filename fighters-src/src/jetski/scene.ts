@@ -5,6 +5,7 @@ import type { CharacterDef } from '../combat/types';
 import type { AssetLoader } from '../engine/asset-loader';
 import { PHYS, speedOf, type Jet, type Race } from './sim';
 import { buildMarina, marinaBanner, type Marina } from './city';
+import { RideMotes } from './ride-motes';
 import { buildIslands, LOOKS, NO_MIRROR, Ocean, Sky, swell, type Islands } from './environment';
 import { RAMP_HALF, wrapDiff, type Track } from './tracks';
 
@@ -97,6 +98,8 @@ export class JetskiScene {
   readonly camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 2400);
   readonly ocean: Ocean;
   readonly sky: Sky;
+  /** windborne motes the racer rides through (see ride-motes.ts) */
+  readonly motes: RideMotes;
   isles: Islands | null = null;
   private course = new THREE.Group();
   private jets: JetView[] = [];
@@ -127,6 +130,8 @@ export class JetskiScene {
   private fov = 62;
   private readonly disposables: Array<{ dispose(): void }> = [];
   private jetProto: THREE.Object3D | null = null;
+  /** testing aid: when set, places the camera after the chase camera (review shots of sky and motes) */
+  debugCam: ((camera: THREE.PerspectiveCamera, time: number) => void) | null = null;
 
   constructor(private readonly loader: AssetLoader, private readonly quality: 'low' | 'high') {
     const sky = new THREE.Color('#1f7fe6');
@@ -140,8 +145,10 @@ export class JetskiScene {
     // the sea and the sky (see environment.ts); markers and spray are kept out of the water's mirror image
     this.camera.layers.enable(NO_MIRROR);
     this.ocean = new Ocean(quality, sky, horizon);
-    this.sky = new Sky(sky, horizon);
+    this.sky = new Sky(sky, horizon, quality);
     this.scene.add(this.ocean.mesh, this.sky.mesh);
+    this.motes = new RideMotes(quality);
+    this.scene.add(this.motes.mesh);
     // spray
     const N = quality === 'high' ? 700 : 350;
     for (let i = 0; i < N; i++) this.drops.push({ alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0, max: 1, size: 1 });
@@ -198,6 +205,8 @@ export class JetskiScene {
     fog.far = look.fogFar;
     this.ocean.setLook(look);
     this.sky.setLook(look);
+    this.motes.setLook(look, track.theme === 'marina' ? 'sunset' : 'tropical');
+    this.motes.resetHistory();
     this.envDirty = true;
     this.gates = [];
     this.floats = [];
@@ -744,10 +753,12 @@ export class JetskiScene {
       this.camera.lookAt(me.x + Math.sin(me.h) * 2 * e, y0 + 1.4, me.z + Math.cos(me.h) * 2 * e);
     }
     this.camera.fov = this.fov;
+    if (this.debugCam) this.debugCam(this.camera, this.time);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.ocean.update(this.time, this.camera);
     this.sky.update(this.time, this.camera.position);
+    this.motes.update(this.time, this.camera);
   }
 
   /** Draw the water's mirror image for this frame (call just before rendering the scene). */
@@ -796,6 +807,7 @@ export class JetskiScene {
     this.envTarget?.dispose();
     this.ocean.dispose();
     this.sky.dispose();
+    this.motes.dispose();
     this.scene.clear();
   }
 }
