@@ -6,7 +6,7 @@ set -euo pipefail
 OUT="$1"; ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 rm -rf "$OUT" && cp -r "$ROOT/dist" "$OUT"
 find "$OUT" -type d -empty -delete
-for g in "$OUT"/assets/characters/*/*.glb "$OUT"/assets/hub/*/*.glb; do python3 "$ROOT/scripts/glb_to_embedded_gltf.py" "$g" "${g%.glb}.gltf.json" && rm "$g"; done
+for g in "$OUT"/assets/characters/*/*.glb "$OUT"/assets/hub/*/*.glb "$OUT"/assets/jetski/*.glb; do python3 "$ROOT/scripts/glb_to_embedded_gltf.py" "$g" "${g%.glb}.gltf.json" && rm "$g"; done
 sed -i 's#\.glb"#.gltf.json"#g; s#\.glb`#.gltf.json`#g' "$OUT"/assets/index-*.js
 python3 - "$OUT/index.html" <<'PY'
 import re, sys

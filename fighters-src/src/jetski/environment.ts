@@ -64,32 +64,32 @@ export const LOOKS: Record<'tropical' | 'sunset', Look> = {
     cloudCover: 0.5,
     foam: 1,
   },
-  // the marina at sunset, after the user's reference video: the sun sitting on the horizon at the
-  // end of the course, a sky of pink and violet clouds over a gold horizon, and deep blue, choppy
-  // water with white caps, a blazing sun path and big white wakes
+  // the temple garden (first course), after the user's Byodo-In photos: a bright morning with a
+  // deep blue sky, white clouds drifting over green mountains, clear turquoise water
   sunset: {
-    sun: new THREE.Vector3(0.86, 0.06, 0.49).normalize(),
-    sunColor: '#ffc27a',
-    sunIntensity: 2.7,
-    hemiSky: '#a08cc0',
-    hemiGround: '#0e2f44',
-    hemiIntensity: 0.85,
-    sky: '#6f4fc0',
-    skyMid: '#ff76ad',
-    horizon: '#ffb469',
-    fogNear: 300,
-    fogFar: 1500,
+    sun: new THREE.Vector3(0.6, 0.62, 0.5).normalize(),
+    sunColor: '#fff3df',
+    sunIntensity: 3.0,
+    hemiSky: '#cfe6ff',
+    hemiGround: '#3d5a2a',
+    hemiIntensity: 1.35,
+    sky: '#1f6fd6',
+    skyMid: '#6fb0ee',
+    horizon: '#dbecf8',
+    fogNear: 380,
+    fogFar: 1900,
     deep: '#0a6f8c',
     shallow: '#3fd6d0',
     sand: '#4f7d6b',
-    cloudLit: '#ffa6d2',
-    cloudDark: '#6a3a86',
-    cloudCover: 0.36,
+    cloudLit: '#ffffff',
+    cloudDark: '#8f9fb5',
+    cloudCover: 0.42,
     foam: 0.55,
     chop: 1.25,
     clear: 1,
     bedDepth: 2.6,
   },
+
 };
 
 /* ------------------------------------------------------------------ swell */

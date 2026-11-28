@@ -4,7 +4,8 @@ import type { Pose } from '../characters/pose-types';
 import type { CharacterDef } from '../combat/types';
 import type { AssetLoader } from '../engine/asset-loader';
 import { PHYS, speedOf, type Jet, type Race } from './sim';
-import { buildMarina, marinaBanner, type Marina } from './city';
+import { marinaBanner, type Marina } from './city';
+import { buildGarden } from './garden';
 import { RideMotes } from './ride-motes';
 import { SprayPlume } from './spray-plume';
 import { SpeedBlur } from './speed-blur';
@@ -166,7 +167,7 @@ export class JetskiScene {
   /** marina: the edge markers are striped tubes lying along the course (orientation and length per tube) */
   private buoyQuat: THREE.Quaternion[] | null = null;
   private buoyScale: THREE.Vector3[] | null = null;
-  private marina: Marina | null = null;
+  private marina: (Marina & { update?(time: number): void }) | null = null;
   private sunLight!: THREE.DirectionalLight;
   private hemi!: THREE.HemisphereLight;
   private track: Track | null = null;
@@ -253,7 +254,8 @@ export class JetskiScene {
     const look = { ...LOOKS[track.theme === 'marina' ? 'sunset' : 'tropical'] };
     if (track.theme === 'marina') {
       // the sun sits on the horizon straight down the start of the course (the reference shot)
-      look.sun = new THREE.Vector3(track.tx[0], 0, track.tz[0]).normalize().setY(0.06).normalize();
+      // the sun high over the start straight, a little to the side (the morning in the photos)
+      look.sun = new THREE.Vector3(track.tx[0] + track.tz[0] * 0.6, 0, track.tz[0] - track.tx[0] * 0.6).normalize().setY(1.0).normalize();
     }
     this.sunLight.color.set(look.sunColor);
     this.sunLight.intensity = look.sunIntensity;
@@ -272,7 +274,7 @@ export class JetskiScene {
     this.motes.resetHistory();
     this.plumeOn = track.theme === 'marina';
     this.wakeAmt.value = this.plumeOn ? 0.45 : 1;
-    this.keyLight.intensity = this.plumeOn ? 1.7 : 0.6;
+    this.keyLight.intensity = this.plumeOn ? 0.9 : 0.6;
     this.plume.clear();
     this.plume.setLight(look.sun, look.sunColor, track.theme === 'marina' ? '#7d8fb4' : '#8fa4b8');
     this.envDirty = true;
@@ -466,7 +468,7 @@ export class JetskiScene {
 
     // islands, palms, jungle and sea rocks around the course, and the shallows and surf along their coasts
     if (track.theme === 'marina') {
-      this.marina = buildMarina(track, this.quality);
+      this.marina = buildGarden(track, this.quality, this.loader);
       this.scene.add(this.marina.group);
       this.floats.push(...this.marina.floats);
       this.ocean.setShore(null);
@@ -876,6 +878,7 @@ export class JetskiScene {
     this.ocean.update(this.time, this.camera);
     this.sky.update(this.time, this.camera.position);
     this.motes.update(this.time, this.camera);
+    this.marina?.update?.(this.time);
     this.plume.update(dt, (x, z) => swell(x, z, this.time));
     // the player's jetski: keep it clear of spray and sharp under the speed blur, and give it a
     // key light from the camera side (with the sun low ahead, it would be lit only from behind)

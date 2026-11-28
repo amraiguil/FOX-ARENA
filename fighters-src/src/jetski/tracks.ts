@@ -115,7 +115,7 @@ const MARINA: Array<[number, number]> = [
   [-232, -84],
 ];
 function marina(): Track {
-  const t = buildTrack('marina', 'Dubai Marina', 'A sunset sprint up the marina canal, under the bridge, and out to sea over the jumps.', MARINA, 14, 2);
+  const t = buildTrack('marina', 'Temple Garden', 'A sunset sprint along the river through the temple garden, under the red bridge and over the jumps.', MARINA, 14, 2);
   t.theme = 'marina';
   // the canal: the straight between the quays (z = -120, x from -160 to 160)
   let from = -1;

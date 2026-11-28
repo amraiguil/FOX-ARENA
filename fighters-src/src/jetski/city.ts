@@ -663,6 +663,26 @@ export function buildMarina(track: Track, quality: 'low' | 'high'): Marina {
     floats.push(spar);
   }
 
+  addRamps(track, group, floats, keep, metal);
+
+  return {
+    group,
+    floats,
+    dispose() {
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.geometry.dispose();
+      });
+      for (const t of trash) t.dispose();
+    },
+  };
+}
+
+/** The course's jump ramps, each with a sign pontoon 30 m before it (shared by every themed course). */
+export function addRamps(track: Track, group: THREE.Group, floats: THREE.Object3D[], keep: <T extends { dispose(): void }>(x: T) => T, metal: THREE.Material): void {
+  const hw = track.halfWidth;
+  const pt = (i: number, off: number) => new THREE.Vector3(track.xs[i] + track.tz[i] * off, 0, track.zs[i] - track.tx[i] * off);
+  const trash = { push: (x: { dispose(): void }) => keep(x) };
   /* the jump ramps, each with a sign pontoon before it */
   const chev = keep(chevronTexture());
   const rampTop = keep(new THREE.MeshStandardMaterial({ map: chev, roughness: 0.6 }));
@@ -716,15 +736,4 @@ export function buildMarina(track: Track, quality: 'low' | 'high'): Marina {
     floats.push(sign);
   }
 
-  return {
-    group,
-    floats,
-    dispose() {
-      group.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) m.geometry.dispose();
-      });
-      for (const t of trash) t.dispose();
-    },
-  };
 }

@@ -45,7 +45,7 @@ export class SpeedBlur {
 
   constructor() {
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: null }, uCenter: { value: new THREE.Vector2(0.5, 0.46) }, uAmt: { value: 0 }, uVignette: { value: new THREE.Color('#5a3a55') } },
+      uniforms: { tColor: { value: null }, uCenter: { value: new THREE.Vector2(0.5, 0.46) }, uAmt: { value: 0 }, uVignette: { value: new THREE.Color('#3a4a55') } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: FRAG,
       depthTest: false,
